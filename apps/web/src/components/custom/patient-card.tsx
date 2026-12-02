@@ -24,12 +24,13 @@ import {
 	UserRound,
 } from "lucide-react";
 import React from "react";
-import type { Patient } from "@/api/clinical-service";
+import type { MedicalRecord, Patient } from "@/api/clinical-service";
 import { DoctorName } from "@/components/features/doctors/doctor-name";
 import PrescriptionDialog from "@/components/features/patient/prescription-dialog";
 import useTenantSettings from "@/hooks/use-tenant-settings";
 import { parseAllergies } from "@/lib/allergies";
 import { ageInYears } from "@/lib/patient-age";
+import { resolvePatientDiagnosis } from "@/lib/patient-diagnosis";
 
 /**
  * Extends `Patient` with optional fields that may be injected
@@ -49,6 +50,8 @@ interface PatientCardData extends Patient {
 interface PatientCardProps {
 	patient: PatientCardData;
 	onEditPatient?: () => void;
+	/** Latest record, for the diagnosis when the patient has none of its own. */
+	latestRecord?: MedicalRecord | null;
 }
 
 const NotAvailable = () => <span className="text-muted-foreground">—</span>;
@@ -56,6 +59,7 @@ const NotAvailable = () => <span className="text-muted-foreground">—</span>;
 export default function PatientCard({
 	patient,
 	onEditPatient,
+	latestRecord,
 }: PatientCardProps) {
 	const [showPrescription, setShowPrescription] = React.useState(false);
 	const { textGet, formatDate } = useText();
@@ -65,6 +69,7 @@ export default function PatientCard({
 	// An estimated birth date only means an age: never show it as a day.
 	const showAge = useAgeInput || !!patient.birth_date_estimated;
 
+	const diagnosis = resolvePatientDiagnosis(patient, latestRecord);
 	const allergies = parseAllergies(patient.allergies);
 	const hasMedicalHistory = !!(
 		patient.app?.trim() ||
@@ -189,9 +194,14 @@ export default function PatientCard({
 										<span className="text-muted-foreground">
 											<Text uuid="clinical.patient_card.diagnosis" />
 										</span>
-										{patient.diagnosis ? (
+										{diagnosis ? (
 											<span className="wrap-break-word">
-												{patient.diagnosis}
+												{diagnosis.text}
+												{diagnosis.source !== "patient" && (
+													<span className="block text-xs text-muted-foreground">
+														<Text uuid="clinical.patient.diagnosis.from_assessment" />
+													</span>
+												)}
 											</span>
 										) : (
 											<NotAvailable />

@@ -10,6 +10,9 @@ type PatientSortValue =
 interface ClinicalListState {
 	patientSortValue: PatientSortValue;
 	setPatientSortValue: (value: PatientSortValue) => void;
+	/** Bumped to make the patient list refetch (not persisted). */
+	patientListVersion: number;
+	refreshPatientList: () => void;
 }
 
 export const useClinicalListStore = create<ClinicalListState>()(
@@ -17,10 +20,14 @@ export const useClinicalListStore = create<ClinicalListState>()(
 		(set) => ({
 			patientSortValue: "created_at_desc",
 			setPatientSortValue: (value) => set({ patientSortValue: value }),
+			patientListVersion: 0,
+			refreshPatientList: () =>
+				set((s) => ({ patientListVersion: s.patientListVersion + 1 })),
 		}),
 		{
 			name: "clinical-list-storage",
 			storage: createJSONStorage(() => localStorage),
+			partialize: (s) => ({ patientSortValue: s.patientSortValue }),
 		},
 	),
 );

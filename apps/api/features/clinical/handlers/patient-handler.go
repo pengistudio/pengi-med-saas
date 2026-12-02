@@ -17,6 +17,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
 type PatientHandler struct {
@@ -34,6 +35,12 @@ func (h *PatientHandler) CreatePatient(c *gin.Context) envelope.Response {
 		h.logger.Error("Invalid create patient request", zap.Error(err))
 		return envelope.ErrorResponse(http.StatusBadRequest, "error.invalid_request", core_errors.ErrClinicalInvalidRequest)
 	}
+
+	followUpMonths, ok := normalizeFollowUpMonths(newPatient.FollowUpMonths)
+	if !ok {
+		return envelope.ErrorResponse(http.StatusBadRequest, "error.invalid_request", core_errors.ErrClinicalInvalidRequest)
+	}
+	followUpEnabled := newPatient.FollowUpEnabled == nil || *newPatient.FollowUpEnabled
 
 	tenantID, _ := c.Get("tenant_id")
 	tid := tenantID.(uint)
@@ -78,6 +85,10 @@ func (h *PatientHandler) CreatePatient(c *gin.Context) envelope.Response {
 		Insurance:   newPatient.Insurance,
 		Medic:       newPatient.Medic,
 		DoctorID:    doctorID,
+		// follow_up_enabled has a DB default of true, so a false here would
+		// be dropped by Create: it is written right after, below.
+		FollowUpMonths:  followUpMonths,
+		FollowUpEnabled: true,
 	}
 
 	patient.TenantID = tid
@@ -88,7 +99,16 @@ func (h *PatientHandler) CreatePatient(c *gin.Context) envelope.Response {
 		patient.WhatsAppOptInSource = clinical_models.WhatsAppOptInSourceRegistration
 	}
 
-	if err := tenantdb.For(c, h.db).Create(patient).Error; err != nil {
+	if err := tenantdb.For(c, h.db).Transaction(func(tx *gorm.DB) error {
+		if err := tx.Create(patient).Error; err != nil {
+			return err
+		}
+		if !followUpEnabled {
+			patient.FollowUpEnabled = false
+			return tx.Model(patient).Update("follow_up_enabled", false).Error
+		}
+		return nil
+	}); err != nil {
 		h.logger.Error("Failed to create patient", zap.Error(err))
 		return envelope.ErrorResponse(http.StatusInternalServerError, "error.internal", core_errors.ErrClinicalPatientCreateError)
 	}
@@ -182,6 +202,21 @@ func (h *PatientHandler) UpdatePatient(c *gin.Context) envelope.Response {
 		}
 	}
 
+	if updateData.FollowUpMonths.Set {
+		months, ok := normalizeFollowUpMonths(updateData.FollowUpMonths.Value)
+		if !ok {
+			return envelope.ErrorResponse(http.StatusBadRequest, "error.invalid_request", core_errors.ErrClinicalInvalidRequest)
+		}
+		if months == nil {
+			updates["follow_up_months"] = gorm.Expr("NULL")
+		} else {
+			updates["follow_up_months"] = *months
+		}
+	}
+	if updateData.FollowUpEnabled != nil {
+		updates["follow_up_enabled"] = *updateData.FollowUpEnabled
+	}
+
 	if err := tenantdb.For(c, h.db).Model(&patient).Updates(updates).Error; err != nil {
 		h.logger.Error("Failed to update patient", zap.Error(err))
 		return envelope.ErrorResponse(http.StatusInternalServerError, "error.internal", core_errors.ErrClinicalPatientUpdateError)
@@ -197,6 +232,13 @@ func (h *PatientHandler) UpdatePatient(c *gin.Context) envelope.Response {
 	return envelope.SuccessResponse(patient, "clinical.patient.update.success")
 }
 
+// GetAllPatientsWithLastFollowUp lists the tenant's patients, each with its
+// latest medical record (medical_records: [latest]), its upcoming appointments
+// and its follow-up (follow_up_due_date, follow_up_state; see
+// patient-follow-up.go). Critical patients come first, then those needing
+// follow-up (overdue or due within 7 days, earliest first), then the requested
+// sort. pending_follow_up=true lists only patients whose latest record has a
+// doctor-suggested date and no upcoming appointment, by that date.
 func (h *PatientHandler) GetAllPatientsWithLastFollowUp(c *gin.Context) envelope.Response {
 	// Pagination params
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
@@ -220,53 +262,35 @@ func (h *PatientHandler) GetAllPatientsWithLastFollowUp(c *gin.Context) envelope
 	if sortOrder != "asc" && sortOrder != "desc" {
 		sortOrder = "desc"
 	}
-	orderClause := "critical DESC, " + sortBy + " " + sortOrder
 
-	now := time.Now()
+	db := tenantdb.For(c, h.db)
+	fu := newFollowUpSQL(db, time.Now())
 
-	baseQuery := tenantdb.For(c, h.db).Model(&clinical_models.Patient{})
+	baseQuery := fu.join(db.Model(&clinical_models.Patient{}))
 	if search != "" {
 		like := "%" + search + "%"
 		baseQuery = baseQuery.Where(
-			"full_name ILIKE ? OR document ILIKE ? OR phone ILIKE ?",
+			"patients.full_name ILIKE ? OR patients.document ILIKE ? OR patients.phone ILIKE ?",
 			like, like, like,
 		)
 	}
 
-	// Pending follow-up mode: only patients whose latest medical record has a
-	// suggested next_appointment_date and who don't already have a scheduled
-	// appointment (same "any scheduled appointment hides the suggestion" rule
-	// used by the patients table's next_appointment column).
+	var order clause.Expr
 	if pendingFollowUp {
+		// The latest record has a doctor-suggested date and no upcoming
+		// appointment hides it (same rule as the next appointment column).
 		baseQuery = baseQuery.
-			Where(`EXISTS (
-				SELECT 1 FROM medical_records mr
-				WHERE mr.patient_id = patients.id
-				AND mr.deleted_at IS NULL
-				AND mr.next_appointment_date IS NOT NULL
-				AND mr.next_appointment_status != 'not_required'
-				AND mr.date = (
-					SELECT MAX(mr2.date) FROM medical_records mr2
-					WHERE mr2.patient_id = patients.id AND mr2.deleted_at IS NULL
-				)
-			)`).
-			Where(`NOT EXISTS (
-				SELECT 1 FROM appointments a
-				WHERE a.patient_id = patients.id
-				AND a.deleted_at IS NULL
-				AND a.status IN ?
-				AND a.date >= ?
-			)`, []string{"scheduled", "confirmed"}, now)
-		orderClause = `(
-			SELECT mr.next_appointment_date FROM medical_records mr
-			WHERE mr.patient_id = patients.id AND mr.deleted_at IS NULL
-			ORDER BY mr.date DESC LIMIT 1
-		) ASC`
+			Where("patients.follow_up_enabled = ?", true).
+			Where(latestRecordAlias+".next_appointment_date IS NOT NULL").
+			Where("COALESCE("+latestRecordAlias+".next_appointment_status, '') <> ?", "not_required").
+			Where(fu.notUpcoming())
+		order = clause.Expr{SQL: latestRecordAlias + ".next_appointment_date ASC, patients.id DESC"}
 		limit = 1000
 		offset = 0
+	} else {
+		order = fu.listOrder("patients." + sortBy + " " + sortOrder)
 	}
 
-	// Count total (critical first, then paginate)
 	var total int64
 	if err := baseQuery.Count(&total).Error; err != nil {
 		h.logger.Error("Failed to count patients", zap.Error(err))
@@ -275,17 +299,21 @@ func (h *PatientHandler) GetAllPatientsWithLastFollowUp(c *gin.Context) envelope
 
 	var patients []clinical_models.Patient
 	err := baseQuery.
-		Order(orderClause).
+		Select("patients.*").
+		Order(clause.OrderBy{Expression: order}).
 		Limit(limit).
 		Offset(offset).
 		Preload("MedicalRecords", func(db *gorm.DB) *gorm.DB {
-			return db.Order("date DESC").Limit(1)
+			return db.Where("medical_records.id = " + latestRecordIDSQL("medical_records.patient_id"))
 		}).
+		Preload("MedicalRecords.SOAPRecord").
 		Preload("Appointments", func(db *gorm.DB) *gorm.DB {
-			return db.Where("status IN ? AND date >= ?", []string{"scheduled", "confirmed"}, now).Order("date ASC")
+			return db.Where("status IN ? AND date >= ?", upcomingAppointmentStatuses, fu.now).Order("date ASC")
 		}).
 		Find(&patients).Error
-
+	if err == nil {
+		err = fu.fill(db, patients)
+	}
 	if err != nil {
 		h.logger.Error("Failed to fetch patients with followup", zap.Error(err))
 		return envelope.ErrorResponse(http.StatusInternalServerError, "error.internal", core_errors.ErrClinicalPatientNotFound)
@@ -392,6 +420,11 @@ func (h *PatientHandler) GetPatientByID(c *gin.Context) envelope.Response {
 	if err := tenantdb.For(c, h.db).First(&patient, id).Error; err != nil {
 		h.logger.Error("Failed to find patient", zap.Error(err))
 		return envelope.ErrorResponse(http.StatusNotFound, "error.not_found", core_errors.ErrClinicalPatientNotFound)
+	}
+
+	if err := h.fillPatientFollowUp(tenantdb.For(c, h.db), &patient); err != nil {
+		h.logger.Error("Failed to compute patient follow-up", zap.Error(err))
+		return envelope.ErrorResponse(http.StatusInternalServerError, "error.internal", core_errors.ErrClinicalPatientNotFound)
 	}
 
 	audit.RecordAccess(h.db, c, "patients", patient.ID, &patient.ID)

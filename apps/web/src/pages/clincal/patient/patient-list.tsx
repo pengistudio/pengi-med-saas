@@ -136,9 +136,10 @@ const Clinical = () => {
 		setLoading(true);
 	}
 
+	const listVersion = useClinicalListStore((s) => s.patientListVersion);
 	React.useEffect(() => {
 		fetchPatients(page, search, sortValue);
-	}, [page, search, sortValue, fetchPatients]);
+	}, [page, search, sortValue, fetchPatients, listVersion]);
 
 	// Debounce search input
 	React.useEffect(() => {

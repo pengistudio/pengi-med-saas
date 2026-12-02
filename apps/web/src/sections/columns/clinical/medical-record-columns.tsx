@@ -9,6 +9,10 @@ import {
 	DropdownMenuSeparator,
 	DropdownMenuTrigger,
 	Text,
+	Tooltip,
+	TooltipContent,
+	TooltipProvider,
+	TooltipTrigger,
 } from "@pengi/ui";
 import {
 	Activity,
@@ -214,11 +218,28 @@ export const getMedicalRecordColumns = (
 		size: 80,
 		cell: ({ row }) => {
 			const count = row.original.diagnoses?.length ?? 0;
-			return count > 0 ? (
-				<span className="inline-flex items-center gap-1 text-blue-500">
-					<BookOpen className="w-4 h-4" />
-					<span className="text-xs font-medium">{count}</span>
-				</span>
+			if (count > 0) {
+				return (
+					<span className="inline-flex items-center gap-1 text-blue-500">
+						<BookOpen className="w-4 h-4" />
+						<span className="text-xs font-medium">{count}</span>
+					</span>
+				);
+			}
+			const assessment = row.original.soap_record?.assessment?.trim();
+			return assessment ? (
+				<TooltipProvider>
+					<Tooltip>
+						<TooltipTrigger className="text-left">
+							<span className="line-clamp-2 max-w-[220px] cursor-help text-xs text-muted-foreground">
+								{assessment}
+							</span>
+						</TooltipTrigger>
+						<TooltipContent side="top" className="max-w-sm whitespace-pre-wrap">
+							{assessment}
+						</TooltipContent>
+					</Tooltip>
+				</TooltipProvider>
 			) : (
 				<span className="text-muted-foreground">—</span>
 			);

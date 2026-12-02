@@ -1624,6 +1624,90 @@
         "value": "Patient marked as critical"
     },
     {
+        "key": "clinical.patient.follow_up.update.success",
+        "value": "Follow-up updated"
+    },
+    {
+        "key": "clinical.patient.follow_up.edit",
+        "value": "Edit follow-up"
+    },
+    {
+        "key": "clinical.patient.follow_up.dialog.title",
+        "value": "Patient follow-up"
+    },
+    {
+        "key": "clinical.patient.follow_up.dialog.description",
+        "value": "Set how often the patient should come back and whether they are followed up."
+    },
+    {
+        "key": "clinical.patient.follow_up.next_visit",
+        "value": "Estimated next visit"
+    },
+    {
+        "key": "clinical.patient.follow_up.active",
+        "value": "Active"
+    },
+    {
+        "key": "clinical.patient.follow_up.inactive",
+        "value": "Inactive"
+    },
+    {
+        "key": "clinical.patient.follow_up.dialog.save",
+        "value": "Save follow-up"
+    },
+    {
+        "key": "clinical.patient.follow_up.label",
+        "value": "Follow-up"
+    },
+    {
+        "key": "clinical.patient.follow_up.months",
+        "value": "Visit frequency"
+    },
+    {
+        "key": "clinical.patient.follow_up.months.none",
+        "value": "No frequency"
+    },
+    {
+        "key": "clinical.patient.follow_up.every.one",
+        "value": "Every {count} month"
+    },
+    {
+        "key": "clinical.patient.follow_up.every.other",
+        "value": "Every {count} months"
+    },
+    {
+        "key": "clinical.patient.follow_up.months.help",
+        "value": "Used to estimate the next visit when the doctor sets no date."
+    },
+    {
+        "key": "clinical.patient.follow_up.enabled",
+        "value": "Follow-up active"
+    },
+    {
+        "key": "clinical.patient.follow_up.enabled.help",
+        "value": "When off, the patient is never flagged for follow-up."
+    },
+    {
+        "key": "clinical.patient.follow_up.due_soon",
+        "value": "Visit due: {date}"
+    },
+    {
+        "key": "clinical.patient.follow_up.overdue",
+        "value": "Visit overdue since {date}"
+    },
+    {
+        "key": "clinical.patient.follow_up.legend",
+        "value": "Needs follow-up (within 7 days or overdue)"
+    },
+    {
+        "key": "clinical.patient.appointment.estimated",
+        "value": "Estimated from frequency"
+    },
+    {
+        "key": "clinical.patient.appointment.pending_no_date",
+        "value": "Pending, no date"
+    },
+    {
         "key": "clinical.patient.critical_revert.success",
         "value": "Patient critical status reverted"
     },
@@ -16426,5 +16510,17 @@
     {
         "key": "billing.invoice.new_customer.desc",
         "value": "It will be saved to your customers and selected on this invoice."
+    },
+    {
+        "key": "clinical.patient.diagnosis.from_assessment",
+        "value": "From last assessment"
+    },
+    {
+        "key": "form.create_medical_record.soap.assessment.suggestion",
+        "value": "Previous visit's assessment"
+    },
+    {
+        "key": "form.create_medical_record.soap.assessment.use_previous",
+        "value": "Use previous assessment"
     }
 ]

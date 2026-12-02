@@ -36,6 +36,13 @@ export interface Patient extends BaseModel {
 	doctor_id?: number | null;
 	diagnosis: string;
 	critical: boolean;
+	/** Follow-up cadence in months (1, 3, 6, 9 or 12); null = none. */
+	follow_up_months?: number | null;
+	follow_up_enabled?: boolean;
+	/** "YYYY-MM-DD"; only on the patient list endpoint. */
+	follow_up_due_date?: string | null;
+	/** Only on the patient list endpoint. due_soon / overdue = needs follow-up. */
+	follow_up_state?: FollowUpState;
 	app: string;
 	apf: string;
 	apqx: string;
@@ -43,6 +50,14 @@ export interface Patient extends BaseModel {
 	medical_records?: MedicalRecord[];
 	appointments?: Appointment[];
 }
+
+export type FollowUpState =
+	| "off"
+	| "discharged"
+	| "scheduled"
+	| "ok"
+	| "due_soon"
+	| "overdue";
 
 export type WhatsAppOptInSource =
 	| ""
@@ -282,6 +297,9 @@ export type CreatePatientPayload = {
 	insurance?: string;
 	/** Médico de cabecera; 0 clears it on update. */
 	doctor_id?: number;
+	/** 1, 3, 6, 9 or 12; 0 clears it on update. */
+	follow_up_months?: number;
+	follow_up_enabled?: boolean;
 };
 
 export const createPatient = async (
@@ -481,6 +499,16 @@ export const updateCritical = async (
 		{ notifyError: true },
 	);
 };
+
+export const updatePatientFollowUp = async (
+	patientId: number,
+	followUp: { enabled: boolean; months: number },
+): Promise<ServiceResponse<Patient>> =>
+	clinicalService.put<Patient>(
+		`/clinical/patients/${patientId}/follow-up`,
+		followUp,
+		{ notifySuccess: true, notifyError: true },
+	);
 
 export const updateCriticalRevert = async (
 	patientId: number,
