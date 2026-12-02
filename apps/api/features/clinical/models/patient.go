@@ -40,9 +40,42 @@ type Patient struct {
 	APF                 string                `json:"apf"`       // Antecedentes Patológicos Familiares
 	APQX                string                `json:"apqx"`      // Antecedentes Patológicos Quirúrgicos
 	Allergies           string                `json:"allergies"` // JSON array of allergy strings
-	MedicalRecords      []MedicalRecord       `json:"medical_records" gorm:"foreignKey:PatientID;constraint:OnDelete:CASCADE;"`
-	Appointments        []Appointment         `json:"appointments,omitempty" gorm:"foreignKey:PatientID"`
+	// FollowUpMonths is how often the patient should be seen (one of
+	// FollowUpMonthOptions); nil = no frequency. It estimates the next visit
+	// when the doctor set no date. FollowUpEnabled off = never flagged.
+	FollowUpMonths  *int `json:"follow_up_months"`
+	FollowUpEnabled bool `json:"follow_up_enabled" gorm:"not null;default:true"`
+	// Computed by the patient list (GET /patients/follow-up) only; empty
+	// elsewhere. Not columns (so GORM never selects or writes them, joins
+	// included). See handlers/patient-follow-up.go.
+	FollowUpDueDate *string         `json:"follow_up_due_date" gorm:"-"` // YYYY-MM-DD
+	FollowUpState   string          `json:"follow_up_state" gorm:"-"`    // FollowUpState* values
+	MedicalRecords  []MedicalRecord `json:"medical_records" gorm:"foreignKey:PatientID;constraint:OnDelete:CASCADE;"`
+	Appointments    []Appointment   `json:"appointments,omitempty" gorm:"foreignKey:PatientID"`
 }
+
+// FollowUpMonthOptions are the valid Patient.FollowUpMonths values.
+var FollowUpMonthOptions = []int{1, 3, 6, 9, 12}
+
+// ValidFollowUpMonths tells whether m is one of FollowUpMonthOptions.
+func ValidFollowUpMonths(m int) bool {
+	for _, v := range FollowUpMonthOptions {
+		if v == m {
+			return true
+		}
+	}
+	return false
+}
+
+// Patient.FollowUpState values, evaluated in this order.
+const (
+	FollowUpStateOff        = "off"        // follow-up disabled, or no doctor date and no frequency
+	FollowUpStateDischarged = "discharged" // latest record: next appointment not required
+	FollowUpStateScheduled  = "scheduled"  // an upcoming scheduled/confirmed appointment exists
+	FollowUpStateOverdue    = "overdue"    // due date before today
+	FollowUpStateDueSoon    = "due_soon"   // due within 7 days
+	FollowUpStateOK         = "ok"
+)
 
 // Origins of WhatsApp consent (Patient.WhatsAppOptInSource).
 const (

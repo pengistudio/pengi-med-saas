@@ -70,6 +70,7 @@ import {
 } from "@/components/features/ai/ai-scribe-card";
 import { DoctorSelect } from "@/components/features/doctors/doctor-select";
 import { MedicalRecordAttachments } from "@/components/features/patient-attachments/medical-record-attachments";
+import { AssessmentSuggestion } from "@/components/features/patients/assessment-suggestion";
 import { FormCalendar } from "@/components/forms/form-calendar";
 import { FormIcd11Select } from "@/components/forms/form-icd11-select";
 import { FormTagInput } from "@/components/forms/form-tag-input";
@@ -1083,6 +1084,16 @@ function FormInner({
 								</div>
 							</CardHeader>
 							<CardContent>
+								<AssessmentSuggestion
+									previous={lastRecord?.soap_record?.assessment}
+									current={watchedSoap?.assessment}
+									onUse={(text) =>
+										field.setValue("soap_record.assessment", text, {
+											shouldDirty: true,
+											shouldValidate: true,
+										})
+									}
+								/>
 								<FormTextArea
 									field={field}
 									name="soap_record.assessment"

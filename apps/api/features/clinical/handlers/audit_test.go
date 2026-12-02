@@ -80,6 +80,11 @@ func TestGetPatientByID_CreatesReadAuditLog(t *testing.T) {
 	rawDB := testutils.SetupTestDB(t, &doctor_models.Doctor{},
 		&tenant_models.Tenant{},
 		&clinical_models.Patient{},
+		&clinical_models.MedicalRecord{},
+		&clinical_models.SOAPRecord{},
+		&clinical_models.Prescription{},
+		&clinical_models.VitalSigns{},
+		&clinical_models.Appointment{},
 		&audit.AuditLog{},
 	)
 	audit.RegisterCallbacks(rawDB)

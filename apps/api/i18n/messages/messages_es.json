@@ -1624,6 +1624,90 @@
         "value": "Paciente marcado como crítico"
     },
     {
+        "key": "clinical.patient.follow_up.update.success",
+        "value": "Seguimiento actualizado"
+    },
+    {
+        "key": "clinical.patient.follow_up.edit",
+        "value": "Editar seguimiento"
+    },
+    {
+        "key": "clinical.patient.follow_up.dialog.title",
+        "value": "Seguimiento del paciente"
+    },
+    {
+        "key": "clinical.patient.follow_up.dialog.description",
+        "value": "Define cada cuánto debe volver el paciente y si se le da seguimiento."
+    },
+    {
+        "key": "clinical.patient.follow_up.next_visit",
+        "value": "Próxima consulta estimada"
+    },
+    {
+        "key": "clinical.patient.follow_up.active",
+        "value": "Activo"
+    },
+    {
+        "key": "clinical.patient.follow_up.inactive",
+        "value": "Inactivo"
+    },
+    {
+        "key": "clinical.patient.follow_up.dialog.save",
+        "value": "Guardar seguimiento"
+    },
+    {
+        "key": "clinical.patient.follow_up.label",
+        "value": "Seguimiento"
+    },
+    {
+        "key": "clinical.patient.follow_up.months",
+        "value": "Frecuencia de consulta"
+    },
+    {
+        "key": "clinical.patient.follow_up.months.none",
+        "value": "Sin frecuencia"
+    },
+    {
+        "key": "clinical.patient.follow_up.every.one",
+        "value": "Cada {count} mes"
+    },
+    {
+        "key": "clinical.patient.follow_up.every.other",
+        "value": "Cada {count} meses"
+    },
+    {
+        "key": "clinical.patient.follow_up.months.help",
+        "value": "Se usa para calcular la próxima consulta si el médico no pone una fecha."
+    },
+    {
+        "key": "clinical.patient.follow_up.enabled",
+        "value": "Seguimiento activo"
+    },
+    {
+        "key": "clinical.patient.follow_up.enabled.help",
+        "value": "Si está apagado, el paciente no se marca para seguimiento."
+    },
+    {
+        "key": "clinical.patient.follow_up.due_soon",
+        "value": "Consulta próxima: {date}"
+    },
+    {
+        "key": "clinical.patient.follow_up.overdue",
+        "value": "Consulta vencida desde {date}"
+    },
+    {
+        "key": "clinical.patient.follow_up.legend",
+        "value": "Requiere seguimiento (7 días o vencida)"
+    },
+    {
+        "key": "clinical.patient.appointment.estimated",
+        "value": "Estimada por frecuencia"
+    },
+    {
+        "key": "clinical.patient.appointment.pending_no_date",
+        "value": "Pendiente, sin fecha"
+    },
+    {
         "key": "clinical.patient.critical_revert.success",
         "value": "Estado crítico del paciente revertido"
     },
@@ -16426,5 +16510,17 @@
     {
         "key": "billing.invoice.new_customer.desc",
         "value": "Se guardará en tu lista de clientes y quedará seleccionado en esta factura."
+    },
+    {
+        "key": "clinical.patient.diagnosis.from_assessment",
+        "value": "Según última evaluación"
+    },
+    {
+        "key": "form.create_medical_record.soap.assessment.suggestion",
+        "value": "Evaluación de la consulta anterior"
+    },
+    {
+        "key": "form.create_medical_record.soap.assessment.use_previous",
+        "value": "Usar evaluación anterior"
     }
 ]

@@ -188,7 +188,7 @@ func (h *MedicalRecordHandler) CreateMedicalRecord(c *gin.Context) envelope.Resp
 	if newRecord.NextAppointmentStatus != nil {
 		nextAppointmentStatus = *newRecord.NextAppointmentStatus
 	}
-	if nextAppointmentStatus == "not_required" {
+	if !nextAppointmentKeepsDate(nextAppointmentStatus) {
 		nextAppointmentDate = nil
 	}
 
@@ -295,7 +295,15 @@ func (h *MedicalRecordHandler) UpdateMedicalRecord(c *gin.Context) envelope.Resp
 	}
 	if updatedRecord.NextAppointmentStatus != nil {
 		record["next_appointment_status"] = *updatedRecord.NextAppointmentStatus
-		if *updatedRecord.NextAppointmentStatus == "not_required" {
+	}
+	// pending ("no date yet") and not_required (discharged) carry no date: a
+	// stale one would still count as the doctor's suggested next visit.
+	if updatedRecord.NextAppointmentStatus != nil || updatedRecord.NextAppointmentDate != nil {
+		status := medicalRecord.NextAppointmentStatus
+		if updatedRecord.NextAppointmentStatus != nil {
+			status = *updatedRecord.NextAppointmentStatus
+		}
+		if !nextAppointmentKeepsDate(status) {
 			record["next_appointment_date"] = nil
 		}
 	}
@@ -527,4 +535,11 @@ func (h *MedicalRecordHandler) inTenant(c *gin.Context, model any, id uint) bool
 	var count int64
 	tenantdb.For(c, h.db).Model(model).Where("id = ?", id).Count(&count)
 	return count == 1
+}
+
+// nextAppointmentKeepsDate tells whether a record with this
+// next_appointment_status keeps its next_appointment_date: pending ("no date
+// yet") and not_required (discharged) store none.
+func nextAppointmentKeepsDate(status string) bool {
+	return status != "pending" && status != "not_required"
 }

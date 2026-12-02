@@ -26,6 +26,7 @@ import {
 } from "@/api/clinical-service";
 import { FormDoctorSelect } from "@/components/features/doctors/doctor-select";
 import { FormCalendar } from "@/components/forms/form-calendar";
+import { FormSwitch } from "@/components/forms/form-switch";
 import useTenantSettings from "@/hooks/use-tenant-settings";
 import { ageInYears, birthDateFromAge } from "@/lib/patient-age";
 import { selectSetPatient, usePatientStore } from "@/store/patient-store";
@@ -36,6 +37,8 @@ const STATIC_INSTITUTIONS = [
 	{ label: "Santa Isabel", value: "Santa Isabel" },
 	{ label: "Privado", value: "Privado" },
 ];
+
+const FOLLOW_UP_VALUES = ["none", "1", "3", "6", "9", "12"] as const;
 
 const formSchema = z.object({
 	document: z
@@ -54,6 +57,8 @@ const formSchema = z.object({
 	doctor_id: z.number().nullable().optional(),
 	gender: z.string().optional(),
 	institution: z.string(),
+	follow_up_months: z.enum(FOLLOW_UP_VALUES).optional(),
+	follow_up_enabled: z.boolean().optional(),
 });
 
 const EditPatientForm = () => {
@@ -62,6 +67,13 @@ const EditPatientForm = () => {
 	const [loadingData, setLoadingData] = React.useState(true);
 	const [patient, setPatientState] = React.useState<Patient | null>(null);
 	const { textGet } = useText();
+	const followUpOptions = FOLLOW_UP_VALUES.map((v) => ({
+		value: v,
+		label:
+			v === "none"
+				? textGet("clinical.patient.follow_up.months.none")
+				: textGet("clinical.patient.follow_up.every", { count: Number(v) }),
+	}));
 	const { settings } = useTenantSettings();
 	const setPatient = usePatientStore(selectSetPatient);
 	const navigate = useNavigate();
@@ -121,6 +133,10 @@ const EditPatientForm = () => {
 		doctor_id: patient.doctor_id ?? null,
 		gender: patient.gender || "",
 		institution: patient.institution || "",
+		follow_up_months: (patient.follow_up_months
+			? String(patient.follow_up_months)
+			: "none") as (typeof FOLLOW_UP_VALUES)[number],
+		follow_up_enabled: patient.follow_up_enabled ?? true,
 	};
 
 	return (
@@ -278,6 +294,23 @@ const EditPatientForm = () => {
 							/>
 						</div>
 
+						<div className="grid md:grid-cols-2 grid-cols-1 gap-2 md:gap-4">
+							<FormSelect
+								field={field}
+								name="follow_up_months"
+								label={textGet("clinical.patient.follow_up.months")}
+								description={textGet("clinical.patient.follow_up.months.help")}
+								options={followUpOptions}
+								isOptional
+							/>
+							<FormSwitch
+								field={field}
+								name="follow_up_enabled"
+								label={textGet("clinical.patient.follow_up.enabled")}
+								description={textGet("clinical.patient.follow_up.enabled.help")}
+							/>
+						</div>
+
 						<FormTextArea
 							field={field}
 							name="notes"
@@ -326,10 +359,20 @@ const EditPatientForm = () => {
 			age: _age,
 			birth_date: _birthDate,
 			doctor_id: doctorId,
+			follow_up_months: followUpMonths,
 			...rest
 		} = values;
 		// 0 clears the médico de cabecera.
-		const payload = { ...rest, ...birthDateChange, doctor_id: doctorId ?? 0 };
+		// "none" sends 0, which clears the follow-up cadence.
+		const payload = {
+			...rest,
+			...birthDateChange,
+			doctor_id: doctorId ?? 0,
+			follow_up_months:
+				followUpMonths && followUpMonths !== "none"
+					? Number(followUpMonths)
+					: 0,
+		};
 
 		try {
 			const res = await updatePatient(Number(id), payload);

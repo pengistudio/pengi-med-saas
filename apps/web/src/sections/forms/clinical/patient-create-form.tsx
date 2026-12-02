@@ -22,6 +22,7 @@ import { z } from "zod";
 import { createPatient } from "@/api/clinical-service";
 import { FormDoctorSelect } from "@/components/features/doctors/doctor-select";
 import { FormCalendar } from "@/components/forms/form-calendar";
+import { FormSwitch } from "@/components/forms/form-switch";
 import useTenantSettings from "@/hooks/use-tenant-settings";
 import { birthDateFromAge } from "@/lib/patient-age";
 
@@ -31,6 +32,8 @@ const STATIC_INSTITUTIONS = [
 	{ label: "Santa Isabel", value: "Santa Isabel" },
 	{ label: "Privado", value: "Privado" },
 ];
+
+const FOLLOW_UP_VALUES = ["none", "1", "3", "6", "9", "12"] as const;
 
 const formSchema = z.object({
 	document: z
@@ -49,6 +52,8 @@ const formSchema = z.object({
 	doctor_id: z.number().nullable().optional(),
 	gender: z.string().optional(),
 	institution: z.string(),
+	follow_up_months: z.enum(FOLLOW_UP_VALUES).optional(),
+	follow_up_enabled: z.boolean().optional(),
 });
 
 const CreatePatientForm = () => {
@@ -59,6 +64,13 @@ const CreatePatientForm = () => {
 	const thenConsult = searchParams.get("then") === "consult";
 	const { settings } = useTenantSettings();
 	const { textGet } = useText();
+	const followUpOptions = FOLLOW_UP_VALUES.map((v) => ({
+		value: v,
+		label:
+			v === "none"
+				? textGet("clinical.patient.follow_up.months.none")
+				: textGet("clinical.patient.follow_up.every", { count: Number(v) }),
+	}));
 	const useAgeInput = settings.clinical.patient_age_input;
 	const [exactDate, setExactDate] = React.useState(false);
 
@@ -69,6 +81,8 @@ const CreatePatientForm = () => {
 			defaultValues={{
 				doctor_id: null,
 				whatsapp_opt_in: true,
+				follow_up_months: "none" as const,
+				follow_up_enabled: true,
 			}}
 		>
 			{(field) => (
@@ -212,6 +226,23 @@ const CreatePatientForm = () => {
 							/>
 						</div>
 
+						<div className="grid md:grid-cols-2 grid-cols-1 gap-2 md:gap-4">
+							<FormSelect
+								field={field}
+								name="follow_up_months"
+								label={textGet("clinical.patient.follow_up.months")}
+								description={textGet("clinical.patient.follow_up.months.help")}
+								options={followUpOptions}
+								isOptional
+							/>
+							<FormSwitch
+								field={field}
+								name="follow_up_enabled"
+								label={textGet("clinical.patient.follow_up.enabled")}
+								description={textGet("clinical.patient.follow_up.enabled.help")}
+							/>
+						</div>
+
 						<FormTextArea
 							field={field}
 							name="notes"
@@ -241,9 +272,13 @@ const CreatePatientForm = () => {
 				: undefined
 			: values.birth_date;
 
-		const { age: _age, doctor_id, ...rest } = values;
+		const { age: _age, doctor_id, follow_up_months, ...rest } = values;
 		const payload = {
 			...rest,
+			follow_up_months:
+				follow_up_months && follow_up_months !== "none"
+					? Number(follow_up_months)
+					: undefined,
 			doctor_id: doctor_id ?? undefined,
 			birth_date,
 			birth_date_estimated: byAge && birth_date !== undefined,

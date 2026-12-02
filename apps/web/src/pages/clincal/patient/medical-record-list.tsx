@@ -54,6 +54,7 @@ import { AISummaryPanel } from "@/components/features/ai/ai-summary-panel";
 import { NoShowBadge } from "@/components/features/appointments/no-show-history";
 import EditPrescriptionDialog from "@/components/features/patient/edit-prescription-dialog";
 import PrescriptionDialog from "@/components/features/patient/prescription-dialog";
+import { FollowUpSummary } from "@/components/features/patients/follow-up-summary";
 import { OpenChatButton } from "@/components/features/whatsapp/open-chat-button";
 import usePermission from "@/hooks/use-permission";
 import { parseAllergies } from "@/lib/allergies";
@@ -294,12 +295,20 @@ const MedicalRecords = () => {
 							</>
 						}
 					/>
+					<FollowUpSummary
+						patient={patient}
+						onSaved={(updated) => setPatient(updated)}
+					/>
 				</div>
 			)}
 			{patient && <AISummaryPanel key={patient.ID} patientId={patient.ID} />}
 			<div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
 				{patient && (
-					<PatientCard patient={patient} onEditPatient={handleEditPatient} />
+					<PatientCard
+						patient={patient}
+						onEditPatient={handleEditPatient}
+						latestRecord={page === 1 ? medicalRecords[0] : undefined}
+					/>
 				)}
 				<section className="min-w-0">
 					<div className="flex items-center justify-between gap-2">
@@ -594,7 +603,7 @@ const MedicalRecords = () => {
 
 		const { success, data } = await updateCritical(patient.ID);
 		if (success && data) {
-			setPatient(data as Patient);
+			setPatient({ ...patient, critical: (data as Patient).critical });
 		}
 	}
 
@@ -603,7 +612,7 @@ const MedicalRecords = () => {
 
 		const { success, data } = await updateCriticalRevert(patient.ID);
 		if (success && data) {
-			setPatient(data as Patient);
+			setPatient({ ...patient, critical: (data as Patient).critical });
 		}
 	}
 };
