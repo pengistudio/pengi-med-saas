@@ -231,14 +231,14 @@
 
     <div class="section-title">Datos del paciente</div>
     <div class="patient-info">
-        <div><span class="field-label">Nombre:</span>{{.PatientName}}</div>
+        <div><span class="field-label">Paciente:</span>{{.PatientName}}</div>
         <div><span class="field-label">Cédula:</span>{{.PatientDocument}}</div>
         <div><span class="field-label">Edad:</span>{{.PatientAge}} años</div>
         <div><span class="field-label">Teléfono:</span>{{.PatientPhone}}</div>
         <div><span class="field-label">Médico tratante:</span>{{.DoctorName}}</div>
     </div>
 
-    <div class="section-title">Historial de consultas</div>
+    <div class="section-title">Consultas</div>
     {{range .Consultations}}
     <div class="consultation">
         <div class="consultation-header">{{.Date}} — {{.Motive}}{{if .VisitType}} <span class="visit-type">({{.VisitType}})</span>{{end}}</div>
@@ -254,7 +254,7 @@
 
         {{if .Observation}}
         <div class="block">
-            <div class="block-title">Observación</div>
+            <div class="block-title">Observaciones</div>
             <div class="block-text">{{.Observation}}</div>
         </div>
         {{end}}
@@ -275,7 +275,7 @@
 
         {{if .Assessment}}
         <div class="block">
-            <div class="block-title">Análisis</div>
+            <div class="block-title">Evaluación</div>
             <div class="block-text">{{.Assessment}}</div>
         </div>
         {{end}}
@@ -348,7 +348,7 @@
         <div class="signature-caption">Firma y sello</div>
     </div>
 
-    <div class="footer-note">Este documento es confidencial y de uso exclusivo médico. Generado el {{.Date}}.</div>
+    <div class="footer-note">Documento confidencial: contiene datos de salud del paciente. Generado el {{.Date}}.</div>
 </body>
 
 </html>

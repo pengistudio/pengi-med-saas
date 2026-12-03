@@ -188,7 +188,7 @@ func TestRides_ShowTheInvoiceBuyerAndThePatient(t *testing.T) {
 		}
 	}
 	out := renderedHTML(t, billing_templates.InvoiceRide, invoiceData)
-	assertContains(t, out, "Información Adicional", "Paciente", "Juan Perez", "ASEGURADORA DEL SUR S.A.", "facturas@aseguradora.ec")
+	assertContains(t, out, "Información adicional", "Paciente", "Juan Perez", "ASEGURADORA DEL SUR S.A.", "facturas@aseguradora.ec")
 
 	noteKey := testCreditNoteKey
 	creditNote := billing_models.CreditNote{AccessKey: &noteKey, AuthorizedAt: &authorizedAt, IssueDate: authorizedAt,

@@ -305,8 +305,9 @@ export function DashboardLayout() {
 								<p className="text-sm font-medium text-amber-700 dark:text-amber-400">
 									{textGet("subscription.grace.banner")}{" "}
 									<span className="font-bold">
-										{3 + graceDaysLeft}{" "}
-										{textGet("subscription.grace.days_remaining")}
+										{textGet("subscription.grace.days_remaining", {
+											count: 3 + graceDaysLeft,
+										})}
 									</span>
 								</p>
 							</div>

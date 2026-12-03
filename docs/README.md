@@ -15,6 +15,7 @@ Las convenciones generales del proyecto están en [`../CLAUDE.md`](../CLAUDE.md)
 | Permisos, roles y planes | [backend/permissions-system.md](backend/permissions-system.md) |
 | Panel de administración | [backoffice/README.md](backoffice/README.md) |
 | Decisiones de arquitectura | [adr/](adr/) |
+| Flujos del producto de punta a punta y hallazgos | [flows/README.md](flows/README.md) |
 | Glosario del dominio | [`../CONTEXT.md`](../CONTEXT.md) |
 
 ## 🗂️ Índice

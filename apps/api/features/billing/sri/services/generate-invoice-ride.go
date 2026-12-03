@@ -33,6 +33,11 @@ func buildInvoiceRideData(invoice billing_models.Invoice, tenantObj tenant.Tenan
 		authDate = invoice.AuthorizedAt.Format("02/01/2006 15:04:05")
 	}
 
+	accountingObliged := "NO"
+	if tenantObj.AccountingObliged {
+		accountingObliged = "SI"
+	}
+
 	var items []billing_templates.InvoiceRideItem
 	for _, item := range invoice.Items {
 		items = append(items, billing_templates.InvoiceRideItem{
@@ -92,6 +97,7 @@ func buildInvoiceRideData(invoice billing_models.Invoice, tenantObj tenant.Tenan
 		Establishment:        invoice.EstablishmentCode,
 		EmissionPoint:        invoice.EmissionPointCode,
 		SpecialContributor:   specialContributor,
+		AccountingObliged:    accountingObliged,
 		LogoDataURI:          logoDataURI,
 		Environment:          environment,
 		AccessKey:            *invoice.AccessKey,

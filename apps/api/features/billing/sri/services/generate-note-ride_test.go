@@ -102,16 +102,16 @@ func TestBuildCreditNoteRideData_AndRenderTemplate(t *testing.T) {
 
 	out := renderedHTML(t, billing_templates.CreditNoteRide, data)
 	assertContains(t, out,
-		"NOTA DE CRÉDITO", "R.U.C.: 1790000000001", "No. 001-002-000000005",
-		"NÚMERO DE AUTORIZACIÓN", key, "16/09/2026 09:15:42", "AMBIENTE: PRODUCCIÓN", "EMISIÓN: NORMAL",
-		"OBLIGADO A LLEVAR CONTABILIDAD: SI", "Contribuyente Especial Nro: 12345",
-		"Agente de Retención Resolución No. NAC-DNCRASC20-00000001", "CONTRIBUYENTE RÉGIMEN RIMPE",
+		"NOTA DE CRÉDITO", "R.U.C.: 1790000000001", "N.º 001-002-000000005",
+		"Número de autorización", key, "16/09/2026 09:15:42", "AMBIENTE: PRODUCCIÓN", "EMISIÓN: NORMAL",
+		"Obligado a llevar contabilidad: SI", "Contribuyente especial N.º: 12345",
+		"Agente de retención, resolución N.º NAC-DNCRASC20-00000001", "CONTRIBUYENTE RÉGIMEN RIMPE",
 		"Dir. Sucursal: Sucursal Norte",
-		"Juan Perez", "1710000000", "Fecha Emisión: 16/09/2026",
-		"FACTURA 001-002-000000123", "Fecha Emisión (Comprobante a modificar): 15/09/2026",
+		"Juan Perez", "1710000000", "Fecha de emisión: 16/09/2026",
+		"FACTURA 001-002-000000123", "Fecha de emisión (Comprobante a modificar): 15/09/2026",
 		"Razón de Modificación: Devolución por servicio no prestado",
 		"ECO-01", "Ecografía", "50.00", "-5.00", "IVA 15%", "6.75", "VALOR TOTAL", "51.75",
-		"Información Adicional", "juan@example.com",
+		"Información adicional", "juan@example.com",
 		"data:image/png;base64,",
 	)
 }
@@ -149,11 +149,11 @@ func TestBuildDebitNoteRideData_AndRenderTemplate(t *testing.T) {
 
 	out := renderedHTML(t, billing_templates.DebitNoteRide, data)
 	assertContains(t, out,
-		"NOTA DE DÉBITO", "No. 001-002-000000007", key, "AMBIENTE: PRUEBAS",
-		"FACTURA 001-002-000000123", "Fecha Emisión (Comprobante a modificar): 15/09/2026",
+		"NOTA DE DÉBITO", "N.º 001-002-000000007", key, "AMBIENTE: PRUEBAS",
+		"FACTURA 001-002-000000123", "Fecha de emisión (Comprobante a modificar): 15/09/2026",
 		"RAZÓN DE LA MODIFICACIÓN", "VALOR DE LA MODIFICACIÓN", "Interés por mora", "4.00", "Gastos de cobranza", "6.00",
 		"Forma de pago", "TARJETA DE CRÉDITO", "11.50", "IVA 15%", "1.50", "VALOR TOTAL",
-		"Información Adicional", "juan@example.com",
+		"Información adicional", "juan@example.com",
 	)
 }
 
@@ -174,7 +174,7 @@ func TestNoteRideData_ConsumidorFinalAndPlainTenant(t *testing.T) {
 		t.Errorf("unexpected optional fields: %+v", data.NoteRideHeader)
 	}
 	out := renderedHTML(t, billing_templates.DebitNoteRide, data)
-	if strings.Contains(out, "Agente de Retención") || strings.Contains(out, "Contribuyente Especial") || strings.Contains(out, "Información Adicional") {
+	if strings.Contains(out, "Agente de Retención") || strings.Contains(out, "Contribuyente Especial") || strings.Contains(out, "Información adicional") {
 		t.Error("optional rows must not print when not set")
 	}
 }

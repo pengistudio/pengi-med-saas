@@ -115,7 +115,7 @@ import { PUBLIC_API_URL as apiUrl } from "astro:env/client";
             const data = await res.json();
 
             if (res.ok) {
-                showFeedback("¡Mensaje enviado! Te respondemos en menos de 24 horas.", false);
+                showFeedback("Mensaje enviado. Te respondemos en menos de 24 horas.", false);
                 form.reset();
             } else if (res.status === 429) {
                 showFeedback("Demasiados mensajes enviados. Intenta de nuevo en una hora.", true);
@@ -123,7 +123,7 @@ import { PUBLIC_API_URL as apiUrl } from "astro:env/client";
                 showFeedback(data.message || "No se pudo enviar el mensaje. Intenta más tarde.", true);
             }
         } catch {
-            showFeedback("Error de conexión. Verifica tu internet e intenta de nuevo.", true);
+            showFeedback("No pudimos enviar el mensaje. Revisa tu conexión e inténtalo de nuevo.", true);
         } finally {
             submit.disabled = false;
             submit.textContent = "Enviar mensaje";

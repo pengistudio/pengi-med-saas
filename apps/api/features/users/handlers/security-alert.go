@@ -24,12 +24,12 @@ const (
 
 // securityAlertText is the title and sentence of each event's email.
 var securityAlertText = map[securityEvent][2]string{
-	eventPasswordChanged:          {"Tu contraseña fue cambiada", "la contraseña de tu cuenta de Gentoo fue cambiada."},
-	eventTwoFactorEnabled:         {"Activaste la verificación en dos pasos", "se activó la verificación en dos pasos en tu cuenta de Gentoo."},
-	eventTwoFactorDisabled:        {"Desactivaste la verificación en dos pasos", "se desactivó la verificación en dos pasos en tu cuenta de Gentoo."},
+	eventPasswordChanged:          {"Cambiaron tu contraseña", "se cambió la contraseña de tu cuenta de Gentoo."},
+	eventTwoFactorEnabled:         {"Se activó la verificación en dos pasos", "se activó la verificación en dos pasos en tu cuenta de Gentoo."},
+	eventTwoFactorDisabled:        {"Se desactivó la verificación en dos pasos", "se desactivó la verificación en dos pasos en tu cuenta de Gentoo."},
 	eventRecoveryCodesRegenerated: {"Se generaron nuevos códigos de recuperación", "se generaron nuevos códigos de recuperación para tu cuenta de Gentoo; los anteriores dejaron de funcionar."},
-	eventPasskeyAdded:             {"Se agregó una llave de acceso", "se agregó una llave de acceso (passkey) a tu cuenta de Gentoo."},
-	eventPasskeyDeleted:           {"Se eliminó una llave de acceso", "se eliminó una llave de acceso (passkey) de tu cuenta de Gentoo."},
+	eventPasskeyAdded:             {"Se agregó una llave de acceso", "se agregó una llave de acceso a tu cuenta de Gentoo."},
+	eventPasskeyDeleted:           {"Se eliminó una llave de acceso", "se eliminó una llave de acceso de tu cuenta de Gentoo."},
 }
 
 // alertSecurity tells the user about a sensitive event, once it succeeded.

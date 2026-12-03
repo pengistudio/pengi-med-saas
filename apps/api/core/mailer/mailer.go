@@ -90,11 +90,11 @@ func (m *Mailer) SendEmailVerification(toEmail string, verificationURL string) e
 	html := fmt.Sprintf(`<!DOCTYPE html>
 <html>
 <body style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; color: #333;">
-  <h2 style="color: #0d9488;">Verifica tu email</h2>
-  <p>Gracias por registrarte en Gentoo. Haz clic en el siguiente enlace para verificar tu email y activar tu cuenta:</p>
+  <h2 style="color: #0d9488;">Confirma tu correo electrónico</h2>
+  <p>Gracias por registrarte en Gentoo. Pulsa el botón para confirmar tu correo y activar tu cuenta:</p>
   <p style="margin: 24px 0;">
     <a href="%s" style="display: inline-block; padding: 12px 24px; background: #0d9488; color: white; text-decoration: none; border-radius: 6px; font-weight: bold;">
-      Verificar email
+      Confirmar correo
     </a>
   </p>
   <p style="color: #666; font-size: 14px;">Si el botón no funciona, copia y pega este enlace en tu navegador:</p>
@@ -104,7 +104,7 @@ func (m *Mailer) SendEmailVerification(toEmail string, verificationURL string) e
 </body>
 </html>`, verificationURL, verificationURL)
 
-	return m.send(toEmail, "Verifica tu email - Gentoo", html)
+	return m.send(toEmail, "Confirma tu correo electrónico - Gentoo", html)
 }
 
 // SendPasswordReset emails the link to choose a new password.
@@ -113,7 +113,7 @@ func (m *Mailer) SendPasswordReset(toEmail, userName, resetURL string) error {
 <html>
 <body style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; color: #333;">
   <h2 style="color: #0d9488;">Restablece tu contraseña</h2>
-  <p>Recibimos una solicitud para restablecer la contraseña del usuario <strong>%s</strong> en Gentoo. Haz clic en el siguiente enlace para elegir una nueva:</p>
+  <p>Recibimos una solicitud para restablecer la contraseña del usuario <strong>%s</strong> en Gentoo. Pulsa el botón para elegir una nueva:</p>
   <p style="margin: 24px 0;">
     <a href="%s" style="display: inline-block; padding: 12px 24px; background: #0d9488; color: white; text-decoration: none; border-radius: 6px; font-weight: bold;">
       Elegir nueva contraseña
@@ -132,7 +132,7 @@ func (m *Mailer) SendPasswordReset(toEmail, userName, resetURL string) error {
 // SecurityAlert describes a sensitive account event the owner is told about.
 // Title and Detail are the event's text; never put secrets in them.
 type SecurityAlert struct {
-	Title  string    // e.g. "Cambiaste tu contraseña"
+	Title  string    // e.g. "Cambiaron tu contraseña"
 	Detail string    // one sentence saying what happened
 	Time   time.Time // when it happened
 	IP     string    // client address that did it, may be empty
@@ -144,7 +144,7 @@ func (m *Mailer) SendSecurityAlert(toEmail, userName string, a SecurityAlert) er
 	esc := html.EscapeString
 	ip := a.IP
 	if ip == "" {
-		ip = "desconocida"
+		ip = "no disponible"
 	}
 	body := fmt.Sprintf(`<!DOCTYPE html>
 <html>
@@ -184,7 +184,10 @@ func (m *Mailer) SendMedicalDocumentEmail(toEmail, subject, documentTitle, pdfFi
 <html>
 <body style="font-family: sans-serif; max-width: 600px; margin: 0 auto; padding: 20px; color: #333;">
   <h2 style="color: #0d9488;">%s</h2>
-  <p>Adjunto encontrarás el documento en formato PDF.</p>
+  <p>Estimado/a paciente:</p>
+  <p>Le enviamos adjunto su documento en formato PDF.</p>
+  <hr style="border: none; border-top: 1px solid #eee; margin: 24px 0;" />
+  <p style="color: #999; font-size: 12px;">Si no esperaba este mensaje, ignórelo y avise a su clínica.</p>
 </body>
 </html>`, documentTitle)
 
