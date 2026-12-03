@@ -871,7 +871,7 @@ func (h *ExamOrderHandler) EmailExamOrder(c *gin.Context) envelope.Response {
 		return envelope.ErrorResponse(http.StatusInternalServerError, "clinical.exam_order.pdf.error", core_errors.ErrClinicalExamOrderPDFError)
 	}
 	title := "Orden de exámenes " + clinical_models.FormatExamOrderNumber(order.Number)
-	if err := h.mailer.SendMedicalDocumentEmail(req.Email, title, title, examOrderFileName(order), pdf); err != nil {
+	if err := h.mailer.SendMedicalDocumentEmail(req.Email, "Su orden de exámenes "+clinical_models.FormatExamOrderNumber(order.Number), title, examOrderFileName(order), pdf); err != nil {
 		h.logger.Error("failed to email exam order", zap.Error(err))
 		return envelope.ErrorResponse(http.StatusInternalServerError, "error.internal", core_errors.ErrClinicalDocumentEmailError)
 	}

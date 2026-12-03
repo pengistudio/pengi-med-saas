@@ -77,7 +77,7 @@ export function SriInfoForm({ initialData, onSuccess }: SriInfoFormProps) {
 							field={field}
 							name="trade_name"
 							label={textGet("billing.sri.info.trade_name.label")}
-							placeholder="Mi Tienda"
+							placeholder={textGet("billing.sri.info.trade_name.placeholder")}
 						/>
 						<FormInput
 							field={field}

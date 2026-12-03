@@ -39,6 +39,7 @@ func sampleInvoiceRide() InvoiceRideData {
 		EstablishmentAddress: "Av. Amazonas N34-120 y Av. República, Quito",
 		Establishment:        "001",
 		EmissionPoint:        "001",
+		AccountingObliged:    "NO",
 		Environment:          "PRUEBAS",
 		AccessKey:            sampleAccessKey,
 		AuthorizationDate:    "15/09/2026 10:32:05",

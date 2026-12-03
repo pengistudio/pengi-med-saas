@@ -41,7 +41,7 @@ describe("buildPrescriptionWhatsAppMessage", () => {
 	it("builds the Spanish message", () => {
 		expect(buildPrescriptionWhatsAppMessage(params, textGetFor("es", es))).toBe(
 			[
-				"🏥 *Receta Médica*",
+				"🏥 *Receta médica*",
 				"👤 Paciente: Juan Pérez",
 				"👨‍⚕️ Médico: Dra. Ana Ruiz",
 				"📅 Fecha: 5 mar 2026",
@@ -75,6 +75,6 @@ describe("buildPrescriptionWhatsAppMessage", () => {
 				{ patientName: "Juan Pérez", date: "5 mar 2026", items: [] },
 				textGetFor("es", es),
 			),
-		).toBe("🏥 *Receta Médica*\n👤 Paciente: Juan Pérez\n📅 Fecha: 5 mar 2026");
+		).toBe("🏥 *Receta médica*\n👤 Paciente: Juan Pérez\n📅 Fecha: 5 mar 2026");
 	});
 });

@@ -205,7 +205,7 @@ func (h *MedicalDocumentHandler) EmailMedicalReport(c *gin.Context) envelope.Res
 	}
 
 	fileName := medicalDocumentFileName("informe", report.Patient)
-	if err := h.mailer.SendMedicalDocumentEmail(dto.Email, "Informe Médico", "Informe Médico", fileName, pdfBytes); err != nil {
+	if err := h.mailer.SendMedicalDocumentEmail(dto.Email, "Su informe médico", "Informe médico", fileName, pdfBytes); err != nil {
 		h.logger.Error("Failed to email medical report", zap.Error(err))
 		return envelope.ErrorResponse(http.StatusInternalServerError, "error.internal", core_errors.ErrClinicalDocumentEmailError)
 	}
@@ -438,7 +438,7 @@ func (h *MedicalDocumentHandler) EmailMedicalCertificate(c *gin.Context) envelop
 	}
 
 	fileName := medicalDocumentFileName("certificado", certificate.Patient)
-	if err := h.mailer.SendMedicalDocumentEmail(dto.Email, "Certificado Médico", "Certificado Médico", fileName, pdfBytes); err != nil {
+	if err := h.mailer.SendMedicalDocumentEmail(dto.Email, "Su certificado médico", "Certificado médico", fileName, pdfBytes); err != nil {
 		h.logger.Error("Failed to email medical certificate", zap.Error(err))
 		return envelope.ErrorResponse(http.StatusInternalServerError, "error.internal", core_errors.ErrClinicalDocumentEmailError)
 	}

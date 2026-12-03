@@ -1362,7 +1362,9 @@ function FormInner({
 													label={textGet(
 														"form.create_medical_record.prescription.item.duration",
 													)}
-													placeholder="7 días"
+													placeholder={textGet(
+														"form.create_medical_record.prescription.item.duration.placeholder",
+													)}
 												/>
 											</div>
 											<FormInput

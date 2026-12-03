@@ -171,37 +171,37 @@
     <div class="page">
         <div class="header">
             <div class="issuer">
-                {{if .LogoDataURI}}<img class="logo" src="{{.LogoDataURI}}" alt="Logo" />{{end}}
+                {{if .LogoDataURI}}<img class="logo" src="{{.LogoDataURI}}" alt="Logo del emisor" />{{end}}
                 <div>
                     <h1>{{.TradeName}}</h1>
                     <p>{{.CorporateName}}</p>
                     <p>Dir. Matriz: {{.MainAddress}}</p>
                     <p>Dir. Sucursal: {{.EstablishmentAddress}}</p>
-                    {{if .SpecialContributor}}<p>Contribuyente Especial Nro: {{.SpecialContributor}}</p>{{end}}
-                    <p>OBLIGADO A LLEVAR CONTABILIDAD: {{.AccountingObliged}}</p>
-                    {{if .WithholdingAgent}}<p>Agente de Retención Resolución No. {{.WithholdingAgent}}</p>{{end}}
+                    {{if .SpecialContributor}}<p>Contribuyente especial N.º: {{.SpecialContributor}}</p>{{end}}
+                    <p>Obligado a llevar contabilidad: {{.AccountingObliged}}</p>
+                    {{if .WithholdingAgent}}<p>Agente de retención, resolución N.º {{.WithholdingAgent}}</p>{{end}}
                     {{if .RimpeTaxpayer}}<p>{{.RimpeTaxpayer}}</p>{{end}}
                 </div>
             </div>
             <div class="doc-box">
                 <p>R.U.C.: {{.TaxID}}</p>
                 <h2>NOTA DE CRÉDITO</h2>
-                <p>No. {{.Establishment}}-{{.EmissionPoint}}-{{.Sequential}}</p>
-                <p class="access-key">NÚMERO DE AUTORIZACIÓN:<br>{{.AccessKey}}</p>
-                <p>FECHA Y HORA DE AUTORIZACIÓN: {{.AuthorizationDate}}</p>
+                <p>N.º {{.Establishment}}-{{.EmissionPoint}}-{{.Sequential}}</p>
+                <p class="access-key">Número de autorización:<br>{{.AccessKey}}</p>
+                <p>Fecha y hora de autorización: {{.AuthorizationDate}}</p>
                 <p>AMBIENTE: {{.Environment}}</p>
                 <p>EMISIÓN: {{.EmissionType}}</p>
-                <p class="access-key">CLAVE DE ACCESO:<br>{{.AccessKey}}</p>
-                <img class="barcode" src="data:image/png;base64,{{.BarcodeBase64}}" alt="Barcode" />
+                <p class="access-key">Clave de acceso:<br>{{.AccessKey}}</p>
+                <img class="barcode" src="data:image/png;base64,{{.BarcodeBase64}}" alt="Código de barras de la clave de acceso" />
             </div>
         </div>
 
         <div class="buyer">
-            <p>Razón Social / Nombres y Apellidos: {{.BuyerName}}</p>
+            <p>Razón social / Nombres y Apellidos: {{.BuyerName}}</p>
             <p>Identificación: {{.BuyerIdentification}}</p>
-            <p>Fecha Emisión: {{.IssueDate}}</p>
+            <p>Fecha de emisión: {{.IssueDate}}</p>
             <p>Comprobante que se modifica: {{.ModifiedDocType}} {{.ModifiedDocNumber}}</p>
-            <p>Fecha Emisión (Comprobante a modificar): {{.ModifiedDocIssueDate}}</p>
+            <p>Fecha de emisión (Comprobante a modificar): {{.ModifiedDocIssueDate}}</p>
             <p>Razón de Modificación: {{.Reason}}</p>
         </div>
 
@@ -212,9 +212,9 @@
                     <th>Código</th>
                     <th class="num">Cantidad</th>
                     <th>Descripción</th>
-                    <th class="num">Precio Unitario</th>
+                    <th class="num">Precio unitario</th>
                     <th class="num">Descuento</th>
-                    <th class="num">Precio Total</th>
+                    <th class="num">Precio total</th>
                 </tr>
             </thead>
             <tbody>
@@ -236,7 +236,7 @@
                 {{if .AdditionalInfo}}
                 <table>
                     <thead>
-                        <tr><th colspan="2">Información Adicional</th></tr>
+                        <tr><th colspan="2">Información adicional</th></tr>
                     </thead>
                     <tbody>
                         {{range .AdditionalInfo}}

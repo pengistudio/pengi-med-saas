@@ -13,6 +13,7 @@ type InvoiceRideData struct {
 	Establishment        string
 	EmissionPoint        string
 	SpecialContributor   string
+	AccountingObliged    string       // "SI" | "NO"
 	LogoDataURI          template.URL // e.g. "data:image/png;base64,..." — empty if the tenant has no logo. template.URL (built from the tenant's own file, not user text) so html/template keeps the data: URI instead of replacing it with #ZgotmplZ
 
 	// Documento

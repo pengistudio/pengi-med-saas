@@ -169,32 +169,33 @@
     <div class="page">
         <div class="header">
             <div class="issuer">
-                {{if .LogoDataURI}}<img class="logo" src="{{.LogoDataURI}}" alt="Logo" />{{end}}
+                {{if .LogoDataURI}}<img class="logo" src="{{.LogoDataURI}}" alt="Logo del emisor" />{{end}}
                 <div>
                     <h1>{{.TradeName}}</h1>
                     <p>{{.CorporateName}}</p>
                     <p>RUC: {{.TaxID}}</p>
                     <p>Matriz: {{.MainAddress}}</p>
                     <p>Establecimiento: {{.EstablishmentAddress}}</p>
-                    {{if .SpecialContributor}}<p>Contribuyente Especial No. {{.SpecialContributor}}</p>{{end}}
-                    <p>Obligado a llevar contabilidad</p>
+                    {{if .SpecialContributor}}<p>Contribuyente especial N.º {{.SpecialContributor}}</p>{{end}}
+                    <p>Obligado a llevar contabilidad: {{.AccountingObliged}}</p>
                 </div>
             </div>
             <div class="doc-box">
                 <h2>FACTURA</h2>
-                <p>No. {{.Establishment}}-{{.EmissionPoint}}-{{.Sequential}}</p>
+                <p>N.º {{.Establishment}}-{{.EmissionPoint}}-{{.Sequential}}</p>
                 <p>Ambiente: {{.Environment}}</p>
-                <p>Fecha Autorización:<br>{{.AuthorizationDate}}</p>
-                <p class="access-key">Clave de Acceso:<br>{{.AccessKey}}</p>
-                <img class="barcode" src="data:image/png;base64,{{.BarcodeBase64}}" alt="Barcode" />
+                <p class="access-key">Número de autorización:<br>{{.AccessKey}}</p>
+                <p>Fecha y hora de autorización: {{.AuthorizationDate}}</p>
+                <p class="access-key">Clave de acceso:<br>{{.AccessKey}}</p>
+                <img class="barcode" src="data:image/png;base64,{{.BarcodeBase64}}" alt="Código de barras de la clave de acceso" />
             </div>
         </div>
 
-        <div class="section-title">Datos del Cliente</div>
+        <div class="section-title">Datos del cliente</div>
         <div class="buyer">
-            <p>Razón Social / Nombres: {{.BuyerName}}</p>
+            <p>Razón social / Nombres: {{.BuyerName}}</p>
             <p>Identificación: {{.BuyerIdentification}}</p>
-            <p>Fecha Emisión: {{.IssueDate}}</p>
+            <p>Fecha de emisión: {{.IssueDate}}</p>
         </div>
 
         <div class="section-title">Detalle</div>
@@ -203,7 +204,7 @@
                 <tr>
                     <th>Descripción</th>
                     <th class="num">Cant.</th>
-                    <th class="num">P. Unitario</th>
+                    <th class="num">P. unitario</th>
                     <th class="num">Descuento</th>
                     <th class="num">Total</th>
                 </tr>
@@ -226,7 +227,7 @@
                 {{if .AdditionalInfo}}
                 <table>
                     <thead>
-                        <tr><th colspan="2">Información Adicional</th></tr>
+                        <tr><th colspan="2">Información adicional</th></tr>
                     </thead>
                     <tbody>
                         {{range .AdditionalInfo}}

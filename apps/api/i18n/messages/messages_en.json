@@ -13,11 +13,11 @@
     },
     {
         "key": "E-COMP-001",
-        "value": "Company not found."
+        "value": "Clinic not found."
     },
     {
         "key": "E-TEN-001",
-        "value": "Tenant not found."
+        "value": "We couldn't find this clinic. Check the address or choose another clinic."
     },
     {
         "key": "E-USR-001",
@@ -29,7 +29,7 @@
     },
     {
         "key": "E-AUTH-002",
-        "value": "Error creating user."
+        "value": "The user couldn't be created. Try again."
     },
     {
         "key": "E-AUTH-003",
@@ -37,15 +37,15 @@
     },
     {
         "key": "E-AUTH-004",
-        "value": "Error generating token."
+        "value": "We couldn't sign you in. Try again."
     },
     {
         "key": "E-AUTH-005",
-        "value": "Invalid refresh token."
+        "value": "Your session expired. Sign in again."
     },
     {
         "key": "E-AUTH-006",
-        "value": "Invalid user ID."
+        "value": "We couldn't identify your account. Sign in again."
     },
     {
         "key": "form.validation.required",
@@ -113,7 +113,7 @@
     },
     {
         "key": "login.environments.title",
-        "value": "Select your environment"
+        "value": "Select your clinic"
     },
     {
         "key": "login.environments.subtitle",
@@ -121,7 +121,7 @@
     },
     {
         "key": "login.environments.cancel",
-        "value": "Cancel and go to login"
+        "value": "Cancel and go back to sign in"
     },
     {
         "key": "dashboard.customers",
@@ -177,7 +177,7 @@
     },
     {
         "key": "dashboard.help.report.description",
-        "value": "Something doesn't work as expected"
+        "value": "Tell us what isn't working"
     },
     {
         "key": "dashboard.help.report.message",
@@ -277,19 +277,15 @@
     },
     {
         "key": "session.expired.title",
-        "value": "Session expired"
+        "value": "Your session expired"
     },
     {
         "key": "session.expired",
-        "value": "Your session has expired, please log in again."
+        "value": "For your security, we signed you out. Sign in again to continue."
     },
     {
         "key": "subscription.grace.banner",
         "value": "Your subscription has expired. Grace period:"
-    },
-    {
-        "key": "subscription.grace.days_remaining",
-        "value": "days remaining."
     },
     {
         "key": "subscription.grace.cta",
@@ -521,7 +517,7 @@
     },
     {
         "key": "error.rate_limit_exceeded",
-        "value": "Too many requests. Please wait a moment and try again."
+        "value": "You made too many requests in a row. Wait a moment and try again."
     },
     {
         "key": "nav.item.home",
@@ -641,7 +637,7 @@
     },
     {
         "key": "clinical.medical_record.new",
-        "value": "New Consultation"
+        "value": "New consultation"
     },
     {
         "key": "clinical.patient.generate_report",
@@ -897,15 +893,15 @@
     },
     {
         "key": "error.unexpected.title",
-        "value": "Unexpected Error"
+        "value": "An unexpected error occurred"
     },
     {
         "key": "error.unexpected.description",
-        "value": "An unhandled error occurred"
+        "value": "We couldn't complete the action. Try again or reload the page; if it persists, contact support."
     },
     {
         "key": "clinical.patient.search.placeholder",
-        "value": "Search by name, document or phone..."
+        "value": "Search by name, document or phone…"
     },
     {
         "key": "error.permission.title",
@@ -913,7 +909,7 @@
     },
     {
         "key": "error.permission.description",
-        "value": "You don't have sufficient permissions to access this route"
+        "value": "You don't have permission to view this section. Ask your clinic administrator."
     },
     {
         "key": "error.permission.back_home",
@@ -985,7 +981,7 @@
     },
     {
         "key": "table.search.placeholder",
-        "value": "Search..."
+        "value": "Search…"
     },
     {
         "key": "table.no_results",
@@ -1093,7 +1089,7 @@
     },
     {
         "key": "clinical.medical_record.search.placeholder",
-        "value": "Search by reason..."
+        "value": "Search by reason…"
     },
     {
         "key": "table.column.date",
@@ -1333,7 +1329,7 @@
     },
     {
         "key": "form.create_medical_record.motive.placeholder",
-        "value": "Reason for consultation..."
+        "value": "Reason for consultation…"
     },
     {
         "key": "form.create_medical_record.motive.description",
@@ -1345,7 +1341,7 @@
     },
     {
         "key": "form.create_medical_record.observation.placeholder",
-        "value": "General observations..."
+        "value": "General observations…"
     },
     {
         "key": "form.create_medical_record.soap.subjective.title",
@@ -1397,19 +1393,19 @@
     },
     {
         "key": "form.create_medical_record.soap.subjective.placeholder",
-        "value": "Symptoms, complaints and description reported by the patient..."
+        "value": "Symptoms, complaints and description reported by the patient…"
     },
     {
         "key": "form.create_medical_record.soap.objective.placeholder",
-        "value": "Clinical findings, physical examination, test results..."
+        "value": "Clinical findings, physical examination, test results…"
     },
     {
         "key": "form.create_medical_record.soap.assessment.placeholder",
-        "value": "Diagnosis or clinical impression based on findings..."
+        "value": "Diagnosis or clinical impression based on findings…"
     },
     {
         "key": "form.create_medical_record.soap.plan.placeholder",
-        "value": "Treatment, medications, referrals, follow-up..."
+        "value": "Treatment, medications, referrals, follow-up…"
     },
     {
         "key": "form.create_medical_record.tab.consulta",
@@ -1453,7 +1449,7 @@
     },
     {
         "key": "form.edit_patient.loading",
-        "value": "Loading..."
+        "value": "Loading…"
     },
     {
         "key": "form.edit_patient.title",
@@ -1469,7 +1465,7 @@
     },
     {
         "key": "form.edit_patient.document.placeholder",
-        "value": "ID Number..."
+        "value": "ID Number…"
     },
     {
         "key": "form.edit_patient.first_name",
@@ -1477,7 +1473,7 @@
     },
     {
         "key": "form.edit_patient.first_name.placeholder",
-        "value": "First Name..."
+        "value": "First Name…"
     },
     {
         "key": "form.edit_patient.last_name",
@@ -1485,7 +1481,7 @@
     },
     {
         "key": "form.edit_patient.last_name.placeholder",
-        "value": "Last Name..."
+        "value": "Last Name…"
     },
     {
         "key": "form.edit_patient.phone",
@@ -1493,7 +1489,7 @@
     },
     {
         "key": "form.edit_patient.phone.placeholder",
-        "value": "Phone..."
+        "value": "Phone…"
     },
     {
         "key": "form.edit_patient.email",
@@ -1501,7 +1497,7 @@
     },
     {
         "key": "form.edit_patient.email.placeholder",
-        "value": "Email address..."
+        "value": "Email address…"
     },
     {
         "key": "form.edit_patient.birth_date",
@@ -1521,7 +1517,7 @@
     },
     {
         "key": "form.edit_patient.institution.placeholder",
-        "value": "Select Institution..."
+        "value": "Select Institution…"
     },
     {
         "key": "form.edit_patient.medic",
@@ -1529,7 +1525,7 @@
     },
     {
         "key": "form.edit_patient.medic.placeholder",
-        "value": "Dr..."
+        "value": "Doctor's name"
     },
     {
         "key": "form.edit_patient.insurance",
@@ -1537,7 +1533,7 @@
     },
     {
         "key": "form.edit_patient.insurance.placeholder",
-        "value": "Medical Insurance..."
+        "value": "Medical Insurance…"
     },
     {
         "key": "form.edit_patient.diagnosis",
@@ -1545,7 +1541,7 @@
     },
     {
         "key": "form.edit_patient.diagnosis.placeholder",
-        "value": "Diagnosis..."
+        "value": "Diagnosis…"
     },
     {
         "key": "form.edit_patient.app",
@@ -1565,7 +1561,7 @@
     },
     {
         "key": "form.edit_patient.notes.placeholder",
-        "value": "Notes..."
+        "value": "Notes…"
     },
     {
         "key": "form.edit_patient.submit",
@@ -1733,7 +1729,7 @@
     },
     {
         "key": "clinical.medical_record.found",
-        "value": "Medical record found"
+        "value": "Consultation found"
     },
     {
         "key": "clinical.medical_record.create.success",
@@ -1749,11 +1745,11 @@
     },
     {
         "key": "view.medical_record.loading",
-        "value": "Loading..."
+        "value": "Loading…"
     },
     {
         "key": "view.medical_record.title",
-        "value": "Medical Record"
+        "value": "Consultation"
     },
     {
         "key": "view.medical_record.subtitle",
@@ -1845,7 +1841,7 @@
     },
     {
         "key": "form.update_medical_record.loading",
-        "value": "Loading..."
+        "value": "Loading…"
     },
     {
         "key": "form.update_medical_record.title",
@@ -1869,7 +1865,7 @@
     },
     {
         "key": "form.update_medical_record.motive.placeholder",
-        "value": "Motive..."
+        "value": "Motive…"
     },
     {
         "key": "form.update_medical_record.motive.description",
@@ -1881,7 +1877,7 @@
     },
     {
         "key": "form.update_medical_record.observation.placeholder",
-        "value": "Observations..."
+        "value": "Observations…"
     },
     {
         "key": "form.update_medical_record.submit",
@@ -1925,7 +1921,7 @@
     },
     {
         "key": "dialog.edit_prescription.content.placeholder",
-        "value": "Prescription content..."
+        "value": "Prescription content…"
     },
     {
         "key": "dialog.edit_prescription.indications",
@@ -1933,7 +1929,7 @@
     },
     {
         "key": "dialog.edit_prescription.indications.placeholder",
-        "value": "Indications..."
+        "value": "Indications…"
     },
     {
         "key": "dialog.edit_prescription.submit",
@@ -2421,11 +2417,11 @@
     },
     {
         "key": "profile.environment_info",
-        "value": "Environment Information"
+        "value": "Clinic details"
     },
     {
         "key": "profile.environment_info.description",
-        "value": "Selected environment details"
+        "value": "Details of the selected clinic"
     },
     {
         "key": "profile.email",
@@ -2433,7 +2429,7 @@
     },
     {
         "key": "profile.environment_name",
-        "value": "Environment name"
+        "value": "Clinic name"
     },
     {
         "key": "profile.legal_name",
@@ -2533,7 +2529,7 @@
     },
     {
         "key": "backoffice.login.username",
-        "value": "Network Username"
+        "value": "Username"
     },
     {
         "key": "backoffice.login.username.placeholder",
@@ -2549,7 +2545,7 @@
     },
     {
         "key": "backoffice.login.button",
-        "value": "Secure Sign In"
+        "value": "Sign in"
     },
     {
         "key": "backoffice_user.list.success",
@@ -2645,7 +2641,7 @@
     },
     {
         "key": "backoffice.companies.col.tenant",
-        "value": "Tenant"
+        "value": "Clinic"
     },
     {
         "key": "backoffice.companies.create.title",
@@ -2701,7 +2697,7 @@
     },
     {
         "key": "backoffice.onboarding.access.title",
-        "value": "Company created!"
+        "value": "Company created"
     },
     {
         "key": "backoffice.onboarding.access.description",
@@ -3669,11 +3665,11 @@
     },
     {
         "key": "billing.status.failed.detail.title",
-        "value": "Failure reason"
+        "value": "Reason for the error"
     },
     {
         "key": "billing.status.failed.detail.unknown",
-        "value": "The SRI rejected the document but no reason was recorded."
+        "value": "The SRI did not return a reason. Try again; if it happens again, check the voucher in the SRI portal."
     },
     {
         "key": "billing.status.failed.retry",
@@ -3757,7 +3753,7 @@
     },
     {
         "key": "E-BILL-001",
-        "value": "Invalid billing request"
+        "value": "Check the invoice data and try again."
     },
     {
         "key": "E-BILL-002",
@@ -3833,7 +3829,7 @@
     },
     {
         "key": "billing.credit_note.invoice",
-        "value": "Invoice to correct/void"
+        "value": "Invoice being modified"
     },
     {
         "key": "billing.credit_note.invoice.placeholder",
@@ -4161,7 +4157,7 @@
     },
     {
         "key": "billing.sri.status.unconfigured_desc",
-        "value": "Please upload your .p12 file to issue invoices."
+        "value": "Upload your .p12 file to issue invoices."
     },
     {
         "key": "billing.sri.status.expired",
@@ -4185,7 +4181,7 @@
     },
     {
         "key": "billing.invoice.column.document",
-        "value": "Document"
+        "value": "Voucher"
     },
     {
         "key": "billing.invoice.column.name",
@@ -4229,7 +4225,7 @@
     },
     {
         "key": "billing.invoice.final_consumer.desc",
-        "value": "Generate invoice without data (9999999999999)"
+        "value": "Invoice to final consumer (ID 9999999999999)"
     },
     {
         "key": "billing.invoice.new_patient",
@@ -4341,11 +4337,11 @@
     },
     {
         "key": "dialog.title.absolutely.sure",
-        "value": "Are you sure?"
+        "value": "Are you sure you want to continue?"
     },
     {
         "key": "dialog.description.user.delete",
-        "value": "This patient will be removed from the list."
+        "value": "The patient will be removed. Do you want to continue?"
     },
     {
         "key": "billing.catalog-item.form.ice.tax.placeholder",
@@ -4529,7 +4525,7 @@
     },
     {
         "key": "billing.status.validated",
-        "value": "Validated"
+        "value": "Received"
     },
     {
         "key": "billing.status.authorized",
@@ -4549,11 +4545,11 @@
     },
     {
         "key": "billing.invoice.error.tenant_not_found",
-        "value": "Tenant scope not found."
+        "value": "Your clinic could not be identified. Sign out, sign back in and try again."
     },
     {
         "key": "billing.invoice.error.invalid_payload",
-        "value": "Invalid request payload."
+        "value": "Check the invoice data and try again."
     },
     {
         "key": "billing.invoice.error.product_not_found",
@@ -4569,7 +4565,7 @@
     },
     {
         "key": "billing.invoice.error.invalid_id",
-        "value": "Invalid invoice ID."
+        "value": "The invoice was not found. Refresh the page and try again."
     },
     {
         "key": "billing.invoice.error.not_found",
@@ -4581,15 +4577,15 @@
     },
     {
         "key": "billing.invoice.error.rabbitmq_failed",
-        "value": "Failed to connect to message broker."
+        "value": "The invoice could not be sent for processing. Try again in a few minutes."
     },
     {
         "key": "billing.invoice.error.encode_failed",
-        "value": "Failed to encode invoice payload."
+        "value": "The invoice could not be prepared for sending. Try again; if it persists, contact support."
     },
     {
         "key": "billing.invoice.error.enqueue_failed",
-        "value": "Failed to enqueue invoice processing job."
+        "value": "The invoice could not be queued for processing. Try again."
     },
     {
         "key": "clinical.vital_signs.save.success",
@@ -4605,11 +4601,11 @@
     },
     {
         "key": "clinical.vital_signs.error.invalid_id",
-        "value": "Invalid medical record ID."
+        "value": "We couldn't identify the consultation. Reload the page and try again."
     },
     {
         "key": "clinical.vital_signs.error.invalid_payload",
-        "value": "Invalid vital signs data."
+        "value": "Check the vital signs entered."
     },
     {
         "key": "clinical.vital_signs.error.fetch_failed",
@@ -4697,7 +4693,7 @@
     },
     {
         "key": "form.edit_patient.allergies.placeholder",
-        "value": "List known allergies..."
+        "value": "List known allergies…"
     },
     {
         "key": "view.medical_record.vital_signs.title",
@@ -4821,7 +4817,7 @@
     },
     {
         "key": "form.create_medical_record.diagnoses.placeholder",
-        "value": "Search diagnosis..."
+        "value": "Search diagnosis…"
     },
     {
         "key": "form.create_medical_record.diagnoses.empty",
@@ -4829,7 +4825,7 @@
     },
     {
         "key": "form.create_medical_record.diagnoses.cie11_hint",
-        "value": "Type the most complete word you can (e.g. 'pneumonia') for better results."
+        "value": "Type the full term (for example, \"pneumonia\") for better results."
     },
     {
         "key": "form.create_medical_record.visit_type.title",
@@ -4869,7 +4865,7 @@
     },
     {
         "key": "form.create_medical_record.app.placeholder",
-        "value": "APP..."
+        "value": "APP…"
     },
     {
         "key": "form.create_medical_record.apf",
@@ -4877,7 +4873,7 @@
     },
     {
         "key": "form.create_medical_record.apf.placeholder",
-        "value": "APF..."
+        "value": "APF…"
     },
     {
         "key": "form.create_medical_record.apqx",
@@ -4885,7 +4881,7 @@
     },
     {
         "key": "form.create_medical_record.apqx.placeholder",
-        "value": "APQX..."
+        "value": "APQX…"
     },
     {
         "key": "form.create_medical_record.allergies",
@@ -4893,7 +4889,7 @@
     },
     {
         "key": "form.create_medical_record.allergies.placeholder",
-        "value": "List known allergies..."
+        "value": "List known allergies…"
     },
     {
         "key": "tenant.settings.fetch.success",
@@ -4953,7 +4949,7 @@
     },
     {
         "key": "form.patient.age.placeholder",
-        "value": "e.g. 45"
+        "value": "E.g.: 45"
     },
     {
         "key": "settings.clinical.diagnosis_system",
@@ -4985,7 +4981,7 @@
     },
     {
         "key": "E-CLIN-009",
-        "value": "There is already an appointment in that time slot. Please choose a different time."
+        "value": "There is already an appointment at that time. Choose another."
     },
     {
         "key": "E-CLIN-011",
@@ -5013,7 +5009,7 @@
     },
     {
         "key": "clinical.medical_record.draft.invalid_patient",
-        "value": "Invalid patient ID."
+        "value": "We couldn't identify the patient. Reload the page and try again."
     },
     {
         "key": "pagination.showing",
@@ -5065,7 +5061,7 @@
     },
     {
         "key": "team.invite_dialog.copied",
-        "value": "Link copied to clipboard!"
+        "value": "Link copied."
     },
     {
         "key": "team.invite_dialog.role_for",
@@ -5265,7 +5261,7 @@
     },
     {
         "key": "tasks.tasks.fetch.error",
-        "value": "Failed to load tasks"
+        "value": "The tasks couldn't be loaded. Try again."
     },
     {
         "key": "tasks.task.create.success",
@@ -5273,7 +5269,7 @@
     },
     {
         "key": "tasks.task.create.error",
-        "value": "Failed to create task"
+        "value": "The task couldn't be created. Try again."
     },
     {
         "key": "tasks.task.update.success",
@@ -5281,7 +5277,7 @@
     },
     {
         "key": "tasks.task.update.error",
-        "value": "Failed to update task"
+        "value": "The task couldn't be updated. Try again."
     },
     {
         "key": "tasks.task.move.success",
@@ -5289,7 +5285,7 @@
     },
     {
         "key": "tasks.task.move.error",
-        "value": "Failed to move task"
+        "value": "The task couldn't be moved. Try again."
     },
     {
         "key": "tasks.task.delete.success",
@@ -5297,15 +5293,15 @@
     },
     {
         "key": "tasks.task.delete.error",
-        "value": "Failed to delete task"
+        "value": "The task couldn't be deleted. Try again."
     },
     {
         "key": "tasks.task.invalid.request",
-        "value": "Invalid request"
+        "value": "The request couldn't be processed. Check the data and try again."
     },
     {
         "key": "tasks.task.invalid.id",
-        "value": "Invalid task ID"
+        "value": "We couldn't find that task."
     },
     {
         "key": "tasks.task.not.found",
@@ -5313,7 +5309,7 @@
     },
     {
         "key": "tasks.task.fetch.error",
-        "value": "Failed to fetch task"
+        "value": "The task couldn't be loaded. Try again."
     },
     {
         "key": "tasks.column.todo",
@@ -5377,7 +5373,7 @@
     },
     {
         "key": "common.saving",
-        "value": "Saving..."
+        "value": "Saving…"
     },
     {
         "key": "common.file_picker.choose",
@@ -5389,7 +5385,7 @@
     },
     {
         "key": "tasks.task.invalid.due_date",
-        "value": "Invalid date format. Use YYYY-MM-DD."
+        "value": "The date isn't valid. Pick a date from the calendar."
     },
     {
         "key": "tasks.due_date.overdue",
@@ -5493,7 +5489,7 @@
     },
     {
         "key": "kanban.tasks.fetch.error",
-        "value": "Error fetching tasks"
+        "value": "The tasks couldn't be loaded. Try again."
     },
     {
         "key": "kanban.settings.title",
@@ -5505,7 +5501,7 @@
     },
     {
         "key": "common.loading",
-        "value": "Loading..."
+        "value": "Loading…"
     },
     {
         "key": "i18n.reload.success",
@@ -5573,7 +5569,7 @@
     },
     {
         "key": "backoffice.plans.col.tier",
-        "value": "Tier"
+        "value": "Level"
     },
     {
         "key": "backoffice.plans.tier.hint",
@@ -5757,15 +5753,15 @@
     },
     {
         "key": "E-AUTH-012",
-        "value": "Invalid or expired verification token."
+        "value": "The verification link isn't valid or has expired. Request a new one."
     },
     {
         "key": "E-AUTH-013",
-        "value": "Refresh token reuse detected; session revoked."
+        "value": "For your security, we signed you out. Sign in again."
     },
     {
         "key": "E-AUTH-014",
-        "value": "Session has been revoked. Please log in again."
+        "value": "Your session was closed. Sign in again."
     },
     {
         "key": "E-AUTH-015",
@@ -5777,11 +5773,11 @@
     },
     {
         "key": "auth.refresh.reused",
-        "value": "Refresh token reuse detected; session revoked."
+        "value": "For your security, we signed you out. Sign in again."
     },
     {
         "key": "auth.refresh.revoked",
-        "value": "Session has been revoked. Please log in again."
+        "value": "Your session was closed. Sign in again."
     },
     {
         "key": "auth.logout.success",
@@ -6037,7 +6033,7 @@
     },
     {
         "key": "company.payment.create.error",
-        "value": "Payment creation failed"
+        "value": "The payment couldn't be created. Try again."
     },
     {
         "key": "company.payment.pending.not_found",
@@ -6045,11 +6041,11 @@
     },
     {
         "key": "company.payment.confirm.error",
-        "value": "Failed to confirm payment"
+        "value": "The payment couldn't be confirmed. Try again."
     },
     {
         "key": "company.subscription.payments.fetch.error",
-        "value": "Failed to fetch subscription payments"
+        "value": "The subscription payments couldn't be loaded. Try again."
     },
     {
         "key": "contact.send.success",
@@ -6065,19 +6061,19 @@
     },
     {
         "key": "error.invalid_request",
-        "value": "Invalid request."
+        "value": "We couldn't process the submitted data. Check the form and try again."
     },
     {
         "key": "error.internal",
-        "value": "Internal server error."
+        "value": "Something went wrong on our side. Try again in a few minutes."
     },
     {
         "key": "error.unauthorized",
-        "value": "Unauthorized."
+        "value": "Your session expired or you do not have access. Sign in again."
     },
     {
         "key": "error.not_found",
-        "value": "Resource not found."
+        "value": "We couldn't find what you're looking for."
     },
     {
         "key": "audit.log.list.success",
@@ -6237,19 +6233,19 @@
     },
     {
         "key": "audit.log.error.invalid_request",
-        "value": "Invalid audit log query parameters"
+        "value": "The audit search couldn't be processed. Check the filters and try again."
     },
     {
         "key": "audit.log.error.fetch_failed",
-        "value": "Error retrieving audit logs"
+        "value": "The audit records couldn't be loaded. Try again."
     },
     {
         "key": "E-AUDIT-001",
-        "value": "Invalid audit log query."
+        "value": "The audit query couldn't be processed. Check the filters and try again."
     },
     {
         "key": "E-AUDIT-002",
-        "value": "Error fetching audit logs."
+        "value": "The audit records couldn't be loaded. Try again."
     },
     {
         "key": "E-NOTIF-001",
@@ -6257,15 +6253,15 @@
     },
     {
         "key": "E-NOTIF-002",
-        "value": "Error fetching notifications."
+        "value": "Notifications couldn't be loaded. Try again."
     },
     {
         "key": "E-NOTIF-003",
-        "value": "Error updating notification."
+        "value": "The notification couldn't be updated. Try again."
     },
     {
         "key": "E-NOTIF-004",
-        "value": "Error deleting the notification."
+        "value": "The notification couldn't be deleted. Try again."
     },
     {
         "key": "notification.list.success",
@@ -6285,11 +6281,11 @@
     },
     {
         "key": "notification.error.fetch_failed",
-        "value": "Error fetching notifications."
+        "value": "Notifications couldn't be loaded. Try again."
     },
     {
         "key": "notification.error.update_failed",
-        "value": "Error updating notification."
+        "value": "The notification couldn't be updated. Try again."
     },
     {
         "key": "notification.delete.success",
@@ -6301,7 +6297,7 @@
     },
     {
         "key": "notification.error.delete_failed",
-        "value": "Error deleting the notification."
+        "value": "The notification couldn't be deleted. Try again."
     },
     {
         "key": "notification.clinical.draft.stale",
@@ -6429,7 +6425,7 @@
     },
     {
         "key": "billing.status.rejected.detail.title",
-        "value": "Rejection reason"
+        "value": "Reason it was not authorized"
     },
     {
         "key": "billing.status.rejected.detail.unknown",
@@ -6685,7 +6681,7 @@
     },
     {
         "key": "notification.page.description",
-        "value": "System alerts and announcements from the Pengi team."
+        "value": "System alerts and announcements from the Gentoo team."
     },
     {
         "key": "billing.invoice.page.description",
@@ -6981,7 +6977,7 @@
     },
     {
         "key": "E-SIGN-009",
-        "value": "The electronic signature does not belong to the company's RUC."
+        "value": "The electronic signature does not belong to the clinic's RUC."
     },
     {
         "key": "billing.sri.error.signature_expired",
@@ -7377,7 +7373,7 @@
     },
     {
         "key": "E-TEN-002",
-        "value": "Invalid or missing display token."
+        "value": "The display link isn't valid. Generate a new one and open it on the TV."
     },
     {
         "key": "E-TEN-003",
@@ -7393,7 +7389,7 @@
     },
     {
         "key": "E-CLIN-010",
-        "value": "Invalid clinical request."
+        "value": "We couldn't process the submitted data. Check the form and try again."
     },
     {
         "key": "E-CLIN-012",
@@ -7537,7 +7533,7 @@
     },
     {
         "key": "E-PERM-002",
-        "value": "Your plan does not include this feature."
+        "value": "Your plan doesn't include this module."
     },
     {
         "key": "E-PERM-003",
@@ -7561,7 +7557,7 @@
     },
     {
         "key": "E-USR-002",
-        "value": "Environment not found."
+        "value": "We couldn't find that clinic. Choose another one from the selector."
     },
     {
         "key": "document_templates.list.success",
@@ -7973,7 +7969,7 @@
     },
     {
         "key": "clinical.attachment.viewer.loading",
-        "value": "Loading file..."
+        "value": "Loading file…"
     },
     {
         "key": "clinical.attachment.viewer.error",
@@ -7985,7 +7981,7 @@
     },
     {
         "key": "clinical.attachment.delete.reason.too_long",
-        "value": "The reason cannot exceed 500 characters."
+        "value": "The reason allows up to 500 characters."
     },
     {
         "key": "clinical.attachment.delete.error",
@@ -8009,7 +8005,7 @@
     },
     {
         "key": "clinical.attachment.delete.title",
-        "value": "Delete attachment"
+        "value": "Delete file"
     },
     {
         "key": "clinical.attachment.delete.description",
@@ -8025,7 +8021,7 @@
     },
     {
         "key": "clinical.attachment.delete.confirm",
-        "value": "Delete attachment"
+        "value": "Delete file"
     },
     {
         "key": "clinical.attachment.delete.error.reason_required",
@@ -8033,7 +8029,7 @@
     },
     {
         "key": "clinical.attachment.delete.error.reason_long",
-        "value": "The reason cannot exceed 500 characters."
+        "value": "The reason allows up to 500 characters."
     },
     {
         "key": "clinical.attachment.deleted.show",
@@ -8153,7 +8149,7 @@
     },
     {
         "key": "clinical.attachment.upload.summary.partial",
-        "value": "{uploaded} uploaded, {failed} failed"
+        "value": "{uploaded} uploaded, {failed} could not be uploaded"
     },
     {
         "key": "clinical.attachment.upload.close",
@@ -8837,7 +8833,7 @@
     },
     {
         "key": "clinical.exam_orders.void.error.reason_long",
-        "value": "The reason is too long (max. 500 characters)."
+        "value": "The reason allows up to 500 characters."
     },
     {
         "key": "clinical.exam_orders.voided.title",
@@ -11449,11 +11445,11 @@
     },
     {
         "key": "clinical.medical_record.delete.reason.too_long",
-        "value": "The reason can't be longer than 500 characters."
+        "value": "The reason allows up to 500 characters."
     },
     {
         "key": "clinical.medical_record.delete.error",
-        "value": "The medical record couldn't be deleted."
+        "value": "The consultation couldn't be deleted. Try again."
     },
     {
         "key": "clinical.medical_record.delete.success",
@@ -11465,7 +11461,7 @@
     },
     {
         "key": "clinical.medical_record.delete.bulk.title",
-        "value": "Delete medical records"
+        "value": "Delete consultations"
     },
     {
         "key": "clinical.medical_record.delete.bulk.description.one",
@@ -11481,7 +11477,7 @@
     },
     {
         "key": "clinical.medical_record.restore.error",
-        "value": "The medical record couldn't be restored."
+        "value": "The consultation couldn't be restored. Try again."
     },
     {
         "key": "clinical.medical_record.restore.success",
@@ -11493,7 +11489,7 @@
     },
     {
         "key": "clinical.medical_record.delete.title",
-        "value": "Delete medical record"
+        "value": "Delete consultation"
     },
     {
         "key": "clinical.medical_record.delete.description",
@@ -11509,7 +11505,7 @@
     },
     {
         "key": "clinical.medical_record.delete.confirm",
-        "value": "Delete record"
+        "value": "Delete consultation"
     },
     {
         "key": "clinical.medical_record.delete.error.reason_required",
@@ -11517,7 +11513,7 @@
     },
     {
         "key": "clinical.medical_record.delete.error.reason_long",
-        "value": "The reason can't be longer than 500 characters."
+        "value": "The reason allows up to 500 characters."
     },
     {
         "key": "clinical.medical_record.deleted.show",
@@ -11529,7 +11525,7 @@
     },
     {
         "key": "clinical.medical_record.deleted.title",
-        "value": "Deleted medical records"
+        "value": "Consultations deleted"
     },
     {
         "key": "clinical.medical_record.deleted.empty",
@@ -13645,7 +13641,7 @@
     },
     {
         "key": "E-AI-008",
-        "value": "AI_ENCRYPTION_KEY is not set on the server: the AI key can't be stored."
+        "value": "The AI key couldn't be saved because a service setting is missing. Contact support."
     },
     {
         "key": "E-AI-009",
@@ -15617,7 +15613,7 @@
     },
     {
         "key": "auth.account_locked",
-        "value": "Your account is temporarily locked after too many failed attempts. Wait a few minutes and try again. If it keeps happening, contact your clinic's administrator or support."
+        "value": "Your account is locked after too many failed attempts. Wait a few minutes and try again, or contact your clinic's administrator."
     },
     {
         "key": "E-AUTH-019",
@@ -15817,7 +15813,7 @@
     },
     {
         "key": "profile.passkeys.description",
-        "value": "Sign in with your fingerprint, face or security key, without typing your password."
+        "value": "Sign in with your fingerprint or face, without typing your password."
     },
     {
         "key": "profile.passkeys.empty",
@@ -16081,7 +16077,7 @@
     },
     {
         "key": "E-TEN-006",
-        "value": "Set up two-step verification on your own account before requiring it for the clinic."
+        "value": "First turn on two-step verification or register a passkey in your profile."
     },
     {
         "key": "tenant.security.mfa_required",
@@ -16522,5 +16518,21 @@
     {
         "key": "form.create_medical_record.soap.assessment.use_previous",
         "value": "Use previous assessment"
+    },
+    {
+        "key": "form.create_medical_record.prescription.item.duration.placeholder",
+        "value": "e.g. 7 days"
+    },
+    {
+        "key": "billing.sri.info.trade_name.placeholder",
+        "value": "e.g. San Marcos Clinic"
+    },
+    {
+        "key": "subscription.grace.days_remaining.one",
+        "value": "{count} day left."
+    },
+    {
+        "key": "subscription.grace.days_remaining.other",
+        "value": "{count} days left."
     }
 ]

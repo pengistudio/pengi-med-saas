@@ -204,10 +204,10 @@ func TestIsOptInYes(t *testing.T) {
 }
 
 func TestPatientText_FromSpanishCatalog(t *testing.T) {
-	if got := PatientText(OptInRequestKey); got != "Para recibir recordatorios de tus citas por WhatsApp responde SÍ." {
+	if got := PatientText(OptInRequestKey); got != "Para recibir recordatorios de sus citas por WhatsApp, responda SÍ." {
 		t.Fatalf("request text = %q", got)
 	}
-	if got := PatientText(OptInConfirmedKey); got != "Listo, te enviaremos recordatorios." {
+	if got := PatientText(OptInConfirmedKey); got != "Gracias. Le enviaremos los recordatorios de sus citas por WhatsApp." {
 		t.Fatalf("confirmed text = %q", got)
 	}
 }

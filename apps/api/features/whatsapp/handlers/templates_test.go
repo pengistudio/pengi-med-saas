@@ -613,7 +613,7 @@ func TestConsentByWhatsApp_AskOnceThenYes(t *testing.T) {
 		sys[0].Status != whatsapp_models.MessageStatusSent || sys[0].Direction != whatsapp_models.DirectionOutbound {
 		t.Fatalf("ask = %+v", sys)
 	}
-	if !strings.Contains(sys[0].Body, "responde SÍ") {
+	if !strings.Contains(sys[0].Body, "responda SÍ") {
 		t.Fatalf("ask text = %q (must come from the es catalog)", sys[0].Body)
 	}
 	if f.conversations(f.own)[0].OptInRequestedAt == nil {
