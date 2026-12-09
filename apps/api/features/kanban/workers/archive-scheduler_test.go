@@ -32,18 +32,3 @@ func TestGetDelayDuration(t *testing.T) {
 		})
 	}
 }
-
-func TestSchedulerArchivesExpiredTasks(t *testing.T) {
-	// Integration test - requires database setup
-	t.Skip("requires test database setup")
-}
-
-func TestSchedulerSkipsNeverArchive(t *testing.T) {
-	// Integration test - requires database setup
-	t.Skip("requires test database setup")
-}
-
-func TestSchedulerSkipsNonDoneTasks(t *testing.T) {
-	// Integration test - requires database setup
-	t.Skip("requires test database setup")
-}
