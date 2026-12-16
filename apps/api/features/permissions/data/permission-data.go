@@ -200,10 +200,22 @@ var BillingPermissions = []permission_models.Permission{
 		Category:     "BILLING",
 		Description:  "Send invoices, credit notes and debit notes to the SRI",
 	},
+	{
+		// Moving the clinic from the SRI test environment to production gives
+		// its documents tax effect, and the clinic cannot undo it. Admin only:
+		// no canonical role in RolePermissionMatrix holds it.
+		BaseStringID: database.BaseStringID{ID: "PROMOTE_SRI_PRODUCTION"},
+		Name:         "Move to SRI production",
+		Category:     "BILLING",
+		Description:  "Move the clinic from the SRI test environment to production",
+	},
 }
 
 // SendSriDocumentPermissionID is the permission of the */sri/process routes.
 const SendSriDocumentPermissionID = "SEND_SRI_DOCUMENT"
+
+// PromoteSriProductionPermissionID is the permission of POST /tenants/sri/production.
+const PromoteSriProductionPermissionID = "PROMOTE_SRI_PRODUCTION"
 
 var TeamPermissions = []permission_models.Permission{
 	{

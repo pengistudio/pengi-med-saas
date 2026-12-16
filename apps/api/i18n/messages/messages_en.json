@@ -17109,7 +17109,87 @@
     },
     {
         "key": "billing.readiness.environment.test.switch",
-        "value": "To issue documents with tax validity, ask Pengi support to move you to the production environment."
+        "value": "To issue documents with tax validity, move the company to the production environment with the \"Move to production\" button in the SRI settings."
+    },
+    {
+        "key": "billing.readiness.environment.test.switch.ask_admin",
+        "value": "To issue documents with tax validity, ask the company's administration to move it to the production environment."
+    },
+    {
+        "key": "billing.readiness.production.title",
+        "value": "Production environment"
+    },
+    {
+        "key": "billing.readiness.production.description",
+        "value": "While the company is in the test environment, its documents have no tax validity. Once you have verified the signature and the issuer data with at least one document authorized in testing, you can move the company to production."
+    },
+    {
+        "key": "billing.readiness.production.action",
+        "value": "Move to production"
+    },
+    {
+        "key": "billing.readiness.production.missing.title",
+        "value": "To move to production, complete the following:"
+    },
+    {
+        "key": "billing.readiness.production.missing.issuer_ruc",
+        "value": "Enter a valid RUC in the company details."
+    },
+    {
+        "key": "billing.readiness.production.missing.signature",
+        "value": "Upload a valid electronic signature."
+    },
+    {
+        "key": "billing.readiness.production.missing.authorized_test_document",
+        "value": "Issue at least one invoice, credit note or debit note authorized by the SRI in the test environment with the current RUC."
+    },
+    {
+        "key": "billing.readiness.production.dialog.title",
+        "value": "Move the company to production?"
+    },
+    {
+        "key": "billing.readiness.production.dialog.warning",
+        "value": "From now on, new documents will be sent to the SRI production environment and will have tax validity. Drafts created in testing stay in testing."
+    },
+    {
+        "key": "billing.readiness.production.dialog.irreversible",
+        "value": "The company cannot return to the test environment on its own. If needed, it must be requested from Gentoo support."
+    },
+    {
+        "key": "billing.readiness.production.dialog.confirm_label",
+        "value": "To confirm, type the company's RUC ({ruc})"
+    },
+    {
+        "key": "billing.readiness.production.dialog.confirm_mismatch",
+        "value": "The RUC entered does not match the company's."
+    },
+    {
+        "key": "billing.readiness.production.success",
+        "value": "The company now issues in the SRI production environment."
+    },
+    {
+        "key": "billing.readiness.production.error.not_eligible",
+        "value": "The company does not meet the conditions to move to production yet."
+    },
+    {
+        "key": "billing.readiness.production.error.confirmation",
+        "value": "The RUC entered does not match the company's."
+    },
+    {
+        "key": "billing.readiness.production.error.already",
+        "value": "The company already issues in the SRI production environment."
+    },
+    {
+        "key": "E-TEN-011",
+        "value": "The company does not meet the conditions to move to the SRI production environment yet."
+    },
+    {
+        "key": "E-TEN-012",
+        "value": "Type the company's RUC exactly to confirm the move to the SRI production environment."
+    },
+    {
+        "key": "E-TEN-013",
+        "value": "The company already issues in the SRI production environment."
     },
     {
         "key": "backoffice.company.sri_environment.update.success",

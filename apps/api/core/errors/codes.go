@@ -21,6 +21,10 @@ var (
 	ErrTenantInvalidRimpeTaxpayer    AppError = NewAppError("E-TEN-008", "The RIMPE legend must be CONTRIBUYENTE RÉGIMEN RIMPE or CONTRIBUYENTE NEGOCIO POPULAR - RÉGIMEN RIMPE.")
 	ErrTenantInvalidEmissionCodes    AppError = NewAppError("E-TEN-009", "The establishment and the emission point must be three digits other than 000.")
 	ErrTenantInvalidRUC              AppError = NewAppError("E-TEN-010", "The RUC is not valid: 13 digits ending in 001, with a valid province and, for a natural person, a valid cédula.")
+	// The clinic moving itself to the SRI production environment (docs/adr/0006).
+	ErrTenantSriProductionNotEligible  AppError = NewAppError("E-TEN-011", "The company does not meet the conditions to move to the SRI production environment yet.")
+	ErrTenantSriProductionConfirmation AppError = NewAppError("E-TEN-012", "Type the company's RUC exactly to confirm the move to the SRI production environment.")
+	ErrTenantSriAlreadyProduction      AppError = NewAppError("E-TEN-013", "The company already issues in the SRI production environment.")
 
 	ErrUserNotFound            AppError = NewAppError("E-USR-001", "User not found.")
 	ErrUserEnvironmentNotFound AppError = NewAppError("E-USR-002", "Environment not found.")

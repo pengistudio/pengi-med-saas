@@ -85,6 +85,23 @@ describe("SriReadinessBanner", () => {
 		).toBeDefined();
 	});
 
+	it("points the administrator to the production button", () => {
+		grant(["READ_BILLING", "MANAGE_SRI_SETTINGS", "PROMOTE_SRI_PRODUCTION"]);
+		const { container } = render(<SriReadinessBanner readiness={notReady} />);
+		expect(container.textContent).toContain(
+			"*billing.readiness.environment.test.switch*",
+		);
+		expect(container.textContent).not.toContain("switch.ask_admin");
+	});
+
+	it("sends everyone else, contador included, to their administrator", () => {
+		grant(["READ_BILLING", "MANAGE_SRI_SETTINGS"]);
+		const { container } = render(<SriReadinessBanner readiness={notReady} />);
+		expect(container.textContent).toContain(
+			"*billing.readiness.environment.test.switch.ask_admin*",
+		);
+	});
+
 	it("warns about an expiring signature without blocking", () => {
 		grant(["READ_BILLING"]);
 		render(<SriReadinessBanner readiness={expiringOnly} />);

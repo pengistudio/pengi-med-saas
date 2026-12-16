@@ -8,8 +8,11 @@ import { PageHeader } from "@/components/custom/page-header";
 import { SettingsSection } from "@/components/custom/settings-section";
 import { SriReadinessBanner } from "@/components/features/billing/sri-readiness-banner";
 import { useBillingReadiness } from "@/hooks/use-billing-readiness";
+import usePermission from "@/hooks/use-permission";
+import { PERMISSIONS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 import { SriInfoForm } from "@/sections/forms/billing/sri-info-form";
+import { SriProductionForm } from "@/sections/forms/billing/sri-production-form";
 import { SriSignatureForm } from "@/sections/forms/billing/sri-signature-form";
 
 /** Warn about the signature this many days before it expires. */
@@ -104,6 +107,10 @@ const SriSettingsPage = () => {
 	const [status, setStatus] = useState<SriStatus | null>(null);
 	const [loading, setLoading] = useState(true);
 	const { readiness, reload: reloadReadiness } = useBillingReadiness();
+	const { checkPermission } = usePermission();
+	const canPromote = checkPermission([
+		PERMISSIONS.BILLING.PERMISSION_PROMOTE_SRI_PRODUCTION,
+	]);
 
 	// Loading starts true, so the initial load doesn't need to set it.
 	const loadStatus = useCallback(
@@ -165,6 +172,20 @@ const SriSettingsPage = () => {
 					description={<Text uuid="billing.sri.company_info.description" />}
 				>
 					<SriInfoForm initialData={status} onSuccess={fetchStatus} />
+				</SettingsSection>
+			)}
+
+			{canPromote && status && readiness?.production && (
+				<SettingsSection
+					id="sri-production"
+					title={<Text uuid="billing.readiness.production.title" />}
+					description={<Text uuid="billing.readiness.production.description" />}
+				>
+					<SriProductionForm
+						eligibility={readiness.production}
+						taxId={status.tax_id}
+						onPromoted={fetchStatus}
+					/>
 				</SettingsSection>
 			)}
 		</div>

@@ -98,6 +98,9 @@ export function SriReadinessBanner({
 	const canConfigure = checkPermission([
 		PERMISSIONS.BILLING.PERMISSION_MANAGE_SRI_SETTINGS,
 	]);
+	const canPromote = checkPermission([
+		PERMISSIONS.BILLING.PERMISSION_PROMOTE_SRI_PRODUCTION,
+	]);
 	const blocking = errors.length > 0;
 	const Icon = blocking ? XCircle : AlertTriangle;
 
@@ -148,7 +151,11 @@ export function SriReadinessBanner({
 				{isTest && (
 					<p className="text-muted-foreground">
 						{textGet("billing.readiness.environment.test.desc")}{" "}
-						{textGet("billing.readiness.environment.test.switch")}
+						{textGet(
+							canPromote
+								? "billing.readiness.environment.test.switch"
+								: "billing.readiness.environment.test.switch.ask_admin",
+						)}
 					</p>
 				)}
 				{(errors.length > 0 || warnings.length > 0) &&

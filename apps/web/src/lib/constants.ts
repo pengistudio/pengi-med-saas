@@ -118,6 +118,8 @@ export const PERMISSIONS = {
 		PERMISSION_MANAGE_SRI_SETTINGS: "MANAGE_SRI_SETTINGS",
 		/** Send invoices, credit notes and debit notes to the SRI. */
 		PERMISSION_SEND_SRI_DOCUMENT: "SEND_SRI_DOCUMENT",
+		/** Move the clinic from the SRI test environment to production (admin only). */
+		PERMISSION_PROMOTE_SRI_PRODUCTION: "PROMOTE_SRI_PRODUCTION",
 	},
 	TEAM: {
 		PERMISSION_READ_TEAM: "READ_TEAM",

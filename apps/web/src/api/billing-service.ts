@@ -213,11 +213,25 @@ export interface ReadinessCheck {
 	detail?: string;
 }
 
+/** A condition missing to move to production; label billing.readiness.production.missing.<code>. */
+export type ProductionMissingCode =
+	| "issuer_ruc"
+	| "signature"
+	| "authorized_test_document";
+
+/** Whether the clinic administrator may move the clinic to SRI production. */
+export interface ProductionEligibility {
+	eligible: boolean;
+	missing: ProductionMissingCode[];
+}
+
 /** Whether the clinic can issue comprobantes now. */
 export interface BillingReadiness {
 	ready: boolean;
 	environment: "test" | "production";
 	checks: ReadinessCheck[];
+	/** Only while the clinic is in the test environment. */
+	production?: ProductionEligibility;
 }
 
 /** Silent: forms warn with it, and the API still refuses what is not ready. */

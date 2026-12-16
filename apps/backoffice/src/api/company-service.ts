@@ -20,7 +20,7 @@ export interface Company extends BaseModel {
 		name: string;
 		slug: string;
 		tax_id?: string;
-		/** SRI ambiente its new documents are issued in; only the backoffice changes it. */
+		/** SRI ambiente its new documents are issued in; the clinic admin can move it to prod, only the backoffice moves it back. */
 		sri_environment?: SriEnvironment;
 	};
 	Subscriptions?: {

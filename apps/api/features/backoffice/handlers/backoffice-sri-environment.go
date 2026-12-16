@@ -1,14 +1,15 @@
 package backoffice_handlers
 
 import (
+	"errors"
 	"net/http"
 	"strings"
 
-	"pengi-med-saas/core/config"
 	"pengi-med-saas/core/envelope"
 	core_errors "pengi-med-saas/core/errors"
 	company_models "pengi-med-saas/features/companies/models"
 	tenant_models "pengi-med-saas/features/tenants/models"
+	tenant_services "pengi-med-saas/features/tenants/services"
 
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
@@ -23,8 +24,10 @@ type UpdateSriEnvironmentRequest struct {
 }
 
 // UpdateSriEnvironment sets the ambiente the company's new documents are
-// issued in (docs/adr/0006-ambiente-sri-por-tenant.md). It is the only way to
-// change it: no clinic permission reaches it. Documents already created keep
+// issued in (docs/adr/0006-ambiente-sri-por-tenant.md). The clinic
+// administrator can also move the company from test to production
+// (POST /tenants/sri/production, PROMOTE_SRI_PRODUCTION); going back to test
+// is only done here. Documents already created keep
 // their own ambiente; drafts created in pruebas stay in pruebas. The
 // backoffice audit trail records who did it.
 func (h *BackofficeCompanyHandler) UpdateSriEnvironment(c *gin.Context) envelope.Response {
@@ -46,11 +49,12 @@ func (h *BackofficeCompanyHandler) UpdateSriEnvironment(c *gin.Context) envelope
 		return envelope.ErrorResponse(http.StatusNotFound, "company.not_found", core_errors.ErrCompanyNotFound)
 	}
 	if env == tenant_models.SriEnvironmentProd {
-		ruc := strings.TrimSpace(tenant.TaxID)
-		if !config.ValidRUC(ruc) {
+		// Same rule as the clinic administrator's own move (tenant_services);
+		// the backoffice skips the eligibility gates: Pengi decides here.
+		switch err := tenant_services.ConfirmProduction(tenant, req.ConfirmTaxID); {
+		case errors.Is(err, tenant_services.ErrProductionInvalidRUC):
 			return envelope.ErrorResponse(http.StatusUnprocessableEntity, "backoffice.company.sri_environment.error.no_ruc", core_errors.ErrBackofficeSriEnvNoRUC)
-		}
-		if strings.TrimSpace(req.ConfirmTaxID) != ruc {
+		case err != nil:
 			return envelope.ErrorResponse(http.StatusBadRequest, "backoffice.company.sri_environment.error.confirmation", core_errors.ErrBackofficeSriEnvConfirmation)
 		}
 	}

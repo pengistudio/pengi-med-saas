@@ -27,8 +27,9 @@ import {
 } from "@/api/company-service";
 
 /**
- * The SRI ambiente the company issues in. Only the backoffice changes it
- * (docs/adr/0006-ambiente-sri-por-tenant.md): moving to producción asks for
+ * The SRI ambiente the company issues in. The clinic administrator can move
+ * it to producción too; going back to pruebas is only done here
+ * (docs/adr/0006-ambiente-sri-por-tenant.md). Moving to producción asks for
  * the company's RUC typed exactly; back to pruebas only a confirmation.
  */
 export function SriEnvironmentCard({ company }: { company: Company }) {
