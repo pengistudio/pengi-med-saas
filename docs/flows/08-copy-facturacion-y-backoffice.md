@@ -1,5 +1,7 @@
 # Revisión de copy 08: facturación, caja, reportes, suscripción y backoffice
 
+> **Regla vigente:** Todo el texto en español usa usted (personal y pacientes), sin asumir género. Las plantillas registradas en Meta no se modifican. Las menciones a "tú" en este informe describen el estado previo a esa decisión.
+
 Alcance: claves `billing`, `cash`, `reports`, `tax`, `backoffice`, `backoffice_user`, `privacy`, `plan`, `subscription` y códigos `E-BILL/CASH/REPORTS/BO/ANN/PLAN-*` de `messages_es.json`, más las plantillas RIDE (`apps/api/features/billing/templates/*.html`). Revisión solo lectura.
 
 ## Resumen

@@ -1,5 +1,7 @@
 # Revisión de copy 08: clínico y comunes
 
+> **Regla vigente:** Todo el texto en español usa usted (personal y pacientes), sin asumir género. Las plantillas registradas en Meta no se modifican. Las menciones a "tú" en este informe describen el estado previo a esa decisión.
+
 Alcance: prefijos `clinical`, `form`, `view`, `medical_document`, `signature`, `document_templates`, `ai`, `table`, `dialog`, `common`, `error`, `pagination`, `offline`, `shell`, `pwa`, `i18n`, más códigos `E-CLIN-*`, `E-SIGN-*`, `E-DOCTPL-*`, `E-AI-*`, y las plantillas PDF clínicas (`apps/api/features/clinical/templates/*.html`: receta, informe, certificado, orden de exámenes).
 
 ## Resumen
