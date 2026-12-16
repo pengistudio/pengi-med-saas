@@ -39,3 +39,12 @@ export {
 	useText,
 } from "./i18n/use-text";
 export { type SupportedLocale, updateZodLocale } from "./i18n/zod-i18n";
+export {
+	CUSTOMER_IDENTIFICATION_MAX_LENGTH,
+	FINAL_CONSUMER_IDENTIFICATION,
+	isValidCedula,
+	isValidCustomerIdentification,
+	isValidIssuerRuc,
+	isValidPassport,
+	isValidRuc,
+} from "./identification";

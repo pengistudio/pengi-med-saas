@@ -83,7 +83,7 @@ func ctx(tenantID uint, body any, id uint, query string) *gin.Context {
 
 func (f *fixture) invoice(tenantID uint, total float64, status string) billing_models.Invoice {
 	f.t.Helper()
-	inv := billing_models.Invoice{TenantID: tenantID, Total: total, Status: status, PaymentMethod: "20", Sequential: "000000001", EstablishmentCode: "001", EmissionPointCode: "001"}
+	inv := billing_models.Invoice{TenantID: tenantID, Total: total, Status: status, PaymentMethod: "20", Sequential: "000000001", EstablishmentCode: "001", EmissionPointCode: "001", SriIssue: prod}
 	if err := f.db.Create(&inv).Error; err != nil {
 		f.t.Fatal(err)
 	}
@@ -269,6 +269,37 @@ func TestVoidVersusRefundAfterClose(t *testing.T) {
 	f.db.Unscoped().Model(&cash_models.Payment{}).Count(&all)
 	if all != 3 {
 		t.Fatalf("payments rows = %d, want 3", all)
+	}
+}
+
+// prod marks fixture invoices as issued in producción. Cash totals do not
+// depend on the ambiente (docs/adr/0006-ambiente-sri-por-tenant.md).
+var prod = billing_models.SriIssue{SriEnvironment: "prod"}
+
+func TestCloseSession_CountsPaymentsWhateverTheInvoiceEnvironment(t *testing.T) {
+	f := setup(t)
+	s := f.open(tenantA, 10)
+	real := f.invoice(tenantA, 50, billing_models.InvoiceStatusDraft)
+	trial := billing_models.Invoice{TenantID: tenantA, Total: 70, Status: billing_models.InvoiceStatusDraft, PaymentMethod: "20",
+		Sequential: "000000002", EstablishmentCode: "001", EmissionPointCode: "001",
+		SriIssue: billing_models.SriIssue{SriEnvironment: "test"}}
+	if err := f.db.Create(&trial).Error; err != nil {
+		t.Fatal(err)
+	}
+	mustOK(t, f.pay(tenantA, real.ID, line("cash", 50)))
+	mustOK(t, f.pay(tenantA, trial.ID, line("cash", 70)))
+
+	current := f.h.GetCurrentSession(ctx(tenantA, nil, 0, ""))
+	mustOK(t, current)
+	if d := current.Data.(SessionDetail); len(d.Payments) != 2 || d.Totals.CashIn != 120 {
+		t.Fatalf("open session lists %d payments, cash in %v: want both listed and counted (120)", len(d.Payments), d.Totals.CashIn)
+	}
+
+	// expected = 10 + 50 + 70: money taken on a test invoice is still in the drawer.
+	resp := f.close(tenantA, s.ID, 130, "")
+	mustOK(t, resp)
+	if d := resp.Data.(SessionDetail); *d.ExpectedCash != 130 || *d.Difference != 0 {
+		t.Fatalf("closed session expected %v, difference %v: want 130 and 0", *d.ExpectedCash, *d.Difference)
 	}
 }
 

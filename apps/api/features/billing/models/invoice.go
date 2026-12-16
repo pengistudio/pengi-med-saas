@@ -1,6 +1,7 @@
 package billing_models
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
@@ -8,6 +9,7 @@ import (
 	"gorm.io/gorm/clause"
 
 	clinical_models "pengi-med-saas/features/clinical/models"
+	tenant_models "pengi-med-saas/features/tenants/models"
 )
 
 // FinalConsumerMaxTotal is the largest invoice total (USD) that may be issued to
@@ -46,6 +48,7 @@ type Invoice struct {
 	CompanyID         uint          `json:"company_id"` // Optional if you need it, or can be replaced by Tenant logic
 	EstablishmentCode string        `json:"establishment_code"`
 	EmissionPointCode string        `json:"emission_point_code"`
+	SriIssue
 	EmailDelivery
 
 	// Collection status, computed from the cash payments (cash_services.
@@ -94,30 +97,107 @@ const (
 
 type InvoiceItem struct {
 	gorm.Model
-	ProductID        uint    `json:"product_id"`
-	InvoiceID        uint    `json:"invoice_id"`
-	Description      string  `json:"description"`
-	Quantity         float64 `json:"quantity"`
-	UnitPrice        float64 `json:"unit_price"`
-	Discount         float64 `json:"discount"`
-	TaxPercentage    string  `json:"tax_percentage"`          // opcional
-	TaxCode          string  `json:"tax_code"`                // opcional
-	TaxRate          float64 `json:"tax_rate"`                // e.g. 12 for 12%
-	IceTax           float64 `json:"ice_tax"`                 // opcional
-	IceTaxCode       string  `json:"ice_tax_code"`            // opcional
-	IceTaxPercentage string  `json:"ice_tax_percentage_code"` // opcional
-	Subtotal         float64 `json:"subtotal"`                // Quantity * UnitPrice - Discount
-	TaxAmount        float64 `json:"tax_amount"`              // Subtotal * TaxRate
-	Total            float64 `json:"total"`                   // Subtotal + TaxAmount
+	ProductID   uint    `json:"product_id"`
+	InvoiceID   uint    `json:"invoice_id"`
+	Description string  `json:"description"`
+	Quantity    float64 `json:"quantity"`   // whole units (the DTO takes an integer)
+	UnitPrice   float64 `json:"unit_price"` // up to 6 decimals, emitted as is (precioUnitario)
+	Discount    float64 `json:"discount"`   // dollars, rounded to 2 decimals and clamped to the line's gross amount
+	// Tax frozen from the catalog item at creation, resolved against tabla 17
+	// (sri_services.ResolveItemTax): always set on new lines.
+	TaxPercentage    string  `json:"tax_percentage"`          // IVA codigoPorcentaje, e.g. "4" for 15%, "0" for 0%
+	TaxCode          string  `json:"tax_code"`                // "2" = IVA
+	TaxRate          float64 `json:"tax_rate"`                // fraction derived from TaxPercentage: 0.15 for 15%
+	IceTax           float64 `json:"ice_tax"`                 // ICE ad valorem rate as a fraction; 0 without ICE
+	IceTaxCode       string  `json:"ice_tax_code"`            // "3" when the line carries ICE, else ""
+	IceTaxPercentage string  `json:"ice_tax_percentage_code"` // ICE codigoPorcentaje (tabla 18), else ""
+	// Amounts from sri_services.ComputeAmounts, rounded half-up to cents.
+	Subtotal  float64 `json:"subtotal"`   // round(Quantity × UnitPrice − Discount)
+	TaxAmount float64 `json:"tax_amount"` // sum of the line's rounded IVA and ICE values
+	Total     float64 `json:"total"`      // Subtotal + TaxAmount
 }
 
+// InvoiceCounter is the last sequential issued for one tenant, document type,
+// establecimiento, punto de emisión and ambiente: pruebas and producción
+// number independently, so testing never consumes producción numbers. The
+// unique index idx_invoice_counters_scope (migration DB20261215_3) keeps one
+// row per scope.
 type InvoiceCounter struct {
 	gorm.Model
-	TenantID      uint
-	DocumentType  string // Ej: "01" = Factura
-	Establishment string // Ej: "001"
-	EmissionPoint string // Ej: "001"
-	CurrentNumber int
+	TenantID       uint
+	DocumentType   string // Ej: "01" = Factura
+	Establishment  string // Ej: "001"
+	EmissionPoint  string // Ej: "001"
+	SriEnvironment string `gorm:"size:4;not null;default:'test'"` // tenant_models.SriEnvironmentTest | SriEnvironmentProd
+	CurrentNumber  int
+}
+
+// SriIssue is how a comprobante was issued, frozen on it so a later change
+// of the tenant or of the server never alters a document already numbered or
+// sent (docs/adr/0006-ambiente-sri-por-tenant.md). Embedded in Invoice,
+// CreditNote and DebitNote.
+type SriIssue struct {
+	// SriEnvironment is the ambiente the document is numbered and sent in,
+	// the tenant's when it was created. Its XML, access key, SRI endpoint and
+	// RIDE all follow it.
+	SriEnvironment string `gorm:"size:4;not null;default:'test'" json:"sri_environment"`
+	// ProviderRUC is the "RUC Proveedor" (Anexo 26) its XML declared ("" =
+	// none), recorded at each signing so a re-rendered RIDE prints what the
+	// SRI authorized. nil: signed before it was recorded (or never signed);
+	// the current SRI_PROVIDER_RUC applies (sri_services.IssueProviderRUC).
+	ProviderRUC *string `gorm:"size:13" json:"provider_ruc"`
+	// ReceivedAt is when the SRI received it (status validated), so a sweep
+	// can flag one still unanswered after 24 h. nil: not received yet, or
+	// received before it was recorded.
+	ReceivedAt *time.Time `json:"received_at"`
+	// SriAutoRetries counts the sweep's automatic retries of a
+	// connection_error, for its backoff and cap; reset by a user's retry and
+	// on reception.
+	SriAutoRetries int `gorm:"not null;default:0" json:"-"`
+}
+
+// IsTest reports whether the document was issued in the SRI test ambiente.
+func (s SriIssue) IsTest() bool {
+	return !tenant_models.IsSriProduction(s.SriEnvironment)
+}
+
+// nextSequential takes the next sequential of a counter scope, creating the
+// counter on first use. Call it inside the transaction that creates the
+// document: the counter row is locked until it commits.
+func nextSequential(db *gorm.DB, tenantID uint, documentType, establishment, emissionPoint, environment string) (string, error) {
+	environment = tenant_models.NormalizeSriEnvironment(environment)
+	var counter InvoiceCounter
+	err := db.Clauses(clause.Locking{Strength: "UPDATE"}).
+		Where("tenant_id = ? AND document_type = ? AND establishment = ? AND emission_point = ? AND sri_environment = ?",
+			tenantID, documentType, establishment, emissionPoint, environment).
+		First(&counter).Error
+	if errors.Is(err, gorm.ErrRecordNotFound) {
+		// First use of the scope. Two requests may race here: the unique index
+		// idx_invoice_counters_scope lets only one insert land, and DO NOTHING
+		// keeps the loser's transaction usable (a failed INSERT would abort it
+		// on Postgres), so both then lock and read the same row.
+		err = db.Clauses(clause.OnConflict{DoNothing: true}).Create(&InvoiceCounter{
+			TenantID:       tenantID,
+			DocumentType:   documentType,
+			Establishment:  establishment,
+			EmissionPoint:  emissionPoint,
+			SriEnvironment: environment,
+		}).Error
+		if err == nil {
+			err = db.Clauses(clause.Locking{Strength: "UPDATE"}).
+				Where("tenant_id = ? AND document_type = ? AND establishment = ? AND emission_point = ? AND sri_environment = ?",
+					tenantID, documentType, establishment, emissionPoint, environment).
+				First(&counter).Error
+		}
+	}
+	if err != nil {
+		return "", err
+	}
+	counter.CurrentNumber++
+	if err := db.Save(&counter).Error; err != nil {
+		return "", err
+	}
+	return fmt.Sprintf("%09d", counter.CurrentNumber), nil
 }
 
 func (invoice *Invoice) Save(db *gorm.DB) error {
@@ -134,37 +214,14 @@ func (invoice *Invoice) Update(db *gorm.DB, dataToUpdate map[string]any) error {
 	return db.Model(&invoice).Updates(dataToUpdate).Error
 }
 
+// GenerateSequential numbers the invoice from the counter of its
+// establecimiento, punto de emisión and SriEnvironment.
 func (invoice *Invoice) GenerateSequential(db *gorm.DB) (string, error) {
-	invoiceCode := "01"
-	var counter InvoiceCounter
-
-	err := db.Clauses(clause.Locking{Strength: "UPDATE"}).
-		Where("tenant_id = ? AND document_type = ? AND establishment = ? AND emission_point = ?",
-			invoice.TenantID, invoiceCode, invoice.EstablishmentCode, invoice.EmissionPointCode).
-		First(&counter).Error
-
+	seq, err := nextSequential(db, invoice.TenantID, "01",
+		invoice.EstablishmentCode, invoice.EmissionPointCode, invoice.SriEnvironment)
 	if err != nil {
-		if err == gorm.ErrRecordNotFound {
-			counter = InvoiceCounter{
-				TenantID:      invoice.TenantID,
-				DocumentType:  invoiceCode,
-				Establishment: invoice.EstablishmentCode,
-				EmissionPoint: invoice.EmissionPointCode,
-				CurrentNumber: 0,
-			}
-			if err := db.Create(&counter).Error; err != nil {
-				return "", err
-			}
-		} else {
-			return "", err
-		}
-	}
-
-	counter.CurrentNumber++
-	if err := db.Save(&counter).Error; err != nil {
 		return "", err
 	}
-	invoice.Sequential = fmt.Sprintf("%09d", counter.CurrentNumber)
-
-	return invoice.Sequential, nil
+	invoice.Sequential = seq
+	return seq, nil
 }

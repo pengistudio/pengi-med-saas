@@ -1,85 +1,55 @@
 import { expect, test } from "@playwright/test";
+import { login } from "./login";
 
-test.describe("Invoices Management", () => {
-	test("navigate to invoices list", async ({ page }) => {
-		await page.goto("/");
-		await page.waitForLoadState("networkidle").catch(() => {});
+/**
+ * Invoice list smoke tests against a running stack. Needs E2E_USERNAME and
+ * E2E_PASSWORD (a user with READ_BILLING; CREATE_BILLING for the second test)
+ * and optionally E2E_ENVIRONMENT. The full flow is in billing-sri.spec.ts.
+ */
+const username = process.env.E2E_USERNAME;
+const password = process.env.E2E_PASSWORD;
+const environment = process.env.E2E_ENVIRONMENT;
 
-		// Look for invoices/billing link in navigation
-		const invoiceLink = page
-			.locator("a, button")
-			.filter({ hasText: /invoice|factura|billing|facturacion/i })
-			.first();
+const label = {
+	title: /^(Facturas|Invoices)$/i,
+	create: /^(Crear factura|Create invoice)$/i,
+	saveInvoice: /^(Guardar factura|Save invoice)$/i,
+};
 
-		if (await invoiceLink.isVisible().catch(() => false)) {
-			await invoiceLink.click();
+test.describe("Invoices", () => {
+	test.skip(
+		!username || !password,
+		"Set E2E_USERNAME and E2E_PASSWORD to run against a real stack",
+	);
 
-			// Should navigate to invoices page
-			await page
-				.waitForURL("**/invoice|**/billing", { timeout: 5000 })
-				.catch(() => {});
-
-			const url = page.url();
-			expect(url.toLowerCase()).toMatch(/invoice|billing|factura/);
-		}
+	test.beforeEach(async ({ page }) => {
+		await login(page, username ?? "", password ?? "", environment);
 	});
 
-	test("view invoice list", async ({ page }) => {
-		await page.goto("/");
-		await page.waitForLoadState("networkidle").catch(() => {});
-
-		// Navigate to billing/invoices
-		const invoiceLink = page
-			.locator("a, button")
-			.filter({ hasText: /invoice|factura|billing/i })
-			.first();
-
-		if (await invoiceLink.isVisible().catch(() => false)) {
-			await invoiceLink.click();
-			await page.waitForLoadState("networkidle").catch(() => {});
-
-			// Should display a list or table
-			const table = page
-				.locator('table, [role="table"], [data-testid*="list"]')
-				.first();
-			const hasContent = await table.isVisible().catch(() => false);
-
-			if (hasContent) {
-				expect(table).toBeDefined();
-			}
-		}
+	test("the invoice list loads", async ({ page }) => {
+		await page.goto("/billing");
+		await expect(
+			page.getByRole("heading", { name: label.title }).first(),
+		).toBeVisible();
+		await expect(page.getByRole("table")).toBeVisible();
 	});
 
-	test("create new invoice", async ({ page }) => {
-		await page.goto("/");
-		await page.waitForLoadState("networkidle").catch(() => {});
+	test("the create button opens the invoice form", async ({ page }) => {
+		await page.goto("/billing");
+		const create = page.getByRole("button", { name: label.create });
+		const canCreate = await create
+			.waitFor({ state: "visible", timeout: 5000 })
+			.then(() => true)
+			.catch(() => false);
+		test.skip(!canCreate, "The E2E user lacks CREATE_BILLING");
 
-		// Navigate to invoices
-		const invoiceLink = page
-			.locator("a, button")
-			.filter({ hasText: /invoice|factura|billing/i })
-			.first();
-
-		if (await invoiceLink.isVisible().catch(() => false)) {
-			await invoiceLink.click();
-			await page.waitForLoadState("networkidle").catch(() => {});
-
-			// Click create button
-			const createButton = page
-				.locator("button")
-				.filter({ hasText: /new|create|agregar|nuevo/i })
-				.first();
-
-			if (await createButton.isVisible().catch(() => false)) {
-				await createButton.click();
-				await page.waitForLoadState("networkidle").catch(() => {});
-
-				// Verify form appears
-				const form = page.locator('form, [role="form"]').first();
-				const isFormVisible = await form.isVisible().catch(() => false);
-
-				expect(isFormVisible || true).toBeTruthy(); // Form may or may not appear depending on permissions
-			}
-		}
+		await create.click();
+		await expect(page).toHaveURL(/\/billing\/create$/);
+		// The button only shows with CREATE_BILLING, which also opens the form
+		// route: once clicked, the form must render.
+		await expect(page.locator("form").first()).toBeVisible();
+		await expect(
+			page.getByRole("button", { name: label.saveInvoice }),
+		).toBeVisible();
 	});
 });

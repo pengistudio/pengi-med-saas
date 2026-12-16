@@ -41,7 +41,6 @@ type Lifecycle struct {
 	gateway   Gateway
 	docs      Documents
 	publisher Publisher
-	sriEnv    string // SRI ambiente code: "1" pruebas, "2" producción
 
 	// Emailing authorized documents to their buyer (email.go); nil mailer:
 	// nothing is emailed automatically and SendEmail fails.
@@ -49,10 +48,10 @@ type Lifecycle struct {
 	translate Translator
 }
 
-func New(db *gorm.DB, logger *zap.Logger, gateway Gateway, publisher Publisher, docs Documents, sriEnv string) *Lifecycle {
+func New(db *gorm.DB, logger *zap.Logger, gateway Gateway, publisher Publisher, docs Documents) *Lifecycle {
 	// Processing and sweeping span every tenant (docs/adr/0002); Enqueue gets a
 	// tenant-bound handle from its caller instead.
-	return &Lifecycle{db: tenantdb.System(db), logger: logger, gateway: gateway, publisher: publisher, docs: docs, sriEnv: sriEnv}
+	return &Lifecycle{db: tenantdb.System(db), logger: logger, gateway: gateway, publisher: publisher, docs: docs}
 }
 
 // document is the slice of a comprobante the lifecycle reads, common to every kind.
@@ -67,6 +66,20 @@ type document struct {
 	IssueDate         time.Time
 	EstablishmentCode string
 	EmissionPointCode string
+	// SriEnvironment is the ambiente the document was created in: its XML,
+	// access key and SRI endpoint all follow it, never the tenant's current one.
+	SriEnvironment string
+}
+
+// ambiente is the document's SRI ambiente code ("1" pruebas, "2" producción).
+// Once it has an access key, the key's own digit 24 rules (they agree: the key
+// is generated from SriEnvironment), so a signed key is never sent elsewhere.
+func (d document) ambiente() string {
+	code := tenant_models.AmbienteCode(d.SriEnvironment)
+	if d.AccessKey != nil {
+		return accessKeyEnv(*d.AccessKey, code)
+	}
+	return code
 }
 
 // Process runs one processing attempt for a document. A received document only
@@ -155,9 +168,17 @@ func (l *Lifecycle) attempt(kind Kind, doc document) (err error) {
 	if accessKey, err = l.ensureAccessKey(kind, doc, tenant); err != nil {
 		return fail(err, ErrorCodeInternal)
 	}
-	xml, err := kind.BuildXML(l.db, doc.ID, tenant, accessKey, l.sriEnv)
+	xml, err := kind.BuildXML(l.db, doc.ID, tenant, accessKey, doc.ambiente())
 	if errors.Is(err, ErrMissingAddress) {
 		return fail(fmt.Errorf("build XML: %w", err), ErrorCodeMissingAddress)
+	}
+	if errors.Is(err, sri_services.ErrInvalidLineTax) {
+		return fail(fmt.Errorf("build XML: %w", err), ErrorCodeInvalidLineTax)
+	}
+	for sentinel, code := range buildErrorCodes {
+		if errors.Is(err, sentinel) {
+			return fail(fmt.Errorf("build XML: %w", err), code)
+		}
 	}
 	if err != nil {
 		return fail(fmt.Errorf("build XML: %w", err), ErrorCodeInternal)
@@ -168,7 +189,12 @@ func (l *Lifecycle) attempt(kind Kind, doc document) (err error) {
 	}
 	signed, err := l.gateway.Sign(p12, password, xml)
 	if err != nil {
-		return fail(fmt.Errorf("sign XML: %w", err), ErrorCodeInternal)
+		code := ErrorCodeInternal
+		var signingErr *SigningError
+		if errors.As(err, &signingErr) {
+			code = signerErrorCodes[signingErr.Code]
+		}
+		return fail(fmt.Errorf("sign XML: %w", err), code)
 	}
 	if err := l.docs.Files.Write(tenant.ID, signedXMLName(kind, accessKey), []byte(signed)); err != nil {
 		return fail(fmt.Errorf("store signed XML: %w", err), ErrorCodeInternal)
@@ -177,17 +203,19 @@ func (l *Lifecycle) attempt(kind Kind, doc document) (err error) {
 		return fail(err, ErrorCodeInternal)
 	}
 
-	if err := l.gateway.SubmitForReception(signed, l.sriEnv); err != nil {
+	if err := l.gateway.SubmitForReception(signed, doc.ambiente()); err != nil {
 		var rejection *Rejection
 		if errors.As(err, &rejection) {
-			return fail(fmt.Errorf("SRI returned the comprobante: %w", err), ErrorCodeReturned)
+			return fail(fmt.Errorf("SRI returned the comprobante: %w", err), sriErrorCode(rejection.Identifiers, ErrorCodeReturned))
 		}
 		return fail(fmt.Errorf("submit to SRI reception: %w", err), ErrorCodeInternal)
 	}
 	if err := l.update(kind, doc.ID, map[string]any{
-		"status":        billing_models.InvoiceStatusValidated,
-		"error_code":    nil,
-		"error_message": nil,
+		"status":           billing_models.InvoiceStatusValidated,
+		"received_at":      time.Now(),
+		"sri_auto_retries": 0,
+		"error_code":       nil,
+		"error_message":    nil,
 	}); err != nil {
 		// Received but not recorded: leave it signed; a stuck-sweep retry resends
 		// the same key and the SRI answers "already registered".
@@ -203,7 +231,9 @@ func (l *Lifecycle) attempt(kind Kind, doc document) (err error) {
 func (l *Lifecycle) authorize(kind Kind, doc document, tenant tenant_models.Tenant, accessKey string) {
 	log := l.logger.With(zap.String("kind", kind.Name), zap.Uint("id", doc.ID), zap.String("access_key", accessKey))
 
-	auth, err := l.gateway.QueryAuthorization(accessKey, l.sriEnv)
+	// The key carries the ambiente it was generated in (digit 24).
+	sriEnv := accessKeyEnv(accessKey, doc.ambiente())
+	auth, err := l.gateway.QueryAuthorization(accessKey, sriEnv)
 	if err != nil {
 		log.Warn("SRI authorization query failed, document left as received", zap.Error(err))
 		return
@@ -216,7 +246,7 @@ func (l *Lifecycle) authorize(kind Kind, doc document, tenant tenant_models.Tena
 	case NotAuthorized:
 		if err := l.update(kind, doc.ID, map[string]any{
 			"status":        billing_models.InvoiceStatusRejected,
-			"error_code":    ErrorCodeNotAuthorized,
+			"error_code":    sriErrorCode(auth.Identifiers, ErrorCodeNotAuthorized),
 			"error_message": auth.Message,
 		}); err != nil {
 			log.Error("failed to persist SRI rejection", zap.Error(err))
@@ -238,11 +268,11 @@ func (l *Lifecycle) authorize(kind Kind, doc document, tenant tenant_models.Tena
 		}
 		// Like OnAuthorized, never fails the authorized document: a missing
 		// file is rebuilt on download (AuthorizedXML).
-		if err := l.storeAuthorizedXML(kind, doc.TenantID, accessKey, auth); err != nil {
+		if err := l.storeAuthorizedXML(kind, doc.TenantID, accessKey, auth, sriEnv); err != nil {
 			log.Error("failed to store authorized XML", zap.Error(err))
 		}
 		if kind.OnAuthorized != nil {
-			if err := kind.OnAuthorized(l.db, l.docs, doc.ID, tenant, l.sriEnv); err != nil {
+			if err := kind.OnAuthorized(l.db, l.docs, doc.ID, tenant); err != nil {
 				log.Error("post-authorization step failed", zap.Error(err))
 			}
 		}
@@ -250,6 +280,14 @@ func (l *Lifecycle) authorize(kind Kind, doc document, tenant tenant_models.Tena
 		// authorization; a failure is recorded in email_error for a manual resend.
 		l.emailOnAuthorized(kind, doc.ID, tenant)
 	}
+}
+
+// buildErrorCodes are the BuildXML errors a user fixes on the document itself
+// (buyer, total), with the error_code that tells them how.
+var buildErrorCodes = map[error]string{
+	ErrFinalConsumerLimit: ErrorCodeFinalConsumerLimit,
+	ErrFinalConsumerNote:  ErrorCodeFinalConsumerNote,
+	ErrInvalidBuyerID:     ErrorCodeInvalidBuyerID,
 }
 
 // claimableStatuses can start a processing attempt. "processing" and "signed"
@@ -285,7 +323,7 @@ func (l *Lifecycle) ensureAccessKey(kind Kind, doc document, tenant tenant_model
 		return *doc.AccessKey, nil
 	}
 	accessKey, err := sri_services.GenerateAccessKey(doc.IssueDate, doc.DocumentCode, tenant.TaxID,
-		doc.EstablishmentCode, doc.EmissionPointCode, doc.Sequential, doc.EmissionType, l.sriEnv)
+		doc.EstablishmentCode, doc.EmissionPointCode, doc.Sequential, doc.EmissionType, doc.ambiente())
 	if err != nil {
 		return "", err
 	}

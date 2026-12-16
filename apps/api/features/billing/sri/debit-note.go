@@ -16,10 +16,8 @@ type DebitNoteSRI struct {
 }
 
 type DebitNoteInfo struct {
-	IssueDate            string  `json:"fechaEmision" xml:"fechaEmision"`
-	EstablishmentAddress string  `json:"dirEstablecimiento" xml:"dirEstablecimiento"`
-	SpecialContributor   *string `json:"contribuyenteEspecial,omitempty" xml:"contribuyenteEspecial,omitempty"`
-	AccountingObliged    string  `json:"obligadoContabilidad" xml:"obligadoContabilidad"`
+	IssueDate            string `json:"fechaEmision" xml:"fechaEmision"`
+	EstablishmentAddress string `json:"dirEstablecimiento,omitempty" xml:"dirEstablecimiento,omitempty"`
 	/*
 	  RUC 04
 	  CÉDULA 05
@@ -27,17 +25,19 @@ type DebitNoteInfo struct {
 	  VENTA A CONSUMIDOR FINAL* 07
 	  IDENTIFICACIÓN DELEXTERIOR* 08
 	*/
-	BuyerIdentificationType string `json:"tipoIdentificacionComprador" xml:"tipoIdentificacionComprador"`
-	BuyerSocialReason       string `json:"razonSocialComprador" xml:"razonSocialComprador"`
-	BuyerIdentification     string `json:"identificacionComprador" xml:"identificacionComprador"`
+	BuyerIdentificationType string  `json:"tipoIdentificacionComprador" xml:"tipoIdentificacionComprador"`
+	BuyerSocialReason       string  `json:"razonSocialComprador" xml:"razonSocialComprador"`
+	BuyerIdentification     string  `json:"identificacionComprador" xml:"identificacionComprador"`
+	SpecialContributor      *string `json:"contribuyenteEspecial,omitempty" xml:"contribuyenteEspecial,omitempty"`
+	AccountingObliged       string  `json:"obligadoContabilidad" xml:"obligadoContabilidad"`
 	// Documento que se está modificando (la factura original)
-	ModifiedDocCode      string     `json:"codDocModificado" xml:"codDocModificado"` // "01" Factura
-	ModifiedDocNumber    string     `json:"numDocModificado" xml:"numDocModificado"` // "001-001-000000123"
-	ModifiedDocIssueDate string     `json:"fechaEmisionDocSustento" xml:"fechaEmisionDocSustento"`
-	TotalWithoutTaxes    string     `json:"totalSinImpuestos" xml:"totalSinImpuestos"`
-	Currency             *string    `json:"moneda,omitempty" xml:"moneda,omitempty"`
-	Taxes                DebitTaxes `json:"impuestos" xml:"impuestos"`
-	ValueTotal           string     `json:"valorTotal" xml:"valorTotal"`
+	ModifiedDocCode      string `json:"codDocModificado" xml:"codDocModificado"` // "01" Factura
+	ModifiedDocNumber    string `json:"numDocModificado" xml:"numDocModificado"` // "001-001-000000123"
+	ModifiedDocIssueDate string `json:"fechaEmisionDocSustento" xml:"fechaEmisionDocSustento"`
+	TotalWithoutTaxes    string `json:"totalSinImpuestos" xml:"totalSinImpuestos"`
+	// infoNotaDebito v1.0.0 has no <moneda>.
+	Taxes      DebitTaxes `json:"impuestos" xml:"impuestos"`
+	ValueTotal string     `json:"valorTotal" xml:"valorTotal"`
 }
 
 type DebitTaxes struct {

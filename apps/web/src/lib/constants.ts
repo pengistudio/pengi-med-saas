@@ -20,39 +20,33 @@ export const FIVE = 5;
 
 export const BACK_ROUTE = -1;
 
-// Tax Codes
-export type TaxCode = "2" | "3" | "5"; // 2 = IVA, 3 = ICE, 5 = IRBPNR
+// SRI tax codes (tabla 16): 2 = IVA, 3 = ICE. IRBPNR (5) is refused by the API.
+export type TaxCode = "2" | "3";
 
 export const TAX_CODES: Record<TaxCode, string> = {
 	"2": "IVA",
 	"3": "ICE",
-	"5": "IRBPNR",
 };
 
-// Tax Percentage Codes
-export type TaxPercentageCode =
-	| "0" // 0%
-	| "2" // 12%
-	| "3" // 14%
-	| "4" // 15%
-	| "5" // 5%
-	| "6" // No objeto de IVA
-	| "7" // Exento de IVA
-	| "8" // IVA diferenciado
-	| "10"; // 13% (temporal)
+/**
+ * IVA codigoPorcentaje (tabla 17) the API accepts, in the order the selects
+ * offer them. "8" (IVA diferenciado) is refused by the API. Labels are i18n
+ * keys `billing.tax.iva.<code>`.
+ */
+export const IVA_PERCENTAGE_CODE_LIST = [
+	"0", // 0%: health services (LRTI art. 56), the default
+	"4", // 15%
+	"5", // 5%
+	"6", // No objeto de IVA
+	"7", // Exento de IVA
+	"2", // 12% (historic)
+	"3", // 14% (historic)
+	"10", // 13% (temporary)
+] as const;
 
-export const IVA_PERCENTAGE_CODES: Record<TaxPercentageCode, string> = {
-	"0": "0% IVA",
-	"2": "12% IVA",
-	"3": "14% IVA (histórico)",
-	"4": "15% IVA",
-	"5": "5% IVA",
-	"6": "No objeto de IVA",
-	"7": "Exento de IVA",
-	"8": "IVA diferenciado",
-	"10": "13% IVA",
-};
+export type TaxPercentageCode = (typeof IVA_PERCENTAGE_CODE_LIST)[number];
 
+/** The IVA tarifa of each code, as a fraction (0.15 for 15 %). */
 export const IVA_PERCENTAGE_CODES_AS_NUMBER: Record<TaxPercentageCode, number> =
 	{
 		"0": 0,
@@ -62,20 +56,35 @@ export const IVA_PERCENTAGE_CODES_AS_NUMBER: Record<TaxPercentageCode, number> =
 		"5": 0.05,
 		"6": 0,
 		"7": 0,
-		"8": 0,
 		"10": 0.13,
 	};
 
-export const PAYMENT_LABELS: Record<string, string> = {
-	"01": "Sin utilización del sistema financiero",
-	"15": "Compensación de deudas",
-	"16": "Tarjeta de débito",
-	"17": "Dinero electrónico",
-	"18": "Tarjeta prepago",
-	"19": "Tarjeta de crédito",
-	"20": "Otros con utilización del sistema financiero",
-	"21": "Endoso de títulos",
-};
+/** Default IVA code of a catalog item and a debit note motive: 0 %. */
+export const DEFAULT_IVA_PERCENTAGE_CODE: TaxPercentageCode = "0";
+
+/**
+ * SRI formas de pago (tabla 24). Labels are i18n keys
+ * `billing.payment_method.<code>`. "01" (sin utilización del sistema
+ * financiero, i.e. cash) is the default.
+ */
+export const PAYMENT_METHOD_CODES = [
+	"01",
+	"16",
+	"19",
+	"20",
+	"17",
+	"18",
+	"15",
+	"21",
+] as const;
+
+export const DEFAULT_PAYMENT_METHOD = "01";
+
+/**
+ * Above this total (USD) an invoice cannot name Consumidor Final as buyer
+ * (SRI rule). The form warns; the API does not enforce it (yet).
+ */
+export const FINAL_CONSUMER_MAX_TOTAL = 50;
 
 export const PERMISSIONS = {
 	MEDICAL_RECORD: {
@@ -107,6 +116,8 @@ export const PERMISSIONS = {
 		PERMISSION_UPDATE_BILLING: "UPDATE_BILLING",
 		PERMISSION_DELETE_BILLING: "DELETE_BILLING",
 		PERMISSION_MANAGE_SRI_SETTINGS: "MANAGE_SRI_SETTINGS",
+		/** Send invoices, credit notes and debit notes to the SRI. */
+		PERMISSION_SEND_SRI_DOCUMENT: "SEND_SRI_DOCUMENT",
 	},
 	TEAM: {
 		PERMISSION_READ_TEAM: "READ_TEAM",

@@ -252,19 +252,29 @@ type Tenant struct {
 	Address           string `json:"address"`            // Dirección Matriz
 	AccountingObliged bool   `json:"accounting_obliged"` // Obligado a llevar contabilidad (SRI)
 	// Clasificación tributaria opcional del SRI — se llenan en el XML solo si están seteados.
-	SpecialContributorNumber *string    `json:"special_contributor_number"`                     // Nº resolución contribuyente especial
-	MicroenterpriseRegime    *string    `json:"microenterprise_regime"`                         // "SI" si aplica régimen de microempresas
-	WithholdingAgent         *string    `json:"withholding_agent"`                              // Nº resolución agente de retención
-	RimpeTaxpayer            *string    `json:"rimpe_taxpayer"`                                 // Leyenda RIMPE (ej. "CONTRIBUYENTE RÉGIMEN RIMPE")
-	SriPassword              string     `json:"-"`                                              // Legacy plaintext P12 password; see sri-password.go
-	SriPasswordEncrypted     string     `gorm:"type:text" json:"-"`                             // P12 password sealed with core/secretbox
-	SriP12Path               string     `json:"-"`                                              // Local storage path to the uploaded signature
-	SriCertExpiration        *time.Time `json:"sri_cert_expiration"`                            // Date the certificate expires
-	LogoPath                 *string    `json:"-"`                                              // Local storage path to the uploaded company logo
-	UISettings               string     `gorm:"type:text;default:'{}'" json:"-"`                // JSON-encoded UISettings
-	EnabledFeatures          string     `gorm:"type:text;default:'{}'" json:"enabled_features"` // JSON-encoded EnabledFeatures
-	DisplayToken             string     `gorm:"type:varchar(36);uniqueIndex" json:"-"`          // Token for public TV display access
-	PortalSettings           string     `gorm:"type:text;default:'{}'" json:"-"`                // JSON-encoded PortalSettings
+	SpecialContributorNumber *string    `json:"special_contributor_number"` // Nº resolución contribuyente especial
+	MicroenterpriseRegime    *string    `json:"microenterprise_regime"`     // Deprecated: never emitted (regimenMicroempresas is in no XSD) and always cleared; see sri-legends.go
+	WithholdingAgent         *string    `json:"withholding_agent"`          // agenteRetencion, normalized (sri-legends.go): digits, no leading zeros, ≤ 8
+	RimpeTaxpayer            *string    `json:"rimpe_taxpayer"`             // RimpeEntrepreneurLegend | RimpePopularBusinessLegend (sri-legends.go)
+	SriPassword              string     `json:"-"`                          // Legacy plaintext P12 password; see sri-password.go
+	SriPasswordEncrypted     string     `gorm:"type:text" json:"-"`         // P12 password sealed with core/secretbox
+	SriP12Path               string     `json:"-"`                          // Local storage path to the uploaded signature
+	SriCertExpiration        *time.Time `json:"sri_cert_expiration"`        // Date the certificate expires
+	// Establecimiento and punto de emisión every new factura uses unless the
+	// request names others (SRI codes: three digits, not "000"; see
+	// ValidSriEmissionCode). AutoMigrate adds them with the default, so
+	// existing tenants get "001"/"001".
+	SriEstablishmentCode string `gorm:"size:3;not null;default:'001'" json:"sri_establishment_code"`
+	SriEmissionPoint     string `gorm:"size:3;not null;default:'001'" json:"sri_emission_point"`
+	// SriEnvironment is the ambiente new documents are issued in
+	// (SriEnvironmentTest | SriEnvironmentProd, sri-environment.go). Only the
+	// backoffice may change it; each document keeps the one it was created in.
+	SriEnvironment  string  `gorm:"size:4;not null;default:'test'" json:"sri_environment"`
+	LogoPath        *string `json:"-"`                                              // Local storage path to the uploaded company logo
+	UISettings      string  `gorm:"type:text;default:'{}'" json:"-"`                // JSON-encoded UISettings
+	EnabledFeatures string  `gorm:"type:text;default:'{}'" json:"enabled_features"` // JSON-encoded EnabledFeatures
+	DisplayToken    string  `gorm:"type:varchar(36);uniqueIndex" json:"-"`          // Token for public TV display access
+	PortalSettings  string  `gorm:"type:text;default:'{}'" json:"-"`                // JSON-encoded PortalSettings
 	// RequireMFA makes two-step verification (TOTP or a passkey) mandatory for
 	// every user of the clinic: TenantMiddleware answers 403 E-AUTH-026 to a
 	// user without one. Set by a clinic admin (UpdateSecuritySettings).

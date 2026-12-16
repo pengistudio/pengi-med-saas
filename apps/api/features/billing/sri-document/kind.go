@@ -12,7 +12,8 @@ import (
 //
 // Model's table must have the shared lifecycle columns: tenant_id, status,
 // access_key, authorized_at, error_code, error_message, document_code,
-// emission_type, sequential, issue_date, establishment_code, emission_point_code;
+// emission_type, sequential, issue_date, establishment_code, emission_point_code,
+// sri_environment and provider_ruc (billing_models.SriIssue);
 // a kind with Email also needs emailed_at, emailed_to and email_error
 // (billing_models.EmailDelivery).
 type Kind struct {
@@ -22,14 +23,16 @@ type Kind struct {
 	Model  any    // pointer to a zero value of its GORM model
 	// MessageIDField is the JSON field carrying the document ID in a task.
 	MessageIDField string
-	// BuildXML renders the unsigned comprobante XML with the given access key.
+	// BuildXML renders the unsigned comprobante XML with the given access key in
+	// sriEnv, the document's own ambiente code, and records on the document
+	// the RUC Proveedor it declares (recordProviderRUC).
 	// Runs only on a claimed attempt, before signing; the invoice kind also
 	// rewrites the invoice's buyer snapshot here (refreshBuyerSnapshot).
 	BuildXML func(db *gorm.DB, id uint, tenant tenant_models.Tenant, accessKey string, sriEnv string) (string, error)
 	// OnAuthorized runs side effects (e.g. rendering the RIDE) once the SRI has
 	// authorized the document. Optional; its errors never fail the authorized
 	// document.
-	OnAuthorized func(db *gorm.DB, docs Documents, id uint, tenant tenant_models.Tenant, sriEnv string) error
+	OnAuthorized func(db *gorm.DB, docs Documents, id uint, tenant tenant_models.Tenant) error
 	// EmailTitle is the i18n key of the document's name in the buyer's email
 	// (e.g. "Factura").
 	EmailTitle string

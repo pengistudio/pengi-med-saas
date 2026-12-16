@@ -9,6 +9,7 @@ import (
 	"pengi-med-saas/core/mailer"
 	billing_models "pengi-med-saas/features/billing/models"
 	clinical_models "pengi-med-saas/features/clinical/models"
+	tenant_models "pengi-med-saas/features/tenants/models"
 )
 
 type sentEmail struct {
@@ -52,7 +53,7 @@ func newEmailFixture(t *testing.T) (*fixture, *fakeMailer) {
 func (f *fixture) emailInvoice(email *string) billing_models.Invoice {
 	f.t.Helper()
 	inv := f.invoice(billing_models.InvoiceStatusFailed)
-	fields := map[string]any{"access_key": emailKey, "total": 46}
+	fields := map[string]any{"access_key": emailKey, "total": 46, "sri_environment": tenant_models.SriEnvironmentProd}
 	if email != nil {
 		patient := clinical_models.Patient{TenantID: f.tenant.ID, FirstName: "Ana", LastName: "Lopez",
 			Document: "1710034065", Email: *email}

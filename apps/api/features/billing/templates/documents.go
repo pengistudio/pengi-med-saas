@@ -25,33 +25,14 @@ var InvoiceRide = pdfrender.Document{
 	Paper:    utils.A4Portrait,
 	Feature:  "billing",
 	Sample:   sampleInvoiceRide(),
-	Variants: []any{InvoiceRideData{AccessKey: sampleAccessKey}},
+	Variants: []any{InvoiceRideData{RideHeader: RideHeader{AccessKey: sampleAccessKey}}},
 	// The SRI requires the access key on every RIDE.
 	Required: []pdfrender.RequiredField{{Field: ".AccessKey", Value: sampleAccessKey}},
 }
 
 func sampleInvoiceRide() InvoiceRideData {
 	return InvoiceRideData{
-		TradeName:            "Consultorio Médico Andrade",
-		CorporateName:        "ANDRADE LÓPEZ MARÍA FERNANDA",
-		TaxID:                "1792345678001",
-		MainAddress:          "Av. Amazonas N34-120 y Av. República, Quito",
-		EstablishmentAddress: "Av. Amazonas N34-120 y Av. República, Quito",
-		Establishment:        "001",
-		EmissionPoint:        "001",
-		AccountingObliged:    "NO",
-		Environment:          "PRUEBAS",
-		AccessKey:            sampleAccessKey,
-		AuthorizationDate:    "15/09/2026 10:32:05",
-		IssueDate:            "15/09/2026",
-		Sequential:           "000001234",
-		BarcodeBase64:        sampleBarcode(sampleAccessKey),
-		BuyerName:            "Juan Carlos Pérez Mora",
-		BuyerIdentification:  "1712345678",
-		AdditionalInfo: []RideAdditionalField{
-			{Name: "Email", Value: "juan.perez@example.com"},
-			{Name: "Teléfono", Value: "0991234567"},
-		},
+		RideHeader: sampleRideHeader(sampleAccessKey, "000001234", "15/09/2026", "15/09/2026 10:32:05"),
 		Items: []InvoiceRideItem{
 			{Description: "Consulta médica general", Quantity: "1.00", UnitPrice: "40.00", Discount: "0.00", Total: "40.00"},
 			{Description: "Electrocardiograma", Quantity: "1.00", UnitPrice: "25.00", Discount: "5.00", Total: "20.00"},
@@ -59,9 +40,10 @@ func sampleInvoiceRide() InvoiceRideData {
 		},
 		Subtotal:      "80.00",
 		Discount:      "5.00",
-		TaxSummary:    []InvoiceRideTaxSummary{{Label: "IVA", Base: "80.00", Value: "0.00"}},
+		TaxSummary:    []InvoiceRideTaxSummary{{Label: "IVA 0%", Base: "80.00", Value: "0.00"}},
 		Total:         "80.00",
-		PaymentMethod: "01",
+		PaymentMethod: "SIN UTILIZACIÓN DEL SISTEMA FINANCIERO",
+		Payments:      []RidePayment{{Method: "SIN UTILIZACIÓN DEL SISTEMA FINANCIERO", Value: "80.00"}},
 	}
 }
 
@@ -80,7 +62,7 @@ var CreditNoteRide = pdfrender.Document{
 	Paper:    utils.A4Portrait,
 	Feature:  "billing",
 	Sample:   sampleCreditNoteRide(),
-	Variants: []any{CreditNoteRideData{NoteRideHeader: NoteRideHeader{AccessKey: sampleCreditNoteAccessKey}}},
+	Variants: []any{CreditNoteRideData{NoteRideHeader: NoteRideHeader{RideHeader: RideHeader{AccessKey: sampleCreditNoteAccessKey}}}},
 	Required: []pdfrender.RequiredField{{Field: ".AccessKey", Value: sampleCreditNoteAccessKey}},
 }
 
@@ -93,12 +75,13 @@ var DebitNoteRide = pdfrender.Document{
 	Paper:    utils.A4Portrait,
 	Feature:  "billing",
 	Sample:   sampleDebitNoteRide(),
-	Variants: []any{DebitNoteRideData{NoteRideHeader: NoteRideHeader{AccessKey: sampleDebitNoteAccessKey}}},
+	Variants: []any{DebitNoteRideData{NoteRideHeader: NoteRideHeader{RideHeader: RideHeader{AccessKey: sampleDebitNoteAccessKey}}}},
 	Required: []pdfrender.RequiredField{{Field: ".AccessKey", Value: sampleDebitNoteAccessKey}},
 }
 
-func sampleNoteRideHeader(accessKey, sequential string) NoteRideHeader {
-	return NoteRideHeader{
+// sampleRideHeader is the issuer, buyer and comprobante box every sample shares.
+func sampleRideHeader(accessKey, sequential, issueDate, authorizationDate string) RideHeader {
+	return RideHeader{
 		TradeName:            "Consultorio Médico Andrade",
 		CorporateName:        "ANDRADE LÓPEZ MARÍA FERNANDA",
 		TaxID:                "1792345678001",
@@ -110,20 +93,27 @@ func sampleNoteRideHeader(accessKey, sequential string) NoteRideHeader {
 		EmissionPoint:        "001",
 		Sequential:           sequential,
 		AccessKey:            accessKey,
-		AuthorizationDate:    "16/09/2026 09:15:42",
+		AuthorizationDate:    authorizationDate,
 		Environment:          "PRUEBAS",
+		TestEnvironment:      true,
 		EmissionType:         "NORMAL",
 		BarcodeBase64:        sampleBarcode(accessKey),
 		BuyerName:            "Juan Carlos Pérez Mora",
 		BuyerIdentification:  "1712345678",
-		IssueDate:            "16/09/2026",
-		ModifiedDocType:      "FACTURA",
-		ModifiedDocNumber:    "001-001-000001234",
-		ModifiedDocIssueDate: "15/09/2026",
+		IssueDate:            issueDate,
 		AdditionalInfo: []RideAdditionalField{
 			{Name: "Email", Value: "juan.perez@example.com"},
 			{Name: "Teléfono", Value: "0991234567"},
 		},
+	}
+}
+
+func sampleNoteRideHeader(accessKey, sequential string) NoteRideHeader {
+	return NoteRideHeader{
+		RideHeader:           sampleRideHeader(accessKey, sequential, "16/09/2026", "16/09/2026 09:15:42"),
+		ModifiedDocType:      "FACTURA",
+		ModifiedDocNumber:    "001-001-000001234",
+		ModifiedDocIssueDate: "15/09/2026",
 	}
 }
 

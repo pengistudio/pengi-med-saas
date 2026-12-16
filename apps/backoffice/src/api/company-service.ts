@@ -19,6 +19,9 @@ export interface Company extends BaseModel {
 		ID: number;
 		name: string;
 		slug: string;
+		tax_id?: string;
+		/** SRI ambiente its new documents are issued in; only the backoffice changes it. */
+		sri_environment?: SriEnvironment;
 	};
 	Subscriptions?: {
 		ID: number;
@@ -27,6 +30,8 @@ export interface Company extends BaseModel {
 		expires_at: string;
 	}[];
 }
+
+export type SriEnvironment = "test" | "prod";
 
 export interface CreateCompanyRequest extends Record<string, unknown> {
 	legal_name: string;
@@ -44,6 +49,21 @@ export const companies = resource<
 	CreateCompanyRequest,
 	UpdateCompanyRequest
 >("companies");
+
+/**
+ * Moves the company between the SRI ambientes. Moving to "prod" needs the
+ * company's RUC typed exactly in confirm_tax_id.
+ */
+export const updateCompanySriEnvironment = async (
+	id: number | string,
+	data: { environment: SriEnvironment; confirm_tax_id?: string },
+): Promise<ServiceResponse<Company>> => {
+	return httpService.put<Company>(
+		`/backoffice/companies/${id}/sri-environment`,
+		data,
+		{ notifySuccess: true, notifyError: true },
+	);
+};
 
 export interface CompanySignupTokenResponse {
 	token: string;

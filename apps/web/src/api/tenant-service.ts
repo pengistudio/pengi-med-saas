@@ -40,10 +40,14 @@ export type SriStatus = {
 	address: string;
 	accounting_obliged: boolean;
 	special_contributor_number: string;
+	/** Always false: regimenMicroempresas is no longer emitted. */
 	microenterprise_regime: boolean;
 	withholding_agent: string;
 	rimpe_taxpayer: string;
 	has_logo: boolean;
+	/** Default establecimiento / punto de emisión of new invoices. */
+	sri_establishment_code: string;
+	sri_emission_point: string;
 };
 
 export const getSriStatus = async () => {
@@ -59,10 +63,20 @@ export type UpdateSriInfoPayload = {
 	address: string;
 	accounting_obliged: boolean;
 	special_contributor_number: string;
-	microenterprise_regime: boolean;
+	/** Digits only, up to 8 (E-TEN-007 otherwise); empty = not an agent. */
 	withholding_agent: string;
+	/** "", or one of RIMPE_LEGENDS (E-TEN-008 otherwise). */
 	rimpe_taxpayer: string;
+	/** Three digits other than 000 (E-TEN-009); omitted = unchanged. */
+	sri_establishment_code?: string;
+	sri_emission_point?: string;
 };
+
+/** Canonical RIMPE legends the API stores (tenant_models.NormalizeRimpeTaxpayer). */
+export const RIMPE_LEGENDS = {
+	entrepreneur: "CONTRIBUYENTE RÉGIMEN RIMPE",
+	popular_business: "CONTRIBUYENTE NEGOCIO POPULAR - RÉGIMEN RIMPE",
+} as const;
 
 export const updateSriInfo = async (payload: UpdateSriInfoPayload) => {
 	return tenantService.put<SriStatus>("/tenants/sri/info", payload, {

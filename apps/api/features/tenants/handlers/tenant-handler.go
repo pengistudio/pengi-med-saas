@@ -8,6 +8,7 @@ import (
 	"net/url"
 	"path/filepath"
 	"pengi-med-saas/core/config"
+	"pengi-med-saas/core/ecid"
 	"pengi-med-saas/core/tenantdb"
 	"pengi-med-saas/core/tenantfiles"
 	"strings"
@@ -20,6 +21,7 @@ import (
 	clinical_models "pengi-med-saas/features/clinical/models"
 	tenant_dto "pengi-med-saas/features/tenants/dto"
 	tenant_models "pengi-med-saas/features/tenants/models"
+	tenant_services "pengi-med-saas/features/tenants/services"
 
 	"github.com/gin-gonic/gin"
 	"github.com/skip2/go-qrcode"
@@ -129,7 +131,7 @@ func (h *TenantHandler) UploadSignature(c *gin.Context) envelope.Response {
 	notAfter := cert.NotAfter()
 	tenantRecord.SriCertExpiration = &notAfter
 
-	if err := h.db.Save(&tenantRecord).Error; err != nil {
+	if err := h.db.Omit("sri_environment").Save(&tenantRecord).Error; err != nil { // the ambiente is the backoffice's (ADR 0006)
 		h.logger.Error("Failed to update tenant signature", zap.Error(err))
 		return envelope.ErrorResponse(http.StatusInternalServerError, "error.internal", core_errors.ErrInternal)
 	}
@@ -190,7 +192,7 @@ func (h *TenantHandler) UploadLogo(c *gin.Context) envelope.Response {
 	}
 
 	tenantRecord.LogoPath = &logoPath
-	if err := h.db.Save(&tenantRecord).Error; err != nil {
+	if err := h.db.Omit("sri_environment").Save(&tenantRecord).Error; err != nil { // the ambiente is the backoffice's (ADR 0006)
 		h.logger.Error("Failed to update tenant logo", zap.Error(err))
 		return envelope.ErrorResponse(http.StatusInternalServerError, "error.internal", core_errors.ErrInternal)
 	}
@@ -240,9 +242,10 @@ func (h *TenantHandler) GetSriStatus(c *gin.Context) envelope.Response {
 	}
 
 	// An expired certificate can no longer sign documents, so it does not count
-	// as configured; expiration_date still says when it expired.
-	expired := tenantRecord.SriCertExpiration != nil && !time.Now().Before(*tenantRecord.SriCertExpiration)
-	isConfigured := tenantRecord.SriP12Path != "" && tenantRecord.HasSriPassword() && !expired
+	// as configured; expiration_date still says when it expired. The full
+	// checklist (file, password, RUC) is GET /billing/readiness.
+	isConfigured := tenant_services.SignatureConfigured(tenantRecord, time.Now())
+	establishment, emissionPoint := tenantRecord.SriEmissionCodes()
 
 	return envelope.SuccessResponse(gin.H{
 		"is_configured":              isConfigured,
@@ -253,10 +256,13 @@ func (h *TenantHandler) GetSriStatus(c *gin.Context) envelope.Response {
 		"address":                    tenantRecord.Address,
 		"accounting_obliged":         tenantRecord.AccountingObliged,
 		"special_contributor_number": derefOrEmpty(tenantRecord.SpecialContributorNumber),
-		"microenterprise_regime":     tenantRecord.MicroenterpriseRegime != nil,
+		"microenterprise_regime":     false, // never emitted (regimenMicroempresas is in no XSD); kept for older clients
 		"withholding_agent":          derefOrEmpty(tenantRecord.WithholdingAgent),
 		"rimpe_taxpayer":             derefOrEmpty(tenantRecord.RimpeTaxpayer),
 		"has_logo":                   tenantRecord.LogoPath != nil,
+		"sri_establishment_code":     establishment,
+		"sri_emission_point":         emissionPoint,
+		"sri_environment":            tenant_models.NormalizeSriEnvironment(tenantRecord.SriEnvironment), // read-only here: only the backoffice changes it
 	}, "tenant.sri.status.fetch.success")
 }
 
@@ -287,27 +293,62 @@ func (h *TenantHandler) UpdateSriInfo(c *gin.Context) envelope.Response {
 		return envelope.ErrorResponse(http.StatusBadRequest, "error.invalid_request", core_errors.ErrInvalidRequest)
 	}
 
+	// Issuer legends with closed values (ficha técnica v2.34, Anexos 21 and 22),
+	// stored already normalized so the XML gets exactly what the SRI expects.
+	withholdingAgent, ok := tenant_models.NormalizeWithholdingAgent(dto.WithholdingAgent)
+	if !ok {
+		return envelope.ErrorResponse(http.StatusBadRequest, "tenant.sri_info.withholding_agent.invalid", core_errors.ErrTenantInvalidWithholdingAgent)
+	}
+	rimpeTaxpayer, ok := tenant_models.NormalizeRimpeTaxpayer(dto.RimpeTaxpayer)
+	if !ok {
+		return envelope.ErrorResponse(http.StatusBadRequest, "tenant.sri_info.rimpe_taxpayer.invalid", core_errors.ErrTenantInvalidRimpeTaxpayer)
+	}
+
+	// Establecimiento and punto de emisión are optional (older clients do not
+	// send them): nil keeps the stored value.
+	var establishment, emissionPoint *string
+	for _, f := range []struct {
+		in  *string
+		out **string
+	}{{dto.SriEstablishmentCode, &establishment}, {dto.SriEmissionPoint, &emissionPoint}} {
+		if f.in == nil {
+			continue
+		}
+		code := strings.TrimSpace(*f.in)
+		if !tenant_models.ValidSriEmissionCode(code) {
+			return envelope.ErrorResponse(http.StatusBadRequest, "tenant.sri_info.emission_codes.invalid", core_errors.ErrTenantInvalidEmissionCodes)
+		}
+		*f.out = &code
+	}
+
 	var tenantRecord tenant_models.Tenant
 	if err := h.db.First(&tenantRecord, tenantID).Error; err != nil {
 		return envelope.ErrorResponse(http.StatusNotFound, "error.not_found", core_errors.ErrTenantNotFound)
 	}
 
-	tenantRecord.TaxID = dto.TaxID
-	tenantRecord.TradeName = dto.TradeName
-	tenantRecord.CorporateName = dto.CorporateName
-	tenantRecord.Address = dto.Address
-	tenantRecord.AccountingObliged = dto.AccountingObliged
-	tenantRecord.SpecialContributorNumber = nilIfEmpty(dto.SpecialContributorNumber)
-	tenantRecord.WithholdingAgent = nilIfEmpty(dto.WithholdingAgent)
-	tenantRecord.RimpeTaxpayer = nilIfEmpty(dto.RimpeTaxpayer)
-	if dto.MicroenterpriseRegime {
-		si := "SI"
-		tenantRecord.MicroenterpriseRegime = &si
-	} else {
-		tenantRecord.MicroenterpriseRegime = nil
+	if establishment != nil {
+		tenantRecord.SriEstablishmentCode = *establishment
 	}
+	if emissionPoint != nil {
+		tenantRecord.SriEmissionPoint = *emissionPoint
+	}
+	// The RUC is checked only when it changes: a tenant saved before this
+	// check keeps working (and saving its other settings) with its stored RUC.
+	if taxID := strings.TrimSpace(dto.TaxID); taxID != tenantRecord.TaxID && !ecid.ValidIssuerRUC(taxID) {
+		return envelope.ErrorResponse(http.StatusBadRequest, "tenant.sri_info.tax_id.invalid", core_errors.ErrTenantInvalidRUC)
+	}
+	tenantRecord.TaxID = strings.TrimSpace(dto.TaxID)
+	tenantRecord.TradeName = strings.TrimSpace(dto.TradeName)
+	tenantRecord.CorporateName = strings.TrimSpace(dto.CorporateName)
+	tenantRecord.Address = strings.TrimSpace(dto.Address)
+	tenantRecord.AccountingObliged = dto.AccountingObliged
+	tenantRecord.SpecialContributorNumber = nilIfEmpty(strings.TrimSpace(dto.SpecialContributorNumber))
+	tenantRecord.WithholdingAgent = nilIfEmpty(withholdingAgent)
+	tenantRecord.RimpeTaxpayer = nilIfEmpty(rimpeTaxpayer)
+	// dto.MicroenterpriseRegime is ignored: regimenMicroempresas is never emitted.
+	tenantRecord.MicroenterpriseRegime = nil
 
-	if err := h.db.Save(&tenantRecord).Error; err != nil {
+	if err := h.db.Omit("sri_environment").Save(&tenantRecord).Error; err != nil { // the ambiente is the backoffice's (ADR 0006)
 		h.logger.Error("Failed to update tenant SRI info", zap.Error(err))
 		return envelope.ErrorResponse(http.StatusInternalServerError, "error.internal", core_errors.ErrInternal)
 	}

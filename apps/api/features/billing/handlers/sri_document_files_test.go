@@ -75,7 +75,7 @@ func newFilesFixture(t *testing.T) *filesFixture {
 	)
 	f := &filesFixture{db: db, files: tenantfiles.Memory(), conv: &pdfConverter{}, gateway: &sriGateway{err: sri_document.ErrUnreachable}, key: map[string]string{}}
 	f.sri = sri_document.New(db, zap.NewNop(), f.gateway, nil,
-		sri_document.Documents{Files: f.files, Renderer: pdfrender.New(f.files, f.conv)}, "1")
+		sri_document.Documents{Files: f.files, Renderer: pdfrender.New(f.files, f.conv)})
 
 	stamp := time.Now().UnixNano() % 1000000
 	now := time.Now()
@@ -94,14 +94,14 @@ func newFilesFixture(t *testing.T) *filesFixture {
 		invKey := accessKey("01", stamp, i)
 		invoice := &billing_models.Invoice{TenantID: tenant.ID, PatientID: testutils.Ptr(patient.ID), Sequential: "000000001",
 			EstablishmentCode: "001", EmissionPointCode: "001", Status: billing_models.InvoiceStatusAuthorized,
-			AccessKey: &invKey, AuthorizedAt: &now, IssueDate: now, PaymentMethod: "01", Total: 40}
+			AccessKey: &invKey, AuthorizedAt: &now, IssueDate: now, SriIssue: billing_models.SriIssue{SriEnvironment: tenant_models.SriEnvironmentProd}, PaymentMethod: "01", Total: 40}
 		mustCreate(t, db, invoice)
 		f.invoice[i] = invoice.ID
 
 		cnKey := accessKey("04", stamp, i)
 		credit := &billing_models.CreditNote{TenantID: tenant.ID, InvoiceID: invoice.ID, Sequential: "000000002",
 			EstablishmentCode: "001", EmissionPointCode: "001", Status: billing_models.InvoiceStatusAuthorized,
-			AccessKey: &cnKey, AuthorizedAt: &now, IssueDate: now, Reason: "Devolución", Subtotal: 40, Total: 40,
+			AccessKey: &cnKey, AuthorizedAt: &now, IssueDate: now, SriIssue: billing_models.SriIssue{SriEnvironment: tenant_models.SriEnvironmentProd}, Reason: "Devolución", Subtotal: 40, Total: 40,
 			Items: []billing_models.CreditNoteItem{{ProductID: product.ID, Description: "Consulta", Quantity: 1, UnitPrice: 40, Subtotal: 40}}}
 		mustCreate(t, db, credit)
 		f.credit[i] = credit.ID
@@ -109,7 +109,7 @@ func newFilesFixture(t *testing.T) *filesFixture {
 		dnKey := accessKey("05", stamp, i)
 		debit := &billing_models.DebitNote{TenantID: tenant.ID, InvoiceID: invoice.ID, Sequential: "000000003",
 			EstablishmentCode: "001", EmissionPointCode: "001", Status: billing_models.InvoiceStatusAuthorized,
-			AccessKey: &dnKey, AuthorizedAt: &now, IssueDate: now, Subtotal: 5, Total: 5,
+			AccessKey: &dnKey, AuthorizedAt: &now, IssueDate: now, SriIssue: billing_models.SriIssue{SriEnvironment: tenant_models.SriEnvironmentProd}, Subtotal: 5, Total: 5,
 			Motives: []billing_models.DebitNoteMotive{{Reason: "Interés por mora", Value: 5}}}
 		mustCreate(t, db, debit)
 		f.debit[i] = debit.ID

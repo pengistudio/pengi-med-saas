@@ -166,7 +166,7 @@ func TestRides_ShowTheInvoiceBuyerAndThePatient(t *testing.T) {
 	authorizedAt := time.Date(2026, 9, 15, 11, 0, 0, 0, time.UTC)
 	inv.AccessKey, inv.AuthorizedAt = &key, &authorizedAt
 
-	invoiceData, err := buildInvoiceRideData(inv, testTenant(), "Matriz", "1")
+	invoiceData, err := buildInvoiceRideData(inv, testTenant(), "Matriz")
 	if err != nil {
 		t.Fatalf("buildInvoiceRideData: %v", err)
 	}
@@ -193,7 +193,7 @@ func TestRides_ShowTheInvoiceBuyerAndThePatient(t *testing.T) {
 	noteKey := testCreditNoteKey
 	creditNote := billing_models.CreditNote{AccessKey: &noteKey, AuthorizedAt: &authorizedAt, IssueDate: authorizedAt,
 		EstablishmentCode: "001", EmissionPointCode: "002", Sequential: "000000005", Invoice: inv}
-	noteData, err := buildCreditNoteRideData(creditNote, nil, testTenant(), "Matriz", "1")
+	noteData, err := buildCreditNoteRideData(creditNote, nil, testTenant(), "Matriz")
 	if err != nil {
 		t.Fatalf("buildCreditNoteRideData: %v", err)
 	}
@@ -208,7 +208,7 @@ func TestRides_ShowTheInvoiceBuyerAndThePatient(t *testing.T) {
 func TestAdditionalInfo_TruncatesTo300Characters(t *testing.T) {
 	inv := customerInvoice()
 	inv.Patient.FirstName = strings.Repeat("Á", 400)
-	info := xmlAdditionalInfo(inv, InvoiceBuyer(inv))
+	info := xmlAdditionalInfo(inv, InvoiceBuyer(inv), "")
 	if info == nil || len([]rune(info.AdditionalField[0].Value)) != 300 {
 		t.Fatalf("campoAdicional value not truncated to 300 characters")
 	}

@@ -107,16 +107,41 @@ func CustomerBuyer(c billing_models.Customer) Buyer {
 	}
 }
 
+// ValidBuyerIdentification reports whether b's identification can be declared
+// with its type: a cédula (05) must pass its check digit, or the SRI rejects
+// the comprobante. Other types are not checked here.
+func ValidBuyerIdentification(b Buyer) bool {
+	if b.IdentificationType == "05" {
+		return ecid.ValidCedula(b.Identification)
+	}
+	return true
+}
+
+// NormalizeDocument is a patient's document as declared to the SRI: without
+// spaces or dashes when what remains is all digits (a cédula or RUC typed as
+// "1710034065 " or "171003406-5"), else trimmed (a passport).
+func NormalizeDocument(document string) string {
+	compact := strings.NewReplacer(" ", "", "-", "", "\t", "").Replace(document)
+	if compact != "" && strings.Trim(compact, "0123456789") == "" {
+		return compact
+	}
+	return strings.TrimSpace(document)
+}
+
 // patientBuyer is the patient as buyer; Consumidor Final when there is no
 // patient or it has no document. Patients have no address on file.
 func patientBuyer(patient *clinical_models.Patient) Buyer {
-	if patient == nil || patient.Document == "" {
+	if patient == nil {
+		return FinalConsumerBuyer()
+	}
+	document := NormalizeDocument(patient.Document)
+	if document == "" {
 		return FinalConsumerBuyer()
 	}
 	return Buyer{
-		Identification:     patient.Document,
-		IdentificationType: ResolveBuyerIdentificationType(patient.Document),
-		Name:               patient.FirstName + " " + patient.LastName,
+		Identification:     document,
+		IdentificationType: ResolveBuyerIdentificationType(document),
+		Name:               SRIText(patient.FirstName + " " + patient.LastName),
 		Email:              strings.TrimSpace(patient.Email),
 		Phone:              strings.TrimSpace(patient.Phone),
 	}
@@ -166,7 +191,7 @@ func PatientName(invoice billing_models.Invoice, buyer Buyer) string {
 	if invoice.CustomerID == nil || invoice.Patient == nil {
 		return ""
 	}
-	if invoice.Patient.Document != "" && invoice.Patient.Document == buyer.Identification {
+	if doc := NormalizeDocument(invoice.Patient.Document); doc != "" && doc == buyer.Identification {
 		return ""
 	}
 	return strings.TrimSpace(invoice.Patient.FirstName + " " + invoice.Patient.LastName)

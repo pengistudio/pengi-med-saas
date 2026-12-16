@@ -44,6 +44,7 @@
             border-bottom: 2px solid var(--primary-color);
             padding-bottom: 8px;
             margin-bottom: 12px;
+            gap: 10px;
         }
 
         .issuer {
@@ -72,6 +73,7 @@
             padding: 8px 12px;
             width: 85mm;
             text-align: center;
+            flex-shrink: 0;
         }
 
         .doc-box h2 {
@@ -136,6 +138,7 @@
 
         .additional table {
             margin-top: 0;
+            margin-bottom: 8px;
         }
 
         .totals {
@@ -156,6 +159,15 @@
             padding-top: 4px;
         }
 
+        .test-banner {
+            border: 2px solid #b91c1c;
+            color: #b91c1c;
+            font-weight: bold;
+            text-align: center;
+            padding: 4px;
+            margin-bottom: 8px;
+        }
+
         .footer {
             margin-top: 16px;
             font-size: 7pt;
@@ -167,25 +179,29 @@
 
 <body>
     <div class="page">
+        {{if .TestEnvironment}}<div class="test-banner">AMBIENTE DE PRUEBAS: COMPROBANTE SIN VALIDEZ TRIBUTARIA</div>{{end}}
         <div class="header">
             <div class="issuer">
                 {{if .LogoDataURI}}<img class="logo" src="{{.LogoDataURI}}" alt="Logo del emisor" />{{end}}
                 <div>
                     <h1>{{.TradeName}}</h1>
                     <p>{{.CorporateName}}</p>
-                    <p>RUC: {{.TaxID}}</p>
-                    <p>Matriz: {{.MainAddress}}</p>
-                    <p>Establecimiento: {{.EstablishmentAddress}}</p>
-                    {{if .SpecialContributor}}<p>Contribuyente especial N.º {{.SpecialContributor}}</p>{{end}}
+                    <p>Dir. Matriz: {{.MainAddress}}</p>
+                    <p>Dir. Sucursal: {{.EstablishmentAddress}}</p>
+                    {{if .SpecialContributor}}<p>Contribuyente especial N.º: {{.SpecialContributor}}</p>{{end}}
                     <p>Obligado a llevar contabilidad: {{.AccountingObliged}}</p>
+                    {{if .WithholdingAgent}}<p>Agente de retención, resolución N.º {{.WithholdingAgent}}</p>{{end}}
+                    {{if .RimpeTaxpayer}}<p>{{.RimpeTaxpayer}}</p>{{end}}
                 </div>
             </div>
             <div class="doc-box">
+                <p>R.U.C.: {{.TaxID}}</p>
                 <h2>FACTURA</h2>
                 <p>N.º {{.Establishment}}-{{.EmissionPoint}}-{{.Sequential}}</p>
-                <p>Ambiente: {{.Environment}}</p>
                 <p class="access-key">Número de autorización:<br>{{.AccessKey}}</p>
                 <p>Fecha y hora de autorización: {{.AuthorizationDate}}</p>
+                <p>AMBIENTE: {{.Environment}}</p>
+                <p>EMISIÓN: {{.EmissionType}}</p>
                 <p class="access-key">Clave de acceso:<br>{{.AccessKey}}</p>
                 <img class="barcode" src="data:image/png;base64,{{.BarcodeBase64}}" alt="Código de barras de la clave de acceso" />
             </div>
@@ -236,6 +252,18 @@
                     </tbody>
                 </table>
                 {{end}}
+                {{if .Payments}}
+                <table>
+                    <thead>
+                        <tr><th>Forma de pago</th><th class="num">Valor</th></tr>
+                    </thead>
+                    <tbody>
+                        {{range .Payments}}
+                        <tr><td>{{.Method}}</td><td class="num">{{.Value}}</td></tr>
+                        {{end}}
+                    </tbody>
+                </table>
+                {{end}}
             </div>
             <div class="totals">
                 <div><span>Subtotal</span><span>{{.Subtotal}}</span></div>
@@ -243,13 +271,12 @@
                 {{range .TaxSummary}}
                 <div><span>{{.Label}}</span><span>{{.Value}}</span></div>
                 {{end}}
-                <div class="grand-total"><span>Total</span><span>{{.Total}}</span></div>
+                <div class="grand-total"><span>VALOR TOTAL</span><span>{{.Total}}</span></div>
             </div>
         </div>
 
         <div class="footer">
             <p>Este documento es una representación impresa (RIDE) del comprobante electrónico autorizado por el SRI.</p>
-            <p>Forma de pago: {{.PaymentMethod}}</p>
         </div>
     </div>
 </body>

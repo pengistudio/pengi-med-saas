@@ -39,8 +39,27 @@ export function InvoiceStatusBadge({
 					<Text uuid="billing.status.processing" />
 				</Badge>
 			);
-		case "signed":
+		// Received but unanswered by the SRI for over 24 h (error code set by the
+		// API): explain it and let the user query the authorization again.
 		case "validated":
+			if (errorCode)
+				return (
+					<RetryableStatusBadge
+						badgeClassName="cursor-pointer bg-blue-500 hover:bg-blue-600 text-white"
+						statusKey="billing.status.validated"
+						detailTitleKey="billing.status.validated.detail.title"
+						detailUnknownKey="billing.status.validated.detail.title"
+						errorMessage={errorMessage}
+						errorCode={errorCode}
+						onRetry={onRetry}
+					/>
+				);
+			return (
+				<Badge className="bg-blue-500 hover:bg-blue-600 text-white">
+					<Text uuid="billing.status.validated" />
+				</Badge>
+			);
+		case "signed":
 			return (
 				<Badge className="bg-blue-500 hover:bg-blue-600 text-white">
 					<Text uuid={`billing.status.${status}`} />

@@ -54,9 +54,10 @@ func (l *Lifecycle) Enqueue(tenantDB *gorm.DB, kind Kind, id uint64) error {
 	case billing_models.InvoiceStatusDraft, billing_models.InvoiceStatusFailed,
 		billing_models.InvoiceStatusConnectionError, billing_models.InvoiceStatusRejected:
 		if err := tenantDB.Session(&gorm.Session{}).Model(kind.Model).Where("id = ?", doc.ID).Updates(map[string]any{
-			"status":        billing_models.InvoiceStatusPending,
-			"error_code":    nil,
-			"error_message": nil,
+			"status":           billing_models.InvoiceStatusPending,
+			"sri_auto_retries": 0, // a user's retry restarts the automatic ones
+			"error_code":       nil,
+			"error_message":    nil,
 		}).Error; err != nil {
 			return fmt.Errorf("mark %s %d pending: %w", kind.Name, doc.ID, err)
 		}

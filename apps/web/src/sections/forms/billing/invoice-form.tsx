@@ -22,16 +22,17 @@ import {
 	RadioGroupItem,
 	Text,
 } from "@pengi/ui";
-import { Loader2, Plus, Trash } from "lucide-react";
-import { useEffect, useState } from "react";
+import { AlertTriangle, ExternalLink, Plus, Trash } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
 import { type UseFormReturn, useFieldArray } from "react-hook-form";
-import { useNavigate } from "react-router";
+import { Link, useNavigate } from "react-router";
 import * as z from "zod";
 import {
 	type CatalogItem,
 	type Customer,
 	createInvoice,
 	getAllCatalogItems,
+	processInvoiceSRI,
 } from "@/api/billing-service";
 import {
 	getAllPatientsWithLastFollowUp,
@@ -41,28 +42,44 @@ import {
 	CustomerCombobox,
 	NewCustomerDialog,
 } from "@/components/features/billing/customer-picker";
+import { ReadOnlyValue } from "@/components/features/billing/read-only-value";
+import {
+	SaveAndSendActions,
+	useSendBlock,
+} from "@/components/features/billing/save-and-send-actions";
+import { SriReadinessBanner } from "@/components/features/billing/sri-readiness-banner";
 import {
 	type ChargeTarget,
 	PaymentDialog,
 } from "@/components/features/cash/payment-dialog";
+import { useBillingReadiness } from "@/hooks/use-billing-readiness";
 import { useEnabledFeatures } from "@/hooks/use-enabled-features";
 import usePermission from "@/hooks/use-permission";
+import { useSingleFlight } from "@/hooks/use-single-flight";
+import { ivaLabel, paymentMethodLabel } from "@/lib/billing/labels";
 import {
-	IVA_PERCENTAGE_CODES_AS_NUMBER,
-	PAYMENT_LABELS,
+	documentNumber,
+	documentTotals,
+	finalConsumerOverLimit,
+	ivaRate,
+} from "@/lib/billing/sri-documents";
+import {
+	DEFAULT_PAYMENT_METHOD,
+	FINAL_CONSUMER_MAX_TOTAL,
+	PAYMENT_METHOD_CODES,
 	PERMISSIONS,
-	type TaxPercentageCode,
 } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 // SRI forma de pago "01" = Sin utilización del sistema financiero (pago
 // inmediato) — el único caso donde plazo/unidad de tiempo no aplican.
-const CASH_PAYMENT_METHOD = "01";
+const CASH_PAYMENT_METHOD = DEFAULT_PAYMENT_METHOD;
 
 const invoiceItemSchema = z.object({
 	product_id: z.string().min(1, "validation.required"),
 	description: z.string().min(1, "validation.required"),
-	quantity: z.number().min(1, "validation.min_1"),
+	// uint in the backend: whole units only.
+	quantity: z.number().int("validation.integer").min(1, "validation.min_1"),
 	unit_price: z.number().min(0, "validation.min_0"),
 	discount: z.number().min(0, "validation.min_0"),
 	tax_rate: z.string().min(1, "validation.required"),
@@ -80,8 +97,6 @@ const formSchema = z
 		payment_method: z.string().min(1, "validation.required"),
 		term: z.coerce.number().min(0, "validation.min_0"),
 		time_unit: z.string().min(1, "validation.required"),
-		establishment_code: z.string().min(1, "validation.required"),
-		emission_point_code: z.string().min(1, "validation.required"),
 		items: z.array(invoiceItemSchema).min(1, "validation.min_1_item"),
 	})
 	.refine((v) => v.bill_to !== "customer" || !!v.customer_id, {
@@ -179,16 +194,27 @@ export function InvoiceForm() {
 		useEnabledFeatures().cash !== false &&
 		checkPermission([PERMISSIONS.CASH.PERMISSION_CREATE_PAYMENT]);
 	const [charging, setCharging] = useState<ChargeTarget | null>(null);
+	const [catalogLoaded, setCatalogLoaded] = useState(false);
+	const { readiness } = useBillingReadiness();
+	const { block } = useSendBlock(readiness);
+	// Which submit button was pressed: Guardar (draft) or Guardar y enviar.
+	const sendRef = useRef(false);
+	const once = useSingleFlight();
 
 	useEffect(() => {
 		getAllCatalogItems({ limit: 100 }).then((res) => {
 			if (res.success && res.data) {
 				setCatalogItems(res.data.items);
 			}
+			setCatalogLoaded(true);
 		});
 	}, []);
 
-	async function onSubmit(values: z.infer<typeof formSchema>) {
+	// One submission at a time; the pressed button is read once, up front.
+	const onSubmit = (values: z.infer<typeof formSchema>) =>
+		once(() => submit(values, sendRef.current));
+
+	async function submit(values: z.infer<typeof formSchema>, send: boolean) {
 		setLoading(true);
 
 		// Pricing, tax rate and totals are always computed server-side from the
@@ -214,12 +240,12 @@ export function InvoiceForm() {
 		try {
 			const res = await createInvoice(payload);
 			if (res.success) {
+				// Saved as a draft; a failed send leaves it in the list to retry.
+				if (send && block === null) {
+					await processInvoiceSRI(res.data.ID);
+				}
 				if (canCharge && res.data) {
-					const inv = res.data;
-					setCharging({
-						id: inv.ID,
-						number: `${inv.establishment_code}-${inv.emission_point_code}-${inv.sequential}`,
-					});
+					setCharging({ id: res.data.ID, number: documentNumber(res.data) });
 				} else {
 					navigate("/billing");
 				}
@@ -245,6 +271,9 @@ export function InvoiceForm() {
 					bill_to: "patient",
 					patient_id: "",
 					customer_id: "",
+					payment_method: DEFAULT_PAYMENT_METHOD,
+					term: 0,
+					time_unit: "dias",
 					items: [
 						{
 							product_id: undefined,
@@ -256,15 +285,18 @@ export function InvoiceForm() {
 							ice_tax: 0,
 						},
 					],
-					establishment_code: "001",
-					emission_point_code: "001",
 				}}
 			>
 				{(form) => (
 					<InvoiceFormInner
 						form={form}
 						catalogItems={catalogItems}
+						catalogLoaded={catalogLoaded}
 						loading={loading}
+						readiness={readiness}
+						onIntent={(send) => {
+							sendRef.current = send;
+						}}
 					/>
 				)}
 			</Form>
@@ -275,19 +307,31 @@ export function InvoiceForm() {
 function InvoiceFormInner({
 	form,
 	catalogItems,
+	catalogLoaded,
 	loading,
+	readiness,
+	onIntent,
 }: {
 	// biome-ignore lint/suspicious/noExplicitAny: UseFormReturn<any> is acceptable here
 	form: UseFormReturn<any>;
 	catalogItems: CatalogItem[];
+	catalogLoaded: boolean;
 	loading: boolean;
+	readiness: ReturnType<typeof useBillingReadiness>["readiness"];
+	onIntent: (send: boolean) => void;
 }) {
 	const { fields, append, remove } = useFieldArray({
 		name: "items",
 		control: form.control,
 	});
 	const { textGet, formatMoney } = useText();
-	const navigate = useNavigate();
+	const { checkPermission } = usePermission();
+	const canCreatePatient = checkPermission([
+		PERMISSIONS.MEDICAL_RECORD.PERMISSION_CREATE_PATIENT,
+	]);
+	const canCreateCatalogItem = checkPermission([
+		PERMISSIONS.BILLING.PERMISSION_CREATE_BILLING,
+	]);
 	const [selectedPatient, setSelectedPatient] = useState<Patient | null>(null);
 	const [selectedCustomer, setSelectedCustomer] = useState<Customer | null>(
 		null,
@@ -299,20 +343,24 @@ function InvoiceFormInner({
 
 	const itemsWatch: z.infer<typeof invoiceItemSchema>[] = form.watch("items");
 
-	const subtotal = (itemsWatch || []).reduce(
-		(sum, item) => sum + (item.quantity * item.unit_price - item.discount),
-		0,
+	// An estimate: the API computes the stored amounts from its catalog.
+	const asLine = (item: z.infer<typeof invoiceItemSchema> | undefined) => ({
+		quantity: Number(item?.quantity) || 0,
+		unit_price: item?.unit_price || 0,
+		discount: Number(item?.discount) || 0,
+		iva_rate: ivaRate(item?.tax_rate),
+		ice_rate: item?.ice_tax || 0,
+	});
+	const totals = documentTotals((itemsWatch || []).map(asLine));
+	const total = totals.total;
+	// The SRI buyer is Consumidor Final when chosen, without a patient, or for
+	// a patient without a document (same rule as the API).
+	const buyerIsFinalConsumer =
+		billTo === "final" || (billTo === "patient" && !selectedPatient?.document);
+	const overFinalConsumerLimit = finalConsumerOverLimit(
+		buyerIsFinalConsumer,
+		total,
 	);
-	const discountTotal = (itemsWatch || []).reduce(
-		(sum, item) => sum + (item.discount || 0),
-		0,
-	);
-	const totalTax = (itemsWatch || []).reduce((sum, item) => {
-		const rate =
-			IVA_PERCENTAGE_CODES_AS_NUMBER[item.tax_rate as TaxPercentageCode] || 0;
-		return sum + (item.quantity * item.unit_price - item.discount) * rate;
-	}, 0);
-	const total = subtotal + totalTax;
 
 	const paymentMethod = form.watch("payment_method");
 	const showPaymentTerm = paymentMethod !== CASH_PAYMENT_METHOD;
@@ -368,8 +416,8 @@ function InvoiceFormInner({
 	}
 
 	function renderPaymentMethod() {
-		return Object.entries(PAYMENT_LABELS).map(([value, label]) => ({
-			label,
+		return PAYMENT_METHOD_CODES.map((value) => ({
+			label: paymentMethodLabel(textGet, value),
 			value,
 		}));
 	}
@@ -385,37 +433,7 @@ function InvoiceFormInner({
 
 	return (
 		<div className="space-y-6">
-			<Card>
-				<CardHeader>
-					<CardTitle>
-						<Text uuid="billing.invoice.establishment.title" />
-					</CardTitle>
-					<CardDescription>
-						<Text uuid="billing.invoice.establishment.desc" />
-					</CardDescription>
-				</CardHeader>
-				<CardContent className="space-y-4">
-					<div className="grid lg:grid-cols-2 gap-4">
-						<FormInput
-							field={form}
-							name="establishment_code"
-							label={textGet("billing.invoice.establishment.code")}
-							placeholder={textGet(
-								"billing.invoice.establishment.code.placeholder",
-							)}
-						/>
-						<FormInput
-							field={form}
-							name="emission_point_code"
-							label={textGet("billing.invoice.emission.point")}
-							placeholder={textGet(
-								"billing.invoice.emission.point.placeholder",
-							)}
-						/>
-					</div>
-				</CardContent>
-			</Card>
-
+			<SriReadinessBanner readiness={readiness} />
 			<Card>
 				<CardHeader>
 					<CardTitle>
@@ -462,14 +480,22 @@ function InvoiceFormInner({
 								placeholder={textGet("billing.invoice.patient.placeholder")}
 							/>
 						</Field>
-						<Button
-							type="button"
-							disabled={isFinalCustomer}
-							onClick={() => navigate("/clinical/patients/create")}
-						>
-							<Plus className="mr-2 h-4 w-4" />
-							<Text uuid="billing.invoice.new_patient" />
-						</Button>
+						{canCreatePatient && (
+							// A new tab: the patient form is a full page, and leaving
+							// would lose this invoice. Search the patient once saved.
+							<Button
+								type="button"
+								variant="outline"
+								disabled={isFinalCustomer}
+								onClick={() =>
+									window.open("/clinical/patients/create", "_blank", "noopener")
+								}
+								title={textGet("billing.invoice.new_patient.hint")}
+							>
+								<ExternalLink className="mr-2 h-4 w-4" />
+								<Text uuid="billing.invoice.new_patient" />
+							</Button>
+						)}
 					</div>
 
 					{billTo === "customer" && (
@@ -555,6 +581,7 @@ function InvoiceFormInner({
 							type="button"
 							variant="outline"
 							size="sm"
+							disabled={catalogLoaded && catalogItems.length === 0}
 							onClick={() =>
 								append({
 									product_id: undefined,
@@ -573,17 +600,28 @@ function InvoiceFormInner({
 					</div>
 				</CardHeader>
 				<CardContent className="space-y-4">
+					{catalogLoaded && catalogItems.length === 0 && (
+						<div
+							role="status"
+							className="flex flex-wrap items-center justify-between gap-2 rounded-md border border-dashed p-4 text-sm"
+						>
+							<span className="text-muted-foreground">
+								{textGet("billing.invoice.catalog.empty")}
+							</span>
+							{canCreateCatalogItem && (
+								<Link
+									to="/billing/catalog-items/create"
+									className="inline-flex items-center font-medium underline underline-offset-4"
+								>
+									<Plus className="mr-1 h-4 w-4" />
+									<Text uuid="billing.invoice.catalog.create_item" />
+								</Link>
+							)}
+						</div>
+					)}
 					{fields.map((field, index) => {
 						const item = itemsWatch?.[index];
-						const rate = item
-							? IVA_PERCENTAGE_CODES_AS_NUMBER[
-									item.tax_rate as TaxPercentageCode
-								] || 0
-							: 0;
-						const lineBase = item
-							? item.quantity * item.unit_price - item.discount
-							: 0;
-						const lineTotal = lineBase + lineBase * rate;
+						const lineTotal = documentTotals([asLine(item)]).total;
 
 						return (
 							<div
@@ -709,16 +747,12 @@ function InvoiceFormInner({
 									/>
 								</div>
 								<div>
-									<FormSelect
-										field={form}
-										name={`items.${index}.tax_rate` as const}
+									{/* The API derives the line's tax from the catalog item. */}
+									<ReadOnlyValue
 										label={textGet("billing.invoice.item.tax")}
-										disabled
-										options={[
-											{ label: "0%", value: "0" },
-											{ label: "12%", value: "2" },
-											{ label: "15%", value: "4" },
-										]}
+										value={
+											item?.product_id ? ivaLabel(textGet, item.tax_rate) : "—"
+										}
 									/>
 								</div>
 								<div>
@@ -764,19 +798,21 @@ function InvoiceFormInner({
 								<span>
 									<Text uuid="billing.invoice.subtotal" />
 								</span>
-								<span>{formatMoney(subtotal)}</span>
+								<span>{formatMoney(totals.gross)}</span>
 							</div>
-							<div className="flex justify-between text-muted-foreground">
-								<span>
-									<Text uuid="billing.invoice.discount" />
-								</span>
-								<span>-{formatMoney(discountTotal)}</span>
-							</div>
+							{totals.discount > 0 && (
+								<div className="flex justify-between text-muted-foreground">
+									<span>
+										<Text uuid="billing.invoice.discount" />
+									</span>
+									<span>-{formatMoney(totals.discount)}</span>
+								</div>
+							)}
 							<div className="flex justify-between text-muted-foreground">
 								<span>
 									<Text uuid="billing.invoice.tax" />
 								</span>
-								<span>{formatMoney(totalTax)}</span>
+								<span>{formatMoney(totals.tax)}</span>
 							</div>
 							<div className="flex justify-between text-lg font-bold border-t pt-2">
 								<span>
@@ -789,15 +825,26 @@ function InvoiceFormInner({
 				</CardContent>
 			</Card>
 
-			<div className="flex justify-end gap-2">
-				<Button type="button" variant="outline" onClick={() => navigate(-1)}>
-					<Text uuid="form.cancel" />
-				</Button>
-				<Button type="submit" disabled={loading}>
-					{loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-					<Text uuid="billing.invoice.save" />
-				</Button>
-			</div>
+			{overFinalConsumerLimit && (
+				<div
+					role="alert"
+					className="flex items-start gap-3 rounded-xl border border-amber-500/30 bg-amber-500/10 px-4 py-3 text-sm"
+				>
+					<AlertTriangle className="mt-0.5 size-5 shrink-0 text-amber-600 dark:text-amber-400" />
+					<p>
+						{textGet("billing.invoice.final_consumer.over_limit", {
+							limit: formatMoney(FINAL_CONSUMER_MAX_TOTAL),
+						})}
+					</p>
+				</div>
+			)}
+
+			<SaveAndSendActions
+				loading={loading}
+				readiness={readiness}
+				saveLabel={<Text uuid="billing.invoice.save" />}
+				onIntent={onIntent}
+			/>
 		</div>
 	);
 }

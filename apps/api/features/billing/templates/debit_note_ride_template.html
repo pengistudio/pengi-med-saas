@@ -159,6 +159,15 @@
             padding-top: 4px;
         }
 
+        .test-banner {
+            border: 2px solid #b91c1c;
+            color: #b91c1c;
+            font-weight: bold;
+            text-align: center;
+            padding: 4px;
+            margin-bottom: 8px;
+        }
+
         .footer {
             margin-top: 16px;
             font-size: 7pt;
@@ -170,6 +179,7 @@
 
 <body>
     <div class="page">
+        {{if .TestEnvironment}}<div class="test-banner">AMBIENTE DE PRUEBAS: COMPROBANTE SIN VALIDEZ TRIBUTARIA</div>{{end}}
         <div class="header">
             <div class="issuer">
                 {{if .LogoDataURI}}<img class="logo" src="{{.LogoDataURI}}" alt="Logo del emisor" />{{end}}

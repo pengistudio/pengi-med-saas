@@ -6,33 +6,15 @@ import (
 	"html/template"
 	"net/http"
 	"os"
-	"sort"
+	"strings"
 	"time"
 
+	"pengi-med-saas/core/money"
 	"pengi-med-saas/core/pdfrender"
 	billing_models "pengi-med-saas/features/billing/models"
 	billing_templates "pengi-med-saas/features/billing/templates"
 	tenant "pengi-med-saas/features/tenants/models"
 )
-
-// paymentMethodLabels are the SRI formas de pago (ficha técnica, tabla 24).
-var paymentMethodLabels = map[string]string{
-	"01": "SIN UTILIZACIÓN DEL SISTEMA FINANCIERO",
-	"15": "COMPENSACIÓN DE DEUDAS",
-	"16": "TARJETA DE DÉBITO",
-	"17": "DINERO ELECTRÓNICO",
-	"18": "TARJETA PREPAGO",
-	"19": "TARJETA DE CRÉDITO",
-	"20": "OTROS CON UTILIZACIÓN DEL SISTEMA FINANCIERO",
-	"21": "ENDOSO DE TÍTULOS",
-}
-
-func rideEnvironment(sriEnv string) string {
-	if sriEnv == "2" {
-		return "PRODUCCIÓN"
-	}
-	return "PRUEBAS"
-}
 
 // tenantLogoDataURI embeds the tenant's logo as a data: URI (Gotenberg loads
 // nothing else); empty when the tenant has none.
@@ -54,9 +36,9 @@ func deref(s *string) string {
 	return *s
 }
 
-// noteRideDocument is the part of a nota the shared RIDE header reads.
-type noteRideDocument struct {
-	kind          string
+// rideDocument is the part of a comprobante the shared RIDE header reads.
+type rideDocument struct {
+	kind          string // for errors and logs: "invoice", "credit_note", ...
 	id            uint
 	accessKey     *string
 	authorizedAt  *time.Time
@@ -64,205 +46,194 @@ type noteRideDocument struct {
 	establishment string
 	emissionPoint string
 	sequential    string
-	invoice       billing_models.Invoice // the modified invoice, with its Patient
+	// buyerInvoice is the invoice whose buyer and additional fields the RIDE
+	// shows: the invoice itself, or the one a nota modifies (with its Patient).
+	buyerInvoice billing_models.Invoice
+	issue        billing_models.SriIssue // the document's own ambiente and RUC Proveedor
 }
 
-func buildNoteRideHeader(doc noteRideDocument, tenantObj tenant.Tenant, establishmentAddress string, sriEnv string) (billing_templates.NoteRideHeader, error) {
+// buildRideHeader builds what every RIDE shares: issuer (with its RIMPE and
+// agente de retención legends), the comprobante box (ambiente of the document
+// itself, emisión NORMAL), the buyer and Información Adicional.
+func buildRideHeader(doc rideDocument, tenantObj tenant.Tenant, establishmentAddress string) (billing_templates.RideHeader, error) {
 	if doc.accessKey == nil || *doc.accessKey == "" {
-		return billing_templates.NoteRideHeader{}, fmt.Errorf("%s %d has no access key yet", doc.kind, doc.id)
+		return billing_templates.RideHeader{}, fmt.Errorf("%s %d has no access key yet", doc.kind, doc.id)
 	}
 	barcode, err := GenerateBarcodeBase64(*doc.accessKey)
 	if err != nil {
-		return billing_templates.NoteRideHeader{}, err
+		return billing_templates.RideHeader{}, err
 	}
 	authDate := ""
 	if doc.authorizedAt != nil {
-		authDate = doc.authorizedAt.Format("02/01/2006 15:04:05")
-	}
-	accountingObliged := "NO"
-	if tenantObj.AccountingObliged {
-		accountingObliged = "SI"
+		authDate = SRIDateTime(*doc.authorizedAt)
 	}
 
-	// Same buyer as the modified invoice.
-	buyer := invoiceBuyer(doc.kind+"_ride", doc.id, doc.invoice)
+	buyer := invoiceBuyer(doc.kind+"_ride", doc.id, doc.buyerInvoice)
 
-	return billing_templates.NoteRideHeader{
+	return billing_templates.RideHeader{
 		TradeName:            tenantObj.TradeName,
 		CorporateName:        tenantObj.CorporateName,
 		TaxID:                tenantObj.TaxID,
 		MainAddress:          tenantObj.Address,
 		EstablishmentAddress: establishmentAddress,
 		SpecialContributor:   deref(tenantObj.SpecialContributorNumber),
-		AccountingObliged:    accountingObliged,
-		WithholdingAgent:     deref(tenantObj.WithholdingAgent),
-		RimpeTaxpayer:        deref(tenantObj.RimpeTaxpayer),
+		AccountingObliged:    accountingObliged(tenantObj),
+		WithholdingAgent:     tenantObj.SriWithholdingAgent(),
+		RimpeTaxpayer:        tenantObj.SriRimpeTaxpayer(),
 		LogoDataURI:          tenantLogoDataURI(tenantObj),
 		Establishment:        doc.establishment,
 		EmissionPoint:        doc.emissionPoint,
 		Sequential:           doc.sequential,
 		AccessKey:            *doc.accessKey,
 		AuthorizationDate:    authDate,
-		Environment:          rideEnvironment(sriEnv),
+		Environment:          rideEnvironment(doc.issue),
+		TestEnvironment:      doc.issue.IsTest(),
 		EmissionType:         "NORMAL",
 		BarcodeBase64:        barcode,
-		BuyerName:            buyer.Name,
+		BuyerName:            SRIText(buyer.Name),
 		BuyerIdentification:  buyer.Identification,
-		IssueDate:            doc.issueDate.Format("02/01/2006"),
-		ModifiedDocType:      "FACTURA",
-		ModifiedDocNumber:    fmt.Sprintf("%s-%s-%s", doc.invoice.EstablishmentCode, doc.invoice.EmissionPointCode, doc.invoice.Sequential),
-		ModifiedDocIssueDate: doc.invoice.IssueDate.Format("02/01/2006"),
-		AdditionalInfo:       rideAdditionalInfo(doc.invoice, buyer),
+		IssueDate:            SRIDate(doc.issueDate),
+		AdditionalInfo:       rideAdditionalInfo(doc.buyerInvoice, buyer, IssueProviderRUC(doc.issue)),
 	}, nil
 }
 
-// taxSummary accumulates the tax rows of the totals box, one per tax and rate.
-type taxSummary struct {
-	order []string
-	rows  map[string]*taxRow
-}
-
-type taxRow struct {
-	label       string
-	base, value float64
-}
-
-func (s *taxSummary) add(label string, base, value float64) {
-	if s.rows == nil {
-		s.rows = map[string]*taxRow{}
+// buildNoteRideHeader is the RIDE header of a nota: the shared header, with
+// the buyer of the invoice it modifies, plus that invoice's number and date.
+func buildNoteRideHeader(doc rideDocument, tenantObj tenant.Tenant, establishmentAddress string) (billing_templates.NoteRideHeader, error) {
+	header, err := buildRideHeader(doc, tenantObj, establishmentAddress)
+	if err != nil {
+		return billing_templates.NoteRideHeader{}, err
 	}
-	row, ok := s.rows[label]
-	if !ok {
-		row = &taxRow{label: label}
-		s.rows[label] = row
-		s.order = append(s.order, label)
-	}
-	row.base += base
-	row.value += value
+	invoice := doc.buyerInvoice
+	return billing_templates.NoteRideHeader{
+		RideHeader:           header,
+		ModifiedDocType:      "FACTURA",
+		ModifiedDocNumber:    fmt.Sprintf("%s-%s-%s", invoice.EstablishmentCode, invoice.EmissionPointCode, invoice.Sequential),
+		ModifiedDocIssueDate: SRIDate(invoice.IssueDate),
+	}, nil
 }
 
-func (s *taxSummary) lines() []billing_templates.InvoiceRideTaxSummary {
-	labels := append([]string(nil), s.order...)
-	sort.Strings(labels)
-	var out []billing_templates.InvoiceRideTaxSummary
-	for _, label := range labels {
-		row := s.rows[label]
+// ridePayments is the "Forma de pago | Valor" table: the tabla 24 label of
+// code (the default forma de pago when blank) for the document's total.
+func ridePayments(code string, total int64) []billing_templates.RidePayment {
+	return []billing_templates.RidePayment{{Method: PaymentMethodLabel(code), Value: money.Format(total)}}
+}
+
+// rideTaxSummary is the totals box of a RIDE: one row per tax group of the XML
+// (same order, base and value as totalConImpuestos).
+func rideTaxSummary(groups []TaxAmount) []billing_templates.InvoiceRideTaxSummary {
+	out := make([]billing_templates.InvoiceRideTaxSummary, 0, len(groups))
+	for _, g := range groups {
 		out = append(out, billing_templates.InvoiceRideTaxSummary{
-			Label: row.label,
-			Base:  fmt.Sprintf("%.2f", row.base),
-			Value: fmt.Sprintf("%.2f", row.value),
+			Label: taxGroupLabel(g),
+			Base:  money.Format(g.Base),
+			Value: money.Format(g.Value),
 		})
 	}
 	return out
 }
 
-func percentLabel(prefix string, rate float64) string {
-	return fmt.Sprintf("%s %s%%", prefix, trimZeros(rate*100))
-}
-
-func trimZeros(v float64) string {
-	s := fmt.Sprintf("%.2f", v)
-	for len(s) > 0 && s[len(s)-1] == '0' {
-		s = s[:len(s)-1]
+// taxGroupLabel is a RIDE tax row label: "IVA 15%", "IVA NO OBJETO",
+// "IVA EXENTO" or "ICE".
+func taxGroupLabel(g TaxAmount) string {
+	if g.Code == TaxCodeICE {
+		return "ICE"
 	}
-	if len(s) > 0 && s[len(s)-1] == '.' {
-		s = s[:len(s)-1]
+	switch g.PercentageCode {
+	case "6":
+		return "IVA NO OBJETO"
+	case "7":
+		return "IVA EXENTO"
 	}
-	return s
+	return "IVA " + strings.TrimSuffix(strings.TrimRight(money.FormatRate(g.RateBP), "0"), ".") + "%"
 }
 
 // buildCreditNoteRideData builds the RIDE of a nota de crédito. creditNote
 // must be loaded with its Items and Invoice (with Patient); codes maps each
 // item's ProductID to its catalog code (SKU).
-func buildCreditNoteRideData(creditNote billing_models.CreditNote, codes map[uint]string, tenantObj tenant.Tenant, establishmentAddress string, sriEnv string) (billing_templates.CreditNoteRideData, error) {
-	header, err := buildNoteRideHeader(noteRideDocument{
+func buildCreditNoteRideData(creditNote billing_models.CreditNote, codes map[uint]string, tenantObj tenant.Tenant, establishmentAddress string) (billing_templates.CreditNoteRideData, error) {
+	header, err := buildNoteRideHeader(rideDocument{
 		kind: "credit_note", id: creditNote.ID, accessKey: creditNote.AccessKey, authorizedAt: creditNote.AuthorizedAt,
 		issueDate: creditNote.IssueDate, establishment: creditNote.EstablishmentCode, emissionPoint: creditNote.EmissionPointCode,
-		sequential: creditNote.Sequential, invoice: creditNote.Invoice,
-	}, tenantObj, establishmentAddress, sriEnv)
+		sequential: creditNote.Sequential, buyerInvoice: creditNote.Invoice, issue: creditNote.SriIssue,
+	}, tenantObj, establishmentAddress)
 	if err != nil {
 		return billing_templates.CreditNoteRideData{}, err
 	}
 
+	// The same amounts the XML emitted.
+	amounts, err := CreditNoteAmounts(creditNote)
+	if err != nil {
+		return billing_templates.CreditNoteRideData{}, err
+	}
 	var items []billing_templates.CreditNoteRideItem
-	var discount float64
-	var taxes taxSummary
-	for _, item := range creditNote.Items {
+	for i, item := range creditNote.Items {
+		line := amounts.Lines[i]
 		items = append(items, billing_templates.CreditNoteRideItem{
 			Code:        codes[item.ProductID],
-			Quantity:    fmt.Sprintf("%.2f", item.Quantity),
-			Description: item.Description,
-			UnitPrice:   fmt.Sprintf("%.2f", item.UnitPrice),
-			Discount:    fmt.Sprintf("%.2f", item.Discount),
-			Total:       fmt.Sprintf("%.2f", item.Subtotal),
+			Quantity:    money.FormatMicros(line.QuantityMicros),
+			Description: SRIText(item.Description),
+			UnitPrice:   money.FormatMicros(line.UnitPriceMicros),
+			Discount:    money.Format(line.Discount),
+			Total:       money.Format(line.Subtotal),
 		})
-		discount += item.Discount
-		if item.TaxCode != "" && item.TaxPercentage != "" {
-			taxes.add(percentLabel("IVA", item.TaxRate), item.Subtotal, item.Subtotal*item.TaxRate)
-		}
-		if item.IceTaxCode != "" && item.IceTaxCode != "3000" && item.IceTaxPercentage != "" {
-			taxes.add("ICE", item.Subtotal, item.Subtotal*item.IceTax)
-		}
 	}
 
 	return billing_templates.CreditNoteRideData{
 		NoteRideHeader: header,
-		Reason:         creditNote.Reason,
+		Reason:         SRIText(creditNote.Reason),
 		Items:          items,
-		Subtotal:       fmt.Sprintf("%.2f", creditNote.Subtotal),
-		Discount:       fmt.Sprintf("%.2f", discount),
-		TaxSummary:     taxes.lines(),
-		Total:          fmt.Sprintf("%.2f", creditNote.Total),
+		Subtotal:       money.Format(amounts.Subtotal),
+		Discount:       money.Format(amounts.Discount),
+		TaxSummary:     rideTaxSummary(amounts.Groups),
+		Total:          money.Format(amounts.Total),
 	}, nil
 }
 
 // buildDebitNoteRideData builds the RIDE of a nota de débito. debitNote must be
 // loaded with its Motives and Invoice (with Patient). The forma de pago is the
 // modified invoice's, for the note's total.
-func buildDebitNoteRideData(debitNote billing_models.DebitNote, tenantObj tenant.Tenant, establishmentAddress string, sriEnv string) (billing_templates.DebitNoteRideData, error) {
-	header, err := buildNoteRideHeader(noteRideDocument{
+func buildDebitNoteRideData(debitNote billing_models.DebitNote, tenantObj tenant.Tenant, establishmentAddress string) (billing_templates.DebitNoteRideData, error) {
+	header, err := buildNoteRideHeader(rideDocument{
 		kind: "debit_note", id: debitNote.ID, accessKey: debitNote.AccessKey, authorizedAt: debitNote.AuthorizedAt,
 		issueDate: debitNote.IssueDate, establishment: debitNote.EstablishmentCode, emissionPoint: debitNote.EmissionPointCode,
-		sequential: debitNote.Sequential, invoice: debitNote.Invoice,
-	}, tenantObj, establishmentAddress, sriEnv)
+		sequential: debitNote.Sequential, buyerInvoice: debitNote.Invoice, issue: debitNote.SriIssue,
+	}, tenantObj, establishmentAddress)
 	if err != nil {
 		return billing_templates.DebitNoteRideData{}, err
 	}
 
+	// The same amounts the XML emitted.
+	amounts, err := DebitNoteAmounts(debitNote)
+	if err != nil {
+		return billing_templates.DebitNoteRideData{}, err
+	}
 	var motives []billing_templates.DebitNoteRideMotive
-	var taxes taxSummary
-	for _, motive := range debitNote.Motives {
+	for i, motive := range debitNote.Motives {
 		motives = append(motives, billing_templates.DebitNoteRideMotive{
-			Reason: motive.Reason,
-			Value:  fmt.Sprintf("%.2f", motive.Value),
+			Reason: SRIText(motive.Reason),
+			Value:  money.Format(amounts.Lines[i].Subtotal),
 		})
-		if motive.TaxCode != "" && motive.TaxPercentageCode != "" {
-			taxes.add(percentLabel("IVA", motive.TaxRate), motive.Value, motive.Value*motive.TaxRate)
-		}
 	}
 
 	var payments []billing_templates.RidePayment
-	if code := debitNote.Invoice.PaymentMethod; code != "" {
-		method, ok := paymentMethodLabels[code]
-		if !ok {
-			method = code
-		}
-		payments = append(payments, billing_templates.RidePayment{Method: method, Value: fmt.Sprintf("%.2f", debitNote.Total)})
+	if debitNote.Invoice.PaymentMethod != "" {
+		payments = ridePayments(debitNote.Invoice.PaymentMethod, amounts.Total)
 	}
 
 	return billing_templates.DebitNoteRideData{
 		NoteRideHeader: header,
 		Motives:        motives,
 		Payments:       payments,
-		Subtotal:       fmt.Sprintf("%.2f", debitNote.Subtotal),
-		TaxSummary:     taxes.lines(),
-		Total:          fmt.Sprintf("%.2f", debitNote.Total),
+		Subtotal:       money.Format(amounts.Subtotal),
+		TaxSummary:     rideTaxSummary(amounts.Groups),
+		Total:          money.Format(amounts.Total),
 	}, nil
 }
 
 // GenerateCreditNoteRide renders the RIDE of an authorized nota de crédito.
-func GenerateCreditNoteRide(renderer *pdfrender.Renderer, creditNote billing_models.CreditNote, codes map[uint]string, tenantObj tenant.Tenant, establishmentAddress string, sriEnv string) ([]byte, error) {
-	data, err := buildCreditNoteRideData(creditNote, codes, tenantObj, establishmentAddress, sriEnv)
+func GenerateCreditNoteRide(renderer *pdfrender.Renderer, creditNote billing_models.CreditNote, codes map[uint]string, tenantObj tenant.Tenant, establishmentAddress string) ([]byte, error) {
+	data, err := buildCreditNoteRideData(creditNote, codes, tenantObj, establishmentAddress)
 	if err != nil {
 		return nil, err
 	}
@@ -270,8 +241,8 @@ func GenerateCreditNoteRide(renderer *pdfrender.Renderer, creditNote billing_mod
 }
 
 // GenerateDebitNoteRide renders the RIDE of an authorized nota de débito.
-func GenerateDebitNoteRide(renderer *pdfrender.Renderer, debitNote billing_models.DebitNote, tenantObj tenant.Tenant, establishmentAddress string, sriEnv string) ([]byte, error) {
-	data, err := buildDebitNoteRideData(debitNote, tenantObj, establishmentAddress, sriEnv)
+func GenerateDebitNoteRide(renderer *pdfrender.Renderer, debitNote billing_models.DebitNote, tenantObj tenant.Tenant, establishmentAddress string) ([]byte, error) {
+	data, err := buildDebitNoteRideData(debitNote, tenantObj, establishmentAddress)
 	if err != nil {
 		return nil, err
 	}

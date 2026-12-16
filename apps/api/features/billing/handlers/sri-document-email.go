@@ -69,6 +69,8 @@ func emailSriDocument(c *gin.Context, db *gorm.DB, logger *zap.Logger, sriDocume
 		return notFound
 	case errors.Is(err, sri_document.ErrNotAuthorized):
 		return envelope.ErrorResponse(http.StatusBadRequest, "billing.document.error.not_authorized", core_errors.ErrBillingDocumentNotAuthorized)
+	case errors.Is(err, sri_document.ErrTestEnvironment):
+		return envelope.ErrorResponse(http.StatusConflict, "billing.document.email.error.test_environment", core_errors.ErrBillingTestDocumentEmail)
 	case errors.Is(err, sri_document.ErrNoRecipient):
 		return envelope.ErrorResponse(http.StatusUnprocessableEntity, "billing.document.email.error.no_recipient", core_errors.ErrBillingEmailNoRecipient)
 	case errors.Is(err, sri_document.ErrInvalidRecipient):

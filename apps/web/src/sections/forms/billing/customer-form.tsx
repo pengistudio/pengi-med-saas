@@ -1,4 +1,4 @@
-import { useText } from "@pengi/shared";
+import { isValidCustomerIdentification, useText } from "@pengi/shared";
 import {
 	Button,
 	Card,
@@ -15,10 +15,15 @@ import { z } from "zod";
 import type { Customer } from "@/api/billing-service";
 
 const formSchema = z.object({
+	// Same rule as the API: a valid cédula, a RUC (…001) or a passport.
 	identification: z
 		.string()
 		.trim()
-		.min(1, "billing.customer.form.error.required"),
+		.min(1, "billing.customer.form.error.required")
+		.refine(
+			isValidCustomerIdentification,
+			"billing.customer.form.error.identification",
+		),
 	name: z.string().trim().min(1, "billing.customer.form.error.required"),
 	address: z.string().optional(),
 	email: z.union([z.literal(""), z.email("billing.customer.form.error.email")]),

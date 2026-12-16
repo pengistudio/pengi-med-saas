@@ -46,7 +46,7 @@ func TestBuildInvoiceRideData_AndRenderTemplate(t *testing.T) {
 	}
 	invoice.Patient.ID = 1
 
-	data, err := buildInvoiceRideData(invoice, tenantObj, "Dirección Establecimiento", "1")
+	data, err := buildInvoiceRideData(invoice, tenantObj, "Dirección Establecimiento")
 	if err != nil {
 		t.Fatalf("buildInvoiceRideData failed: %v", err)
 	}
@@ -110,7 +110,7 @@ func TestBuildInvoiceRideData_WithLogo(t *testing.T) {
 		Total:             112,
 	}
 
-	data, err := buildInvoiceRideData(invoice, tenantObj, "Dir", "1")
+	data, err := buildInvoiceRideData(invoice, tenantObj, "Dir")
 	if err != nil {
 		t.Fatalf("buildInvoiceRideData failed: %v", err)
 	}
@@ -138,7 +138,7 @@ func TestBuildInvoiceRideData_RequiresAccessKey(t *testing.T) {
 	tenantObj := testTenant()
 	invoice := billing_models.Invoice{IssueDate: time.Now()}
 
-	if _, err := buildInvoiceRideData(invoice, tenantObj, "Dir", "1"); err == nil {
+	if _, err := buildInvoiceRideData(invoice, tenantObj, "Dir"); err == nil {
 		t.Fatal("expected error when invoice has no access key")
 	}
 }
@@ -167,7 +167,7 @@ func TestGenerateInvoiceRide_EmbedsTheTenantLogo(t *testing.T) {
 
 	conv := &capturingConverter{}
 	renderer := pdfrender.New(tenantfiles.Memory(), conv)
-	if _, err := GenerateInvoiceRide(renderer, invoice, tenantObj, "Dir", "1"); err != nil {
+	if _, err := GenerateInvoiceRide(renderer, invoice, tenantObj, "Dir"); err != nil {
 		t.Fatalf("GenerateInvoiceRide: %v", err)
 	}
 	if strings.Contains(conv.html, "ZgotmplZ") || !strings.Contains(conv.html, `src="data:image/png;base64,`) {

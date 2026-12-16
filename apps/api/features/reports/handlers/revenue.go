@@ -7,6 +7,7 @@ import (
 	cash_models "pengi-med-saas/features/cash/models"
 	reports_dto "pengi-med-saas/features/reports/dto"
 	reports_templates "pengi-med-saas/features/reports/templates"
+	tenant_models "pengi-med-saas/features/tenants/models"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -17,10 +18,13 @@ var notBilled = []string{"draft", "rejected"}
 
 // invoicesQuery is the invoices issued in the range, each with its patient
 // (alias p) for the doctor filter and breakdown. db is bound to the tenant.
+// Only producción invoices count: one issued in the SRI test ambiente has no
+// tax effect (docs/adr/0006-ambiente-sri-por-tenant.md).
 func invoicesQuery(db *gorm.DB, f filter) *gorm.DB {
 	q := db.Model(&billing_models.Invoice{}).
 		Joins("LEFT JOIN patients p ON p.id = invoices.patient_id AND p.tenant_id = invoices.tenant_id").
 		Where("invoices.status NOT IN ?", notBilled).
+		Where("invoices.sri_environment = ?", tenant_models.SriEnvironmentProd).
 		Where("invoices.issue_date >= ? AND invoices.issue_date < ?", f.start, f.end)
 	if f.doctorID != nil {
 		q = q.Where("p.doctor_id = ?", *f.doctorID)
@@ -31,7 +35,8 @@ func invoicesQuery(db *gorm.DB, f filter) *gorm.DB {
 // paymentsQuery is the valid payments and refunds made in the range, each with
 // its invoice (alias i) and the invoice's patient (alias p). A refund is a
 // payment with a negative amount, so summing amount is payments minus refunds
-// (the same convention as cash_services).
+// (the same convention as cash_services). Collected money counts
+// whatever the ambiente of its invoice: cash is not a comprobante (ADR 0006).
 func paymentsQuery(db *gorm.DB, f filter) *gorm.DB {
 	q := db.Model(&cash_models.Payment{}).
 		Joins("JOIN invoices i ON i.id = cash_payments.invoice_id AND i.tenant_id = cash_payments.tenant_id").

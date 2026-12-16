@@ -29,6 +29,12 @@ import { FormCalendar } from "@/components/forms/form-calendar";
 import { FormSwitch } from "@/components/forms/form-switch";
 import useTenantSettings from "@/hooks/use-tenant-settings";
 import { ageInYears, birthDateFromAge } from "@/lib/patient-age";
+import {
+	inferPatientDocumentType,
+	isValidPatientDocument,
+	normalizePatientDocument,
+	PATIENT_DOCUMENT_TYPES,
+} from "@/lib/patient-document";
 import { selectSetPatient, usePatientStore } from "@/store/patient-store";
 
 const STATIC_INSTITUTIONS = [
@@ -40,26 +46,47 @@ const STATIC_INSTITUTIONS = [
 
 const FOLLOW_UP_VALUES = ["none", "1", "3", "6", "9", "12"] as const;
 
-const formSchema = z.object({
-	document: z
-		.string()
-		.min(10, "Debe tener 10 caracteres")
-		.max(10, "Debe tener 10 caracteres"),
-	phone: z.string().optional(),
-	whatsapp_opt_in: z.boolean().optional(),
-	email: z.union([z.literal(""), z.email()]).optional(),
-	first_name: z.string().min(1, "No debe estar vacío"),
-	last_name: z.string().min(1, "No debe estar vacío"),
-	birth_date: z.date().optional(),
-	age: z.coerce.number().int().min(0).max(150).optional(),
-	notes: z.string().optional(),
-	insurance: z.string().optional(),
-	doctor_id: z.number().nullable().optional(),
-	gender: z.string().optional(),
-	institution: z.string(),
-	follow_up_months: z.enum(FOLLOW_UP_VALUES).optional(),
-	follow_up_enabled: z.boolean().optional(),
-});
+const buildFormSchema = (originalDocument: string) =>
+	z
+		.object({
+			// UI only (not sent): how to validate the document.
+			document_type: z.enum(PATIENT_DOCUMENT_TYPES),
+			document: z.string().trim().min(1, "validation.required"),
+			phone: z.string().optional(),
+			whatsapp_opt_in: z.boolean().optional(),
+			email: z.union([z.literal(""), z.email()]).optional(),
+			first_name: z.string().min(1, "No debe estar vacío"),
+			last_name: z.string().min(1, "No debe estar vacío"),
+			birth_date: z.date().optional(),
+			age: z.coerce.number().int().min(0).max(150).optional(),
+			notes: z.string().optional(),
+			insurance: z.string().optional(),
+			doctor_id: z.number().nullable().optional(),
+			gender: z.string().optional(),
+			institution: z.string(),
+			follow_up_months: z.enum(FOLLOW_UP_VALUES).optional(),
+			follow_up_enabled: z.boolean().optional(),
+		})
+		.superRefine((v, ctx) => {
+			// A legacy document left untouched must not block unrelated edits.
+			const unchanged =
+				normalizePatientDocument(v.document_type, v.document) ===
+				normalizePatientDocument(v.document_type, originalDocument);
+			if (
+				v.document &&
+				!unchanged &&
+				!isValidPatientDocument(v.document_type, v.document)
+			) {
+				ctx.addIssue({
+					code: "custom",
+					path: ["document"],
+					message:
+						v.document_type === "cedula"
+							? "form.patient.document.invalid_cedula"
+							: "form.patient.document.invalid_passport",
+				});
+			}
+		});
 
 const EditPatientForm = () => {
 	const { id } = useParams<{ id: string }>();
@@ -67,6 +94,10 @@ const EditPatientForm = () => {
 	const [loadingData, setLoadingData] = React.useState(true);
 	const [patient, setPatientState] = React.useState<Patient | null>(null);
 	const { textGet } = useText();
+	const formSchema = React.useMemo(
+		() => buildFormSchema(patient?.document ?? ""),
+		[patient?.document],
+	);
 	const followUpOptions = FOLLOW_UP_VALUES.map((v) => ({
 		value: v,
 		label:
@@ -120,6 +151,7 @@ const EditPatientForm = () => {
 		existingAge !== undefined ? new Date(patient.birth_date) : undefined;
 
 	const defaultValues = {
+		document_type: inferPatientDocumentType(patient.document),
 		document: patient.document,
 		phone: patient.phone || "",
 		whatsapp_opt_in: patient.whatsapp_opt_in ?? false,
@@ -152,12 +184,27 @@ const EditPatientForm = () => {
 						</CardDescription>
 					</CardHeader>
 					<CardContent className="space-y-4">
-						<div className="grid md:grid-cols-3 grid-cols-1 gap-2 md:gap-4">
+						<div className="grid md:grid-cols-4 grid-cols-1 gap-2 md:gap-4">
+							<FormSelect
+								field={field}
+								name="document_type"
+								label={textGet("form.patient.document_type")}
+								options={[
+									{
+										value: "cedula",
+										label: textGet("form.patient.document_type.cedula"),
+									},
+									{
+										value: "passport",
+										label: textGet("form.patient.document_type.passport"),
+									},
+								]}
+							/>
 							<FormInput
 								field={field}
 								name="document"
 								placeholder={textGet("form.edit_patient.document.placeholder")}
-								label={textGet("form.edit_patient.document")}
+								label={textGet("form.patient.document_number")}
 							/>
 							<FormInput
 								field={field}
@@ -360,6 +407,7 @@ const EditPatientForm = () => {
 			birth_date: _birthDate,
 			doctor_id: doctorId,
 			follow_up_months: followUpMonths,
+			document_type: documentType,
 			...rest
 		} = values;
 		// 0 clears the médico de cabecera.
@@ -367,6 +415,7 @@ const EditPatientForm = () => {
 		const payload = {
 			...rest,
 			...birthDateChange,
+			document: normalizePatientDocument(documentType, values.document),
 			doctor_id: doctorId ?? 0,
 			follow_up_months:
 				followUpMonths && followUpMonths !== "none"

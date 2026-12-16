@@ -4,6 +4,7 @@ import (
 	"net/http"
 	"pengi-med-saas/core/tenantdb"
 	"strconv"
+	"strings"
 
 	"pengi-med-saas/core/envelope"
 	core_errors "pengi-med-saas/core/errors"
@@ -37,33 +38,23 @@ func (h *CatalogItemHandler) CreateCatalogItem(c *gin.Context) envelope.Response
 		return envelope.ErrorResponse(http.StatusBadRequest, "error.invalid_request", core_errors.ErrBillingInvalidRequest)
 	}
 
+	if !validSKU(dto.SKU) {
+		return envelope.ErrorResponse(http.StatusBadRequest, "billing.catalog-item.error.sku_too_long", core_errors.ErrBillingSkuTooLong)
+	}
 	item := &billing_models.CatalogItem{
 		TenantID:  tenantID.(uint),
 		Name:      dto.Name,
-		SKU:       dto.SKU,
+		SKU:       strings.TrimSpace(dto.SKU),
 		UnitPrice: dto.UnitPrice,
 	}
 
 	if dto.Description != nil {
 		item.Description = *dto.Description
 	}
-	if dto.Tax != nil {
-		item.Tax = *dto.Tax
-	}
-	if dto.TaxCode != nil {
-		item.TaxCode = *dto.TaxCode
-	}
-	if dto.TaxPercentageCode != nil {
-		item.TaxPercentageCode = *dto.TaxPercentageCode
-	}
-	if dto.IceTax != nil {
-		item.IceTax = *dto.IceTax
-	}
-	if dto.IceTaxCode != nil {
-		item.IceTaxCode = *dto.IceTaxCode
-	}
-	if dto.IceTaxPercentageCode != nil {
-		item.IceTaxPercentageCode = *dto.IceTaxPercentageCode
+	taxFields := catalogTaxFields{dto.Tax, dto.TaxCode, dto.TaxPercentageCode, dto.IceTax, dto.IceTaxCode, dto.IceTaxPercentageCode}
+	if err := taxFields.applyTo(item); err != nil {
+		h.logger.Warn("Invalid catalog item tax", zap.Error(err))
+		return envelope.ErrorResponse(http.StatusBadRequest, "billing.catalog-item.error.invalid_tax", core_errors.ErrBillingInvalidTax)
 	}
 
 	if err := db.Create(item).Error; err != nil {
@@ -146,7 +137,10 @@ func (h *CatalogItemHandler) UpdateCatalogItem(c *gin.Context) envelope.Response
 		item.Name = *dto.Name
 	}
 	if dto.SKU != nil {
-		item.SKU = *dto.SKU
+		if !validSKU(*dto.SKU) {
+			return envelope.ErrorResponse(http.StatusBadRequest, "billing.catalog-item.error.sku_too_long", core_errors.ErrBillingSkuTooLong)
+		}
+		item.SKU = strings.TrimSpace(*dto.SKU)
 	}
 	if dto.Description != nil {
 		item.Description = *dto.Description
@@ -154,23 +148,14 @@ func (h *CatalogItemHandler) UpdateCatalogItem(c *gin.Context) envelope.Response
 	if dto.UnitPrice != nil {
 		item.UnitPrice = *dto.UnitPrice
 	}
-	if dto.Tax != nil {
-		item.Tax = *dto.Tax
-	}
-	if dto.TaxCode != nil {
-		item.TaxCode = *dto.TaxCode
-	}
-	if dto.TaxPercentageCode != nil {
-		item.TaxPercentageCode = *dto.TaxPercentageCode
-	}
-	if dto.IceTax != nil {
-		item.IceTax = *dto.IceTax
-	}
-	if dto.IceTaxCode != nil {
-		item.IceTaxCode = *dto.IceTaxCode
-	}
-	if dto.IceTaxPercentageCode != nil {
-		item.IceTaxPercentageCode = *dto.IceTaxPercentageCode
+	taxFields := catalogTaxFields{dto.Tax, dto.TaxCode, dto.TaxPercentageCode, dto.IceTax, dto.IceTaxCode, dto.IceTaxPercentageCode}
+	if taxFields.any() {
+		// Unsent fields keep their stored value; the result is re-derived.
+		merged := taxFields.over(item)
+		if err := merged.applyTo(&item); err != nil {
+			h.logger.Warn("Invalid catalog item tax", zap.Error(err))
+			return envelope.ErrorResponse(http.StatusBadRequest, "billing.catalog-item.error.invalid_tax", core_errors.ErrBillingInvalidTax)
+		}
 	}
 
 	if err := db.Save(&item).Error; err != nil {

@@ -29,6 +29,7 @@ type fakeGateway struct {
 	receptionCalls int
 	authCalls      int
 	authEnvs       []string
+	receptionEnvs  []string
 	signedInputs   []string
 }
 
@@ -43,6 +44,7 @@ func (g *fakeGateway) Sign(p12 []byte, password string, xml string) (string, err
 
 func (g *fakeGateway) SubmitForReception(signedXML string, sriEnv string) error {
 	g.receptionCalls++
+	g.receptionEnvs = append(g.receptionEnvs, sriEnv)
 	return g.receptionErr
 }
 
@@ -117,13 +119,13 @@ func newFixture(t *testing.T) *fixture {
 		BuildXML: func(db *gorm.DB, id uint, tenant tenant_models.Tenant, accessKey string, sriEnv string) (string, error) {
 			return "<factura>" + accessKey + "</factura>", nil
 		},
-		OnAuthorized: func(db *gorm.DB, docs Documents, id uint, tenant tenant_models.Tenant, sriEnv string) error {
+		OnAuthorized: func(db *gorm.DB, docs Documents, id uint, tenant tenant_models.Tenant) error {
 			f.authorized = append(f.authorized, id)
 			return nil
 		},
 	}
 	_ = f.files.Write(tenant.ID, "signature.p12", []byte("p12"))
-	f.docs = New(db, zap.NewNop(), f.gateway, f.publisher, Documents{Files: f.files}, "1")
+	f.docs = New(db, zap.NewNop(), f.gateway, f.publisher, Documents{Files: f.files})
 	return f
 }
 
@@ -448,7 +450,7 @@ func TestProcess_TenantWithoutSignature_Fails(t *testing.T) {
 
 func TestProcess_PostAuthorizationFailureDoesNotFailTheDocument(t *testing.T) {
 	f := newFixture(t)
-	f.kind.OnAuthorized = func(db *gorm.DB, docs Documents, id uint, tenant tenant_models.Tenant, sriEnv string) error {
+	f.kind.OnAuthorized = func(db *gorm.DB, docs Documents, id uint, tenant tenant_models.Tenant) error {
 		return fmt.Errorf("gotenberg down")
 	}
 	inv := f.invoice(billing_models.InvoiceStatusPending)
@@ -594,7 +596,8 @@ func TestSweep_RequeuesStuckAndAwaitingAuthorizationDocuments(t *testing.T) {
 		{billing_models.InvoiceStatusValidated, received, true},
 		{billing_models.InvoiceStatusProcessing, recent, false},
 		{billing_models.InvoiceStatusValidated, recent, false},
-		{billing_models.InvoiceStatusPending, stuck, false},
+		{billing_models.InvoiceStatusPending, stuck, true}, // its task was lost
+		{billing_models.InvoiceStatusPending, recent, false},
 		{billing_models.InvoiceStatusFailed, stuck, false},
 		{billing_models.InvoiceStatusAuthorized, stuck, false},
 		{billing_models.InvoiceStatusRejected, stuck, false},

@@ -1,7 +1,7 @@
 import { useText } from "@pengi/shared";
 import type { DataTableColumnDef } from "@pengi/ui";
 import { Button, DataTableColumnHeader, Text } from "@pengi/ui";
-import { Download, Wallet } from "lucide-react";
+import { FileMinus, Wallet } from "lucide-react";
 import {
 	downloadInvoiceRide,
 	downloadInvoiceXml,
@@ -17,34 +17,10 @@ import {
 import { Money } from "@/components/custom/formatted";
 import { RelativeDate } from "@/components/custom/relative-date";
 import { selectColumn } from "@/components/custom/table/select-column";
+import { SendDocumentButton } from "@/components/features/billing/send-document-button";
+import { SriDocumentEnvironmentBadge } from "@/components/features/billing/sri-readiness-banner";
 import { PaymentStatusBadge } from "@/components/features/cash/payment-status-badge";
-
-function DownloadRideButton({ invoice }: { invoice: Invoice }) {
-	const { textGet } = useText();
-
-	if (invoice.status !== "authorized") return null;
-
-	async function handleDownload() {
-		const response = await downloadInvoiceRide(invoice.ID);
-		if (response.success && response.data) {
-			const blobUrl = window.URL.createObjectURL(response.data);
-			const tempLink = document.createElement("a");
-			tempLink.href = blobUrl;
-			tempLink.download = `factura_${invoice.establishment_code}-${invoice.emission_point_code}-${invoice.sequential}.pdf`;
-			document.body.appendChild(tempLink);
-			tempLink.click();
-			document.body.removeChild(tempLink);
-			window.URL.revokeObjectURL(blobUrl);
-		}
-	}
-
-	return (
-		<Button variant="ghost" size="sm" onClick={handleDownload}>
-			<Download className="mr-2 h-4 w-4" />
-			{textGet("billing.invoice.ride.download")}
-		</Button>
-	);
-}
+import { documentNumber, invoiceBuyerName } from "@/lib/billing/sri-documents";
 
 function ChargeButton({
 	invoice,
@@ -68,19 +44,27 @@ function ChargeButton({
 	);
 }
 
-/**
- * Invoice list columns. `cash` is set when the plan includes the cash desk
- * (adds the collection status); `cash.onCharge` (the Cobrar action) only when
- * the user may charge too.
- */
+function CreditNoteButton({
+	invoice,
+	onCreditNote,
+}: {
+	invoice: Invoice;
+	onCreditNote: (invoice: Invoice) => void;
+}) {
+	const { textGet } = useText();
+	if (invoice.status !== "authorized") return null;
+	return (
+		<Button variant="ghost" size="sm" onClick={() => onCreditNote(invoice)}>
+			<FileMinus className="mr-2 h-4 w-4" />
+			{textGet("billing.invoice.action.credit_note")}
+		</Button>
+	);
+}
+
 const invoicePatientName = (invoice: Invoice) =>
 	invoice.patient
 		? `${invoice.patient.first_name} ${invoice.patient.last_name}`.trim()
 		: "";
-
-/** The real buyer: signed snapshot, else the chosen customer, else the patient. */
-const invoiceBuyerName = (invoice: Invoice) =>
-	invoice.buyer_name || invoice.customer?.name || invoicePatientName(invoice);
 
 const invoiceBuyerIdentification = (invoice: Invoice) =>
 	invoice.buyer_identification ||
@@ -88,12 +72,32 @@ const invoiceBuyerIdentification = (invoice: Invoice) =>
 	invoice.patient?.document ||
 	"";
 
-export function getInvoiceColumns(
-	onRetry: (id: number) => void | Promise<void>,
-	cash?: { onCharge?: (invoice: Invoice) => void },
-	onEmailed?: () => void,
-): DataTableColumnDef<Invoice>[] {
+/** Row actions the invoice list wires in; absent ones are not offered. */
+export interface InvoiceActions {
+	/** (Re)send to the SRI; absent without SEND_SRI_DOCUMENT. */
+	onSend?: (id: number) => void | Promise<void>;
+	/** The clinic is not ready to issue: sending shows disabled. */
+	sendBlocked?: boolean;
+	/**
+	 * Set when the plan includes the cash desk (adds the collection status);
+	 * `cash.onCharge` (the Cobrar action) only when the user may charge too.
+	 */
+	cash?: { onCharge?: (invoice: Invoice) => void };
+	/** "Nota de crédito" on an authorized invoice (CREATE_BILLING). */
+	onCreditNote?: (invoice: Invoice) => void;
+	onEmailed?: () => void;
+}
+
+/** Invoice list columns. */
+export function getInvoiceColumns({
+	onSend,
+	sendBlocked = false,
+	cash,
+	onCreditNote,
+	onEmailed,
+}: InvoiceActions): DataTableColumnDef<Invoice>[] {
 	const onCharge = cash?.onCharge;
+	const canSendNow = onSend && !sendBlocked;
 	const paymentStatusColumn: DataTableColumnDef<Invoice> = {
 		accessorKey: "payment_status",
 		meta: { title: "cash.payment_status.column" },
@@ -122,8 +126,10 @@ export function getInvoiceColumns(
 				const invoice = row.original;
 				return (
 					<span className="font-medium">
-						{invoice.establishment_code}-{invoice.emission_point_code}-
-						{invoice.sequential}
+						{documentNumber(invoice)}
+						<SriDocumentEnvironmentBadge
+							environment={invoice.sri_environment}
+						/>
 					</span>
 				);
 			},
@@ -158,15 +164,15 @@ export function getInvoiceColumns(
 			cell: ({ row }) => {
 				const buyerName = invoiceBuyerName(row.original);
 				const patientName = invoicePatientName(row.original);
-				if (!buyerName)
-					return (
-						<span className="text-muted-foreground">
-							<Text uuid="billing.invoice.final_consumer" />
-						</span>
-					);
 				return (
 					<span className="flex flex-col">
-						<span>{buyerName}</span>
+						{buyerName ? (
+							<span>{buyerName}</span>
+						) : (
+							<span className="text-muted-foreground">
+								<Text uuid="billing.invoice.final_consumer" />
+							</span>
+						)}
 						{patientName && patientName !== buyerName && (
 							<span className="text-muted-foreground text-xs">
 								{patientName}
@@ -208,7 +214,7 @@ export function getInvoiceColumns(
 						status={invoice.status}
 						errorMessage={invoice.error_message}
 						errorCode={invoice.error_code}
-						onRetry={() => onRetry(invoice.ID)}
+						onRetry={canSendNow ? () => onSend(invoice.ID) : undefined}
 					/>
 				);
 			},
@@ -242,10 +248,21 @@ export function getInvoiceColumns(
 			header: () => null,
 			cell: ({ row }) => (
 				<div className="flex justify-end gap-1">
+					{onSend && row.original.status === "draft" && (
+						<SendDocumentButton
+							blocked={sendBlocked}
+							onSend={() => onSend(row.original.ID)}
+						/>
+					)}
 					{onCharge && (
 						<ChargeButton invoice={row.original} onCharge={onCharge} />
 					)}
-					<DownloadRideButton invoice={row.original} />
+					{onCreditNote && (
+						<CreditNoteButton
+							invoice={row.original}
+							onCreditNote={onCreditNote}
+						/>
+					)}
 					<SriDocumentEmailAction
 						doc={row.original}
 						buyerEmail={
@@ -258,8 +275,9 @@ export function getInvoiceColumns(
 					/>
 					<SriDocumentDownloads
 						status={row.original.status}
-						fileBase={`factura_${row.original.establishment_code}-${row.original.emission_point_code}-${row.original.sequential}`}
+						fileBase={`factura_${documentNumber(row.original)}`}
 						accessKey={row.original.access_key}
+						downloadRide={() => downloadInvoiceRide(row.original.ID)}
 						downloadXml={() => downloadInvoiceXml(row.original.ID)}
 					/>
 				</div>

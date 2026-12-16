@@ -174,7 +174,7 @@ const Home = () => {
 					{billingOn && (
 						<RecentInvoicesCard
 							canRetry={checkPermission([
-								PERMISSIONS.BILLING.PERMISSION_MANAGE_SRI_SETTINGS,
+								PERMISSIONS.BILLING.PERMISSION_SEND_SRI_DOCUMENT,
 							])}
 						/>
 					)}

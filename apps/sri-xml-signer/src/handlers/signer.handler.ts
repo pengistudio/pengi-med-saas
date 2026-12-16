@@ -1,38 +1,17 @@
 import type { Request, Response } from "express";
 import type { SRIEnv } from "osodreamer-sri-xml-signer";
 import { signerService } from "../services/signer.service";
+import { SriVerdictError } from "../services/sri-ws";
 import { toBuffer } from "../utils/buffer";
 import { logger } from "../utils/logger";
-
-export const generateHandler = async (req: Request, res: Response) => {
-	if (!req.body || Object.keys(req.body).length === 0) {
-		res.status(400).json({
-			data: null,
-			error: "Empty request body",
-			message: "Request body is required",
-			statusCode: 400,
-		});
-		return;
-	}
-	const { generatedXml, invoiceJson } = await signerService.generate(req.body);
-	res.json({
-		xml: generatedXml,
-		json: invoiceJson,
-		accessKey: invoiceJson.factura.infoTributaria.claveAcceso,
-	});
-};
 
 export const signHandler = async (req: Request, res: Response) => {
 	const body = req.body as Record<string, unknown>;
 	const { password } = body as { password: string };
 
-	// Prefer multipart uploaded files; fall back to base64 fields in JSON body
-	const files = (
-		req as Request & { files?: Record<string, Express.Multer.File[]> }
-	).files;
-
-	const p12Buf = files?.p12?.[0]?.buffer ?? toBuffer(body.p12Buffer);
-	const xmlBuf = files?.xml?.[0]?.buffer ?? toBuffer(body.xmlBuffer);
+	// The API sends JSON with base64 p12Buffer/xmlBuffer (SignXML).
+	const p12Buf = toBuffer(body.p12Buffer);
+	const xmlBuf = toBuffer(body.xmlBuffer);
 
 	if (!password) {
 		res.status(400).json({
@@ -112,9 +91,11 @@ export const validateHandler = async (req: Request, res: Response) => {
 			.json({ data: { status: estado }, message: result?.mensaje, statusCode });
 	} catch (err) {
 		const message = err instanceof Error ? err.message : String(err);
+		const verdict = err instanceof SriVerdictError ? err : null;
 
-		// SRI already has this key in processing — treat as received (proceed to authorization)
-		if (message.toUpperCase().includes("EN PROCESAMIENTO")) {
+		// SRI already has this key in processing (ID 70, in any mensaje) —
+		// treat as received (proceed to authorization)
+		if (verdict?.has("70") || message.toUpperCase().includes("EN PROCESAMIENTO")) {
 			logger.info("SRI key already in processing, treating as RECIBIDA", {
 				env: sriEnv,
 			});
@@ -125,9 +106,11 @@ export const validateHandler = async (req: Request, res: Response) => {
 		}
 
 		logger.warn("SRI validation error", { message, env: sriEnv });
-		res
-			.status(422)
-			.json({ data: { status: "ERROR" }, message, statusCode: 422 });
+		res.status(422).json({
+			data: { status: verdict?.estado ?? "ERROR", mensajes: verdict?.mensajes ?? [] },
+			message,
+			statusCode: 422,
+		});
 	}
 };
 
@@ -164,6 +147,7 @@ export const authorizeHandler = async (req: Request, res: Response) => {
 	} catch (err) {
 		const message = err instanceof Error ? err.message : String(err);
 		logger.warn("SRI authorization error", { message, accessKey, env: sriEnv });
-		res.status(422).json({ message, statusCode: 422 });
+		const mensajes = err instanceof SriVerdictError ? err.mensajes : [];
+		res.status(422).json({ data: { mensajes }, message, statusCode: 422 });
 	}
 };

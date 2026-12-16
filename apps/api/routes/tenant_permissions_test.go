@@ -128,3 +128,19 @@ func TestTenantRoutes_UISettingsWritableWithPermission(t *testing.T) {
 		t.Errorf("GET /tenants/settings = %d, want 200: %s", w.Code, w.Body.String())
 	}
 }
+
+// H11: the SRI status names the issuer and the signature state, so it needs
+// READ_BILLING (and billing in the plan) like the rest of billing; it used to
+// answer any member of the clinic.
+func TestTenantRoutes_SriStatusNeedsReadBilling(t *testing.T) {
+	for _, roleName := range []string{role_data.RoleRecepcionista, role_data.RoleContador} {
+		router := tenantSettingsRouter(t, role_data.RolePermissionMatrix[roleName])
+		if w := serve(router, http.MethodGet, "/tenants/sri/status", ""); w.Code != http.StatusOK {
+			t.Errorf("%s GET /tenants/sri/status = %d, want 200: %s", roleName, w.Code, w.Body.String())
+		}
+	}
+	router := tenantSettingsRouter(t, role_data.RolePermissionMatrix[role_data.RoleDoctor])
+	if w := serve(router, http.MethodGet, "/tenants/sri/status", ""); w.Code != http.StatusForbidden {
+		t.Errorf("doctor GET /tenants/sri/status = %d, want 403: %s", w.Code, w.Body.String())
+	}
+}

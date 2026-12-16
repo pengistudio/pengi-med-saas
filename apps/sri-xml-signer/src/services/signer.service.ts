@@ -1,10 +1,5 @@
-import {
-	authorizeXml,
-	type ComprobanteModel,
-	generateXmlInvoice,
-	type SRIEnv,
-	validateXml,
-} from "osodreamer-sri-xml-signer";
+import type { SRIEnv } from "osodreamer-sri-xml-signer";
+import { queryAuthorization, receiveComprobante } from "./sri-ws";
 import { signXades } from "./xades-signer/sign";
 
 export type SignParams = {
@@ -24,16 +19,13 @@ export type AuthorizeParams = {
 };
 
 export const signerService = {
-	generate: (payload: ComprobanteModel) => generateXmlInvoice(payload),
-
 	sign: ({ p12Buffer, xmlBuffer, password }: SignParams) =>
 		Promise.resolve(
 			signXades(Buffer.from(xmlBuffer).toString("utf8"), Buffer.from(p12Buffer), password),
 		),
 
-	validate: ({ xmlBuffer, env }: ValidateParams) =>
-		validateXml({ xml: xmlBuffer, env }),
+	// Own SOAP readers (sri-ws.ts): every SRI mensaje, not only the first.
+	validate: ({ xmlBuffer, env }: ValidateParams) => receiveComprobante(xmlBuffer, env),
 
-	authorize: ({ accessKey, env }: AuthorizeParams) =>
-		authorizeXml({ claveAcceso: accessKey, env }),
+	authorize: ({ accessKey, env }: AuthorizeParams) => queryAuthorization(accessKey, env),
 };

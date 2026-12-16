@@ -26,38 +26,33 @@ import {
 } from "@/api/billing-service";
 import { PageHeader } from "@/components/custom/page-header";
 import { DataTable } from "@/components/custom/table/data-table";
+import {
+	BatchResultSummary,
+	type BatchSummary,
+} from "@/components/features/billing/batch-result-summary";
 import { BillingDocumentsTabs } from "@/components/features/billing/billing-documents-tabs";
+import { useSendBlock } from "@/components/features/billing/save-and-send-actions";
+import { SriReadinessBanner } from "@/components/features/billing/sri-readiness-banner";
 import {
 	type ChargeTarget,
 	PaymentDialog,
 } from "@/components/features/cash/payment-dialog";
+import { useBillingReadiness } from "@/hooks/use-billing-readiness";
 import { useEnabledFeatures } from "@/hooks/use-enabled-features";
 import usePermission from "@/hooks/use-permission";
+import { useSingleFlight } from "@/hooks/use-single-flight";
+import { useSriStatusPolling } from "@/hooks/use-sri-status-polling";
+import {
+	documentNumber,
+	sriStatusRowClass,
+	STATUS_FILTERS,
+	summarizeBatch,
+} from "@/lib/billing/sri-documents";
 import { PERMISSIONS, ZERO } from "@/lib/constants";
 import { getInvoiceColumns } from "@/sections/columns/billing/invoice-columns";
 import { rowsAs, useRowStore } from "@/store/row-store";
 
 const PAGE_LIMIT = 20;
-const TRANSIENT_STATUSES = ["pending", "processing", "signed", "validated"];
-const POLL_INTERVAL_MS = 4000;
-const POLL_MAX_DURATION_MS = 2 * 60 * 1000;
-
-const STATUS_FILTERS = [
-	{ value: "all", labelKey: "billing.filter.all" },
-	{
-		value: "pending,processing,signed,validated",
-		labelKey: "billing.filter.pending",
-	},
-	{ value: "failed,rejected", labelKey: "billing.filter.failed" },
-	{
-		value: "connection_error",
-		labelKey: "billing.filter.connection_error",
-	},
-	{ value: "authorized", labelKey: "billing.filter.authorized" },
-] as const;
-
-const invoiceNumber = (invoice: Invoice) =>
-	`${invoice.establishment_code}-${invoice.emission_point_code}-${invoice.sequential}`;
 
 const InvoiceListPage = () => {
 	const [loading, setLoading] = useState(true);
@@ -75,6 +70,7 @@ const InvoiceListPage = () => {
 			? (initial as string)
 			: "all";
 	});
+	const [summary, setSummary] = useState<BatchSummary | null>(null);
 	const { rows } = useRowStore();
 	const navigate = useNavigate();
 	const { checkPermission } = usePermission();
@@ -83,31 +79,49 @@ const InvoiceListPage = () => {
 	const canCharge =
 		cashEnabled &&
 		checkPermission([PERMISSIONS.CASH.PERMISSION_CREATE_PAYMENT]);
+	const canCreate = checkPermission([
+		PERMISSIONS.BILLING.PERMISSION_CREATE_BILLING,
+	]);
+	const canDelete = checkPermission([
+		PERMISSIONS.BILLING.PERMISSION_DELETE_BILLING,
+	]);
 	const [charging, setCharging] = useState<ChargeTarget | null>(null);
+	const { readiness } = useBillingReadiness();
+	const { canSend, block } = useSendBlock(readiness);
+	const sendBlocked = block === "not_ready";
+	// One batch action (send or delete) at a time, even on a double click.
+	const once = useSingleFlight();
 
-	// Requests the page; a non-silent load clears the spinner the caller set.
-	const loadInvoices = useCallback(
-		(p: number, s: string, st: string, silent = false) => {
-			return getAllInvoices({
-				page: p,
-				limit: PAGE_LIMIT,
-				search: s,
-				status: st === "all" ? undefined : st,
-			}).then((res) => {
-				if (res.success && res.data) {
-					setInvoiceList(res.data.items);
-					setTotalPages(res.data.total_pages);
-				}
-				if (!silent) setLoading(false);
-			});
-		},
-		[],
-	);
+	const selected = rowsAs<Invoice>(rows).map((row) => row.original);
+	// Only drafts can be deleted (anything sent is corrected with a credit note).
+	const onlyDraftsSelected =
+		selected.length > 0 && selected.every((inv) => inv.status === "draft");
+
+	// Requests the page. Only the latest request applies: a slow answer for a
+	// previous filter or page never overwrites the current one. The latest
+	// answer clears the spinner, silent (polling) or not.
+	const requestRef = useRef(0);
+	const loadInvoices = useCallback((p: number, s: string, st: string) => {
+		const request = ++requestRef.current;
+		return getAllInvoices({
+			page: p,
+			limit: PAGE_LIMIT,
+			search: s,
+			status: st === "all" ? undefined : st,
+		}).then((res) => {
+			if (request !== requestRef.current) return;
+			if (res.success && res.data) {
+				setInvoiceList(res.data.items);
+				setTotalPages(res.data.total_pages);
+			}
+			setLoading(false);
+		});
+	}, []);
 
 	const fetchInvoices = useCallback(
 		(p: number, s: string, st: string, silent = false) => {
 			if (!silent) setLoading(true);
-			return loadInvoices(p, s, st, silent);
+			return loadInvoices(p, s, st);
 		},
 		[loadInvoices],
 	);
@@ -127,30 +141,12 @@ const InvoiceListPage = () => {
 		loadInvoices(page, search, statusFilter);
 	}, [page, search, statusFilter, loadInvoices]);
 
-	// Invoice processing is async (RabbitMQ worker). Poll while any row is in a
+	// Invoice processing is async (RabbitMQ worker): poll while any row is in a
 	// transient status so the table reflects progress without a manual reload.
-	// pollStartedAtRef tracks the real wall-clock start across re-renders (a plain
-	// local var would reset every time invoiceList changes and the effect re-runs).
-	const pollStartedAtRef = useRef<number | null>(null);
-	useEffect(() => {
-		const hasTransient = invoiceList.some((invoice) =>
-			TRANSIENT_STATUSES.includes(invoice.status),
-		);
-		if (!hasTransient) {
-			pollStartedAtRef.current = null;
-			return;
-		}
-		if (pollStartedAtRef.current === null) {
-			pollStartedAtRef.current = Date.now();
-		}
-		if (Date.now() - pollStartedAtRef.current >= POLL_MAX_DURATION_MS) return;
-
-		const timeout = setTimeout(() => {
-			fetchInvoices(page, search, statusFilter, true);
-		}, POLL_INTERVAL_MS);
-
-		return () => clearTimeout(timeout);
-	}, [invoiceList, page, search, statusFilter, fetchInvoices]);
+	const refreshSilently = useCallback(() => {
+		fetchInvoices(page, search, statusFilter, true);
+	}, [fetchInvoices, page, search, statusFilter]);
+	useSriStatusPolling(invoiceList, refreshSilently);
 
 	// Debounce search
 	useEffect(() => {
@@ -161,11 +157,19 @@ const InvoiceListPage = () => {
 		return () => clearTimeout(timer);
 	}, [searchInput]);
 
-	const handleRetry = useCallback(
+	// Ids being sent from their row: a second click on the same row is dropped.
+	const sendingRef = useRef(new Set<number>());
+	const handleSend = useCallback(
 		async (id: number) => {
-			const res = await processInvoiceSRI(id);
-			if (res.success) {
-				fetchInvoices(page, search, statusFilter, true);
+			if (sendingRef.current.has(id)) return;
+			sendingRef.current.add(id);
+			try {
+				const res = await processInvoiceSRI(id);
+				if (res.success) {
+					fetchInvoices(page, search, statusFilter, true);
+				}
+			} finally {
+				sendingRef.current.delete(id);
 			}
 		},
 		[page, search, statusFilter, fetchInvoices],
@@ -173,31 +177,50 @@ const InvoiceListPage = () => {
 
 	const columns = useMemo(
 		() =>
-			getInvoiceColumns(
-				handleRetry,
-				cashEnabled
+			getInvoiceColumns({
+				onSend: canSend ? handleSend : undefined,
+				sendBlocked,
+				cash: cashEnabled
 					? {
 							onCharge: canCharge
 								? (invoice: Invoice) =>
 										setCharging({
 											id: invoice.ID,
-											number: invoiceNumber(invoice),
+											number: documentNumber(invoice),
 										})
 								: undefined,
 						}
 					: undefined,
-				() => fetchInvoices(page, search, statusFilter, true),
-			),
+				// The form reads the invoice from the navigation state; the
+				// query keeps the link meaningful on reload.
+				onCreditNote: canCreate
+					? (invoice: Invoice) =>
+							navigate(
+								`/billing/credit-notes/create?invoice_id=${invoice.ID}&q=${invoice.sequential}`,
+								{ state: { invoice } },
+							)
+					: undefined,
+				onEmailed: () => fetchInvoices(page, search, statusFilter, true),
+			}),
 		[
-			handleRetry,
+			canSend,
+			handleSend,
+			sendBlocked,
 			cashEnabled,
 			canCharge,
+			canCreate,
+			navigate,
 			fetchInvoices,
 			page,
 			search,
 			statusFilter,
 		],
 	);
+
+	const labelFor = (id: number) => {
+		const invoice = invoiceList.find((inv) => inv.ID === id);
+		return invoice ? documentNumber(invoice) : undefined;
+	};
 
 	return (
 		<main className="grid grid-cols-1 items-start gap-4">
@@ -206,7 +229,7 @@ const InvoiceListPage = () => {
 				title={textGet("dashboard.billing.invoices")}
 				description={textGet("billing.invoice.page.description")}
 				actions={
-					checkPermission([PERMISSIONS.BILLING.PERMISSION_CREATE_BILLING]) && (
+					canCreate && (
 						<Button onClick={() => navigate("/billing/create")}>
 							<Plus className="mr-2 h-4 w-4" />
 							<Text uuid="billing.invoice.create.button" />
@@ -214,16 +237,25 @@ const InvoiceListPage = () => {
 					)
 				}
 			/>
+			{canSend && <SriReadinessBanner readiness={readiness} />}
+			<BatchResultSummary
+				summary={summary}
+				labelFor={labelFor}
+				onDismiss={() => setSummary(null)}
+			/>
 			<div>
 				<DataTable
 					bulkActions={
 						<>
-							{checkPermission([
-								PERMISSIONS.BILLING.PERMISSION_CREATE_BILLING,
-							]) && (
+							{canSend && (
 								<Button
 									variant="secondary"
-									disabled={rows.length === ZERO || processing}
+									disabled={rows.length === ZERO || processing || sendBlocked}
+									title={
+										sendBlocked
+											? textGet("billing.send.blocked.not_ready")
+											: undefined
+									}
 									onClick={handleProcessSelected}
 								>
 									<Play className="mr-2 h-4 w-4" />
@@ -232,12 +264,18 @@ const InvoiceListPage = () => {
 							)}
 
 							<AlertDialog>
-								{checkPermission([
-									PERMISSIONS.BILLING.PERMISSION_DELETE_BILLING,
-								]) && (
+								{canDelete && (
 									<AlertDialogTrigger
 										render={
-											<Button variant="outline" disabled={rows.length === ZERO}>
+											<Button
+												variant="outline"
+												disabled={!onlyDraftsSelected}
+												title={
+													rows.length > 0 && !onlyDraftsSelected
+														? textGet("billing.invoice.delete.only_drafts")
+														: undefined
+												}
+											>
 												<Trash className="mr-2 h-4 w-4" />
 												<Text uuid="table.button.delete.all.selected" />
 											</Button>
@@ -289,14 +327,7 @@ const InvoiceListPage = () => {
 					pageCount={totalPages}
 					page={page}
 					onPageChange={setPage}
-					rowClassName={(row) =>
-						row.original.status === "failed" ||
-						row.original.status === "rejected"
-							? "bg-destructive/5 hover:bg-destructive/10"
-							: row.original.status === "connection_error"
-								? "bg-amber-500/5 hover:bg-amber-500/10"
-								: ""
-					}
+					rowClassName={(row) => sriStatusRowClass(row.original.status)}
 				/>
 			</div>
 			<PaymentDialog
@@ -307,25 +338,53 @@ const InvoiceListPage = () => {
 		</main>
 	);
 
-	async function handleDelete() {
-		const parsedRows = rowsAs<Invoice>(rows);
-		for (const row of parsedRows) {
-			const res = await deleteInvoice(row.original.ID);
-			if (!res.success) break;
+	// Deletes every selected draft, without stopping at the first refusal, and
+	// lists the ones the API kept (sent, or with payments) with its reason.
+	function handleDelete() {
+		return once(deleteSelected);
+	}
+
+	async function deleteSelected() {
+		const failures: BatchSummary["failures"] = [];
+		let done = 0;
+		for (const invoice of selected) {
+			const res = await deleteInvoice(invoice.ID, {
+				notifySuccess: false,
+				notifyError: false,
+			});
+			if (res.success) done++;
+			else failures.push({ id: invoice.ID, reason: res.message });
 		}
+		setSummary({
+			title: textGet("billing.invoice.delete.batch.summary", {
+				done,
+				failed: failures.length,
+			}),
+			doneTitle: textGet("billing.invoice.delete.batch.done", { done }),
+			done,
+			failures,
+		});
 		fetchInvoices(page, search, statusFilter);
 	}
 
-	async function handleProcessSelected() {
-		const parsedRows = rowsAs<Invoice>(rows);
-		const ids = parsedRows.map((row) => row.original.ID);
+	// The batch route answers per invoice: the summary shows the outcome and
+	// lists the ones it did not queue (all already authorized: a notice, not an
+	// error). None queued for other causes: an error the service toasts.
+	function handleProcessSelected() {
+		return once(processSelected);
+	}
 
+	async function processSelected() {
+		const ids = selected.map((invoice) => invoice.ID);
 		setProcessing(true);
-		const res = await processMultipleInvoicesSRI(ids);
-		setProcessing(false);
-
-		if (res.success) {
-			fetchInvoices(page, search, statusFilter);
+		try {
+			const res = await processMultipleInvoicesSRI(ids);
+			if (res.success) {
+				setSummary(summarizeBatch(res.data, textGet));
+				fetchInvoices(page, search, statusFilter);
+			}
+		} finally {
+			setProcessing(false);
 		}
 	}
 };

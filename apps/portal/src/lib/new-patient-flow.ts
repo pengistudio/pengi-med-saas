@@ -1,5 +1,7 @@
 import {
 	type ErrorResponse,
+	isValidCedula,
+	isValidPassport,
 	parseDateOnly,
 	toDateOnlyString,
 } from "@pengi/shared";
@@ -22,30 +24,8 @@ import type { Step } from "@/lib/booking-flow";
 
 // ─── Documents ───────────────────────────────────────────────────────────────
 
-/**
- * An Ecuadorian cédula: 10 digits, province 01–24 or 30, third digit below 6,
- * and the modulo-10 check digit. Mirrors the API's validator.
- */
-export function isValidCedula(id: string): boolean {
-	if (!/^\d{10}$/.test(id)) return false;
-	const province = Number(id.slice(0, 2));
-	if ((province < 1 || province > 24) && province !== 30) return false;
-	if (Number(id[2]) >= 6) return false;
-	let sum = 0;
-	for (let i = 0; i < 9; i++) {
-		let digit = Number(id[i]);
-		if (i % 2 === 0) {
-			digit *= 2;
-			if (digit > 9) digit -= 9;
-		}
-		sum += digit;
-	}
-	return (10 - (sum % 10)) % 10 === Number(id[9]);
-}
-
-/** A passport number: 5–20 letters or digits (uppercased). */
-export const isValidPassport = (value: string) =>
-	/^[A-Z0-9]{5,20}$/.test(value);
+// The cédula and passport rules are shared with the staff app (@pengi/shared).
+export { isValidCedula, isValidPassport };
 
 /** The document as the API stores it: no spaces, a passport uppercased. */
 export const normalizeDocument = (type: DocumentType, value: string) => {

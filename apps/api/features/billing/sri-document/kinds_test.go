@@ -25,10 +25,15 @@ func TestInvoiceKind_BuildsXmlWithTheGivenAccessKeyAndFrozenPrices(t *testing.T)
 	db.Create(&tenant)
 	product := billing_models.CatalogItem{TenantID: tenant.ID, Name: "Consulta", SKU: "CONS-01", UnitPrice: 99, Tax: 0.15}
 	db.Create(&product)
+	// A named buyer: Consumidor Final is refused above USD 50.
+	patient := clinical_models.Patient{TenantID: tenant.ID, FirstName: "Ana", LastName: "Pérez", Document: "1710034065"}
+	db.Create(&patient)
 	invoice := billing_models.Invoice{TenantID: tenant.ID, DocumentCode: "01", EmissionType: "1", Sequential: "000000007",
-		IssueDate: time.Now(), EstablishmentCode: "001", EmissionPointCode: "001", Total: 57.5}
+		IssueDate: time.Now(), EstablishmentCode: "001", EmissionPointCode: "001", Total: 57.5, PatientID: &patient.ID}
 	db.Create(&invoice)
-	db.Create(&billing_models.InvoiceItem{InvoiceID: invoice.ID, ProductID: product.ID, Quantity: 1, UnitPrice: 50, TaxRate: 0.15, Subtotal: 50})
+	// A line always carries its IVA code: without it the XML had <codigo></codigo>.
+	db.Create(&billing_models.InvoiceItem{InvoiceID: invoice.ID, ProductID: product.ID, Description: "Consulta", Quantity: 1, UnitPrice: 50,
+		TaxCode: "2", TaxPercentage: "4", TaxRate: 0.15, Subtotal: 50})
 
 	key := "0109202601179001122300110010010000000071234567811"
 	xml, err := Invoice.BuildXML(tenantdb.System(db), invoice.ID, tenant, key, "1")
@@ -82,7 +87,7 @@ func TestNoteKinds_OnAuthorizedStoreTheRide(t *testing.T) {
 	conv := &htmlConverter{}
 	docs := Documents{Files: files, Renderer: pdfrender.New(files, conv)}
 
-	if err := CreditNote.OnAuthorized(tenantdb.System(db), docs, creditNote.ID, tenant, "1"); err != nil {
+	if err := CreditNote.OnAuthorized(tenantdb.System(db), docs, creditNote.ID, tenant); err != nil {
 		t.Fatalf("credit note OnAuthorized: %v", err)
 	}
 	if !files.Exists(tenant.ID, "credit-notes/"+cnKey+".pdf") {
@@ -92,7 +97,7 @@ func TestNoteKinds_OnAuthorizedStoreTheRide(t *testing.T) {
 		t.Error("credit note RIDE lacks the line's catalog code or its title")
 	}
 
-	if err := DebitNote.OnAuthorized(tenantdb.System(db), docs, debitNote.ID, tenant, "1"); err != nil {
+	if err := DebitNote.OnAuthorized(tenantdb.System(db), docs, debitNote.ID, tenant); err != nil {
 		t.Fatalf("debit note OnAuthorized: %v", err)
 	}
 	if !files.Exists(tenant.ID, "debit-notes/"+dnKey+".pdf") {

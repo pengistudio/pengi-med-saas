@@ -12,6 +12,7 @@ import (
 	"errors"
 	"fmt"
 	"reflect"
+	"regexp"
 	"strings"
 	"time"
 
@@ -80,8 +81,17 @@ type Config struct {
 	ICD11Release        string `env:"ICD11_RELEASE" envDefault:"2026-01"`
 	ICD11Language       string `env:"ICD11_LANGUAGE" envDefault:"es"`
 
-	// SRI ambiente: "1"/"test" pruebas, "2"/"prod" producción.
+	// SRIEnv is the SRI ambiente a NEW tenant starts in ("test"/"1" pruebas,
+	// "prod"/"2" producción; tenant_models.DefaultSriEnvironment). Each tenant
+	// then has its own, changed only from the backoffice, and each document
+	// keeps the one it was created in (docs/adr/0006-ambiente-sri-por-tenant.md).
 	SRIEnv string `env:"SRI_ENV"`
+	// RUC of the company that provides the invoicing system (ficha técnica
+	// v2.34, Anexo 26, Res. NAC-DGERCGC26-00000027): set, every factura, nota
+	// de crédito and nota de débito carries it in infoAdicional ("RUC
+	// Proveedor") and on its RIDE. Empty: not sent. When set it must be a RUC
+	// (13 digits ending in 001) or the API refuses to start.
+	SRIProviderRUC string `env:"SRI_PROVIDER_RUC"`
 
 	// Public URL of the web app (links in emails, redirects, TV display).
 	// Required in release; in dev it defaults to the compose web port.
@@ -177,6 +187,7 @@ func parse() (Config, error) {
 	if cfg.AppURL == "" && !cfg.IsRelease() {
 		cfg.AppURL = devAppURL
 	}
+	cfg.SRIProviderRUC = strings.TrimSpace(cfg.SRIProviderRUC)
 	cfg.PortalURL = strings.TrimRight(strings.TrimSpace(cfg.PortalURL), "/")
 	if cfg.PortalURL == "" && !cfg.IsRelease() {
 		cfg.PortalURL = devPortalURL
@@ -205,8 +216,18 @@ func Load() (Config, error) {
 	if cfg.IsRelease() && strings.TrimSpace(cfg.SignatureEncryptionKey) == "" {
 		errs = append(errs, errors.New(`env: "SIGNATURE_ENCRYPTION_KEY" is required with GIN_MODE=release`))
 	}
+	if cfg.SRIProviderRUC != "" && !rucPattern.MatchString(cfg.SRIProviderRUC) {
+		errs = append(errs, errors.New(`env: "SRI_PROVIDER_RUC" must be a RUC: 13 digits ending in 001 (or empty)`))
+	}
 	return cfg, errors.Join(errs...)
 }
+
+// rucPattern is the SRI numeroRuc (XSD pattern [0-9]{10}001).
+var rucPattern = regexp.MustCompile(`^[0-9]{10}001$`)
+
+// ValidRUC reports whether s has the shape of a RUC (13 digits ending in 001).
+// It doesn't check the verifier digit.
+func ValidRUC(s string) bool { return rucPattern.MatchString(s) }
 
 // envErrors splits a parse error into one error per variable, named by the
 // variable rather than the struct field, and reports which variables failed.

@@ -190,7 +190,20 @@ var BillingPermissions = []permission_models.Permission{
 		Category:     "BILLING",
 		Description:  "Configure electronic signature and SRI environment",
 	},
+	{
+		// Sending a comprobante to the SRI (*/sri/process) is part of billing
+		// day to day; changing the clinic's signature and issuer data
+		// (MANAGE_SRI_SETTINGS) is not. Split so reception can send what it
+		// creates without touching the P12.
+		BaseStringID: database.BaseStringID{ID: "SEND_SRI_DOCUMENT"},
+		Name:         "Send SRI Documents",
+		Category:     "BILLING",
+		Description:  "Send invoices, credit notes and debit notes to the SRI",
+	},
 }
+
+// SendSriDocumentPermissionID is the permission of the */sri/process routes.
+const SendSriDocumentPermissionID = "SEND_SRI_DOCUMENT"
 
 var TeamPermissions = []permission_models.Permission{
 	{

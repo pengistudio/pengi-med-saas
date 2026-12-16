@@ -6,6 +6,8 @@ import { useCallback, useEffect, useState } from "react";
 import { getSriStatus, type SriStatus } from "@/api/tenant-service";
 import { PageHeader } from "@/components/custom/page-header";
 import { SettingsSection } from "@/components/custom/settings-section";
+import { SriReadinessBanner } from "@/components/features/billing/sri-readiness-banner";
+import { useBillingReadiness } from "@/hooks/use-billing-readiness";
 import { cn } from "@/lib/utils";
 import { SriInfoForm } from "@/sections/forms/billing/sri-info-form";
 import { SriSignatureForm } from "@/sections/forms/billing/sri-signature-form";
@@ -101,6 +103,7 @@ function MissingAddressWarning() {
 const SriSettingsPage = () => {
 	const [status, setStatus] = useState<SriStatus | null>(null);
 	const [loading, setLoading] = useState(true);
+	const { readiness, reload: reloadReadiness } = useBillingReadiness();
 
 	// Loading starts true, so the initial load doesn't need to set it.
 	const loadStatus = useCallback(
@@ -116,8 +119,9 @@ const SriSettingsPage = () => {
 
 	const fetchStatus = useCallback(() => {
 		setLoading(true);
+		reloadReadiness();
 		return loadStatus();
-	}, [loadStatus]);
+	}, [loadStatus, reloadReadiness]);
 
 	useEffect(() => {
 		loadStatus();
@@ -135,6 +139,7 @@ const SriSettingsPage = () => {
 					<SignatureStatus status={status} />
 				)}
 				{status && !status.address?.trim() && <MissingAddressWarning />}
+				<SriReadinessBanner readiness={readiness} hideAction />
 			</div>
 
 			<SettingsSection

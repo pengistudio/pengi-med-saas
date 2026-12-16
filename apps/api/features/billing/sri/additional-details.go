@@ -1,14 +1,5 @@
 package sri
 
-type AdditionalDetail struct {
-	Nombre string `json:"@nombre" xml:"@nombre"`
-	Value  string `json:"#" xml:"#"`
-}
-
-type AdditionalDetails struct {
-	AdditionalDetail []AdditionalDetail `json:"detAdicional" xml:"detAdicional"`
-}
-
 type Tax struct {
 	Code           string `json:"codigo" xml:"codigo"`
 	CodePercentage string `json:"codigoPorcentaje" xml:"codigoPorcentaje"`
@@ -22,17 +13,16 @@ type Taxes struct {
 }
 
 type Detail struct {
-	MainCode             string             `json:"codigoPrincipal" xml:"codigoPrincipal"`
-	SecondaryCode        string             `json:"codigoAuxiliar" xml:"codigoAuxiliar"`
-	Description          string             `json:"descripcion" xml:"descripcion"`
-	UnitMeasure          *string            `json:"unidadMedida,omitempty" xml:"unidadMedida,omitempty"`
-	Quantity             string             `json:"cantidad" xml:"cantidad"`
-	UnitPrice            string             `json:"precioUnitario" xml:"precioUnitario"`
-	PriceWithoutSubsidy  *string            `json:"precioSinSubsidio,omitempty" xml:"precioSinSubsidio,omitempty"`
-	Discount             string             `json:"descuento" xml:"descuento"`
-	TotalPriceWithoutTax string             `json:"precioTotalSinImpuesto" xml:"precioTotalSinImpuesto"`
-	AdditionalDetails    *AdditionalDetails `json:"detallesAdicionales,omitempty" xml:"detallesAdicionales,omitempty"`
-	Taxes                Taxes              `json:"impuestos" xml:"impuestos"`
+	MainCode             string  `json:"codigoPrincipal,omitempty" xml:"codigoPrincipal,omitempty"`
+	SecondaryCode        string  `json:"codigoAuxiliar,omitempty" xml:"codigoAuxiliar,omitempty"`
+	Description          string  `json:"descripcion" xml:"descripcion"`
+	UnitMeasure          *string `json:"unidadMedida,omitempty" xml:"unidadMedida,omitempty"`
+	Quantity             string  `json:"cantidad" xml:"cantidad"`
+	UnitPrice            string  `json:"precioUnitario" xml:"precioUnitario"`
+	PriceWithoutSubsidy  *string `json:"precioSinSubsidio,omitempty" xml:"precioSinSubsidio,omitempty"`
+	Discount             string  `json:"descuento" xml:"descuento"`
+	TotalPriceWithoutTax string  `json:"precioTotalSinImpuesto" xml:"precioTotalSinImpuesto"`
+	Taxes                Taxes   `json:"impuestos" xml:"impuestos"`
 }
 
 type Details struct {

@@ -21,7 +21,9 @@ func init() {
 // (idempotent, written against data the baseline has by then), reused instead
 // of copying their data. In order: audit log indexes, trial plan, storage
 // quota of the clinical plans, CIE-10 codes, allowed origins, backoffice
-// admins and their production password, the unique WhatsApp message id index.
+// admins and their production password, the unique WhatsApp message id index,
+// the unique invoice counter index (per SRI ambiente), the unique comprobante
+// number and access key indexes.
 var baselineMigrations = []string{
 	"DB20260705_1",
 	"DB20260518_1",
@@ -31,6 +33,8 @@ var baselineMigrations = []string{
 	"DB20260304_BACKOFFICE_USERS",
 	"DB20260926_1",
 	"DB20261114_1",
+	"DB20261215_3",
+	"DB20261216_1",
 }
 
 // trialPlanFeatures are the modules of the plan every signup starts on.

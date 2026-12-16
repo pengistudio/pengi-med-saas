@@ -33,7 +33,7 @@ func (f *fixture) withSriPassword(plain, sealed string) *passwordGateway {
 		f.t.Fatalf("set SRI password: %v", err)
 	}
 	gw := &passwordGateway{fakeGateway: f.gateway}
-	f.docs = New(f.db, zap.NewNop(), gw, f.publisher, Documents{Files: f.files}, "1")
+	f.docs = New(f.db, zap.NewNop(), gw, f.publisher, Documents{Files: f.files})
 	return gw
 }
 
