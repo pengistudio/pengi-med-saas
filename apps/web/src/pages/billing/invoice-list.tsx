@@ -44,8 +44,8 @@ import { useSingleFlight } from "@/hooks/use-single-flight";
 import { useSriStatusPolling } from "@/hooks/use-sri-status-polling";
 import {
 	documentNumber,
-	sriStatusRowClass,
 	STATUS_FILTERS,
+	sriStatusRowClass,
 	summarizeBatch,
 } from "@/lib/billing/sri-documents";
 import { PERMISSIONS, ZERO } from "@/lib/constants";
