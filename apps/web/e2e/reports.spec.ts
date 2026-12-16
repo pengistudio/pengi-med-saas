@@ -26,7 +26,7 @@ const label = {
 	title: /Reportes y estadísticas|Reports and statistics/,
 	csv: /Descargar CSV|Download CSV/,
 	denied: /Acceso denegado|Access denied/,
-	planLocked: /Esta función no está en tu plan|This feature isn't in your plan/,
+	planLocked: /Esta función no está en su plan|This feature isn't in your plan/,
 	tabs: {
 		revenue: /^(Ingresos|Revenue)$/,
 		receivables: /^(Por cobrar|Receivables)$/,

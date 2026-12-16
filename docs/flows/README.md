@@ -102,7 +102,7 @@ dominio (≈150 en total) y no fueron re-verificados uno a uno.
 
 ## Decisiones pendientes (producto)
 
-1. **Tú o usted con el paciente** (portal, correos, WhatsApp, bot). Hoy todo en tú.
+1. **Tú o usted**: resuelto. Todo el texto en español usa usted (personal y pacientes), sin asumir género. Las plantillas registradas en Meta no se modifican.
 2. **Plantillas de WhatsApp**: cambiarlas implica re-enviarlas a Meta; esperar a
    cerrar la Prueba A de la investigación de bloqueos.
 3. **CIE-10 vs CIE-11**: PDFs y órdenes dicen CIE-10, el buscador usa CIE-11.
@@ -130,10 +130,9 @@ dominio (≈150 en total) y no fueron re-verificados uno a uno.
 
 Resumen de los cuatro informes `08-copy-*.md`:
 
-- **Tú/usted**: personal en *tú* (dominante). **Todo lo que lee el paciente está
-  en tú**: portal (~190 claves), correos, las 9 plantillas de WhatsApp y el prompt
-  del bot (`ai/services/bot.go:232` pide "tuteando"). Decisión pendiente; cambiar
-  plantillas obliga a re-enviarlas a Meta.
+- **Tú/usted**: el informe encontró *tú* dominante. Decisión tomada: todo el texto
+  en español usa usted (personal y pacientes), sin asumir género. Las plantillas
+  registradas en Meta no se modifican.
 - **Jerga técnica visible**: "broker", "payload", "tenant", "encolar", "ID",
   `AI_ENCRYPTION_KEY`, `from/to`, `doctor_id`.
 - **Errores sin acción**: patrón "Error al crear…" → "No se pudo crear…

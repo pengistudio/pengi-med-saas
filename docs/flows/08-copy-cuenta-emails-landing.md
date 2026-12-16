@@ -1,5 +1,7 @@
 # 08 - Revisión de copy: cuenta, emails, landing y textos fuera del catálogo
 
+> **Regla vigente:** Todo el texto en español usa usted (personal y pacientes), sin asumir género. Las plantillas registradas en Meta no se modifican. Las menciones a "tú" en este informe describen el estado previo a esa decisión.
+
 Alcance: catálogo `messages_es.json` (prefijos de cuenta/sesión/equipo/tareas/notificaciones/auditoría/navegación + códigos `E-AUTH/COMP/TEN/USR/TEAM/PERM/NOTIF/AUDIT`), correos en `apps/api/core/mailer` y asuntos hardcodeados, landing (`apps/landing/src`) y textos de `apps/web/src` que saltan `textGet`.
 
 ## Resumen

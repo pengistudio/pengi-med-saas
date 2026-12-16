@@ -1,5 +1,7 @@
 # Revisión de copy 08: agenda, portal, WhatsApp, lista de espera, configuración
 
+> **Regla vigente:** Todo el texto en español usa usted (personal y pacientes), sin asumir género. Las plantillas registradas en Meta no se modifican. Las menciones a "tú" en este informe describen el estado previo a esa decisión.
+
 Alcance: 1275 claves de `messages_es.json` (prefijos settings, whatsapp, portal, waitlist, appointment_requests, waiting_room, display, agenda, appointments, doctors, integrations; códigos E-WA, E-WL, E-PORTAL, E-AG, E-DR, E-INT, E-MES), más los textos fuera del catálogo: plantillas de WhatsApp (`apps/api/features/whatsapp/services/templates.go`), prompt del bot (`apps/api/features/ai/services/bot.go`) y el código de `apps/portal/src`.
 Solo lectura; no se editó nada.
 
