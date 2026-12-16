@@ -236,9 +236,7 @@ test.describe("Electronic invoicing", () => {
 				timeout: 1000,
 			});
 		}).toPass({ timeout: 3 * 60 * 1000, intervals: [10_000] });
-		expect(refused, "The SRI refused the invoice (see its status)").toBe(
-			false,
-		);
+		expect(refused, "The SRI refused the invoice (see its status)").toBe(false);
 	});
 
 	test("a credit note from an authorized invoice", async ({ page }) => {
