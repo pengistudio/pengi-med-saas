@@ -11,6 +11,7 @@ import (
 	"pengi-med-saas/core/mailer"
 	"pengi-med-saas/core/tenantdb"
 	billing_models "pengi-med-saas/features/billing/models"
+	sri_services "pengi-med-saas/features/billing/sri/services"
 	tenant_models "pengi-med-saas/features/tenants/models"
 	"pengi-med-saas/i18n/catalog"
 	i18n_messages "pengi-med-saas/i18n/messages"
@@ -63,6 +64,10 @@ var (
 	ErrInvalidRecipient = errors.New("invalid email recipient")
 	// ErrNotAuthorized: only documents the SRI authorized are emailed.
 	ErrNotAuthorized = errors.New("sri document not authorized")
+	// ErrTestEnvironment: the document was issued in the SRI test ambiente, so
+	// it has no tax effect and is never emailed (ADR 0006); automatic sends
+	// skip it silently.
+	ErrTestEnvironment = errors.New("sri document issued in the test environment")
 	// ErrEmailTooSoon: the document was emailed less than EmailCooldown ago.
 	ErrEmailTooSoon = errors.New("sri document emailed too recently")
 	// ErrEmailAttachments: the RIDE or the authorized XML is not available.
@@ -98,7 +103,7 @@ func (l *Lifecycle) emailOnAuthorized(kind Kind, id uint, tenant tenant_models.T
 		return
 	}
 	_, err := l.deliver(kind, tenant.ID, id, "", false)
-	if err == nil || errors.Is(err, ErrNoRecipient) || errors.Is(err, errAlreadyEmailed) {
+	if err == nil || errors.Is(err, ErrNoRecipient) || errors.Is(err, errAlreadyEmailed) || errors.Is(err, ErrTestEnvironment) {
 		return
 	}
 	l.logger.Warn("failed to email authorized SRI document", zap.String("kind", kind.Name), zap.Uint("id", id), zap.Error(err))
@@ -106,11 +111,12 @@ func (l *Lifecycle) emailOnAuthorized(kind Kind, id uint, tenant tenant_models.T
 
 // emailState is the slice of a document delivery reads.
 type emailState struct {
-	Status     string
-	AccessKey  *string
-	EmailedAt  *time.Time
-	EmailedTo  *string
-	EmailError *string
+	Status         string
+	AccessKey      *string
+	SriEnvironment string
+	EmailedAt      *time.Time
+	EmailedTo      *string
+	EmailError     *string
 }
 
 func (l *Lifecycle) deliver(kind Kind, tenantID, id uint, to string, manual bool) (billing_models.EmailDelivery, error) {
@@ -125,6 +131,9 @@ func (l *Lifecycle) deliver(kind Kind, tenantID, id uint, to string, manual bool
 	prev := billing_models.EmailDelivery{EmailedAt: st.EmailedAt, EmailedTo: st.EmailedTo, EmailError: st.EmailError}
 	if st.Status != billing_models.InvoiceStatusAuthorized || st.AccessKey == nil || *st.AccessKey == "" {
 		return prev, ErrNotAuthorized
+	}
+	if !tenant_models.IsSriProduction(st.SriEnvironment) {
+		return prev, ErrTestEnvironment
 	}
 	now := time.Now()
 	if !manual && st.EmailedAt != nil {
@@ -243,7 +252,7 @@ func (l *Lifecycle) composeEmail(kind Kind, tenant tenant_models.Tenant, content
 		"{number}", content.Number,
 		"{issuer}", issuer,
 		"{total}", fmt.Sprintf("$%.2f", content.Total),
-		"{date}", content.IssueDate.Format("02/01/2006"),
+		"{date}", sri_services.SRIDate(content.IssueDate),
 		"{access_key}", content.AccessKey,
 	).Replace
 	return mailer.SriDocumentEmail{

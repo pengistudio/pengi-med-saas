@@ -184,7 +184,8 @@ func TestCustomers_OtherTenantsAreNotFound(t *testing.T) {
 // tenant 0.
 func (f *customerFixture) createInvoice(price float64, patientID, customerID *uint) envelope.Response {
 	f.t.Helper()
-	product := billing_models.CatalogItem{TenantID: f.tenants[0], Name: "Consulta", SKU: fmt.Sprintf("C-%d", time.Now().UnixNano()), UnitPrice: price}
+	product := billing_models.CatalogItem{TenantID: f.tenants[0], Name: "Consulta", SKU: fmt.Sprintf("C-%d", time.Now().UnixNano()), UnitPrice: price,
+		TaxCode: "2", TaxPercentageCode: "0"} // a billable item carries its IVA code
 	if err := f.db.Create(&product).Error; err != nil {
 		f.t.Fatalf("create product: %v", err)
 	}

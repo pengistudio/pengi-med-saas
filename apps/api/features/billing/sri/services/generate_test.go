@@ -35,12 +35,13 @@ func TestGenerateInvoice_EnvironmentMatchesSriEnvArgument(t *testing.T) {
 	patient := testPatient()
 
 	invoice := billing_models.Invoice{
-		DocumentCode: "01",
-		EmissionType: "1",
-		Sequential:   "000000001",
-		IssueDate:    time.Now(),
-		Patient:      &patient,
-		Total:        100,
+		DocumentCode:  "01",
+		EmissionType:  "1",
+		Sequential:    "000000001",
+		IssueDate:     time.Now(),
+		PaymentMethod: "01",
+		Patient:       &patient,
+		Total:         100,
 	}
 	products := []CatalogItem{{SKU: "CONS-01", UnitPrice: 100, Tax: 0.12}}
 	products[0].ID = 1
@@ -68,13 +69,14 @@ func TestGenerateInvoice_ProducesValidAccessKeyAndXml(t *testing.T) {
 	patient := testPatient()
 
 	invoice := billing_models.Invoice{
-		DocumentCode: "01",
-		EmissionType: "1",
-		Sequential:   "000000001",
-		IssueDate:    time.Now(),
-		Patient:      &patient,
-		Subtotal:     100,
-		Total:        112,
+		DocumentCode:  "01",
+		EmissionType:  "1",
+		Sequential:    "000000001",
+		IssueDate:     time.Now(),
+		PaymentMethod: "01",
+		Patient:       &patient,
+		Subtotal:      100,
+		Total:         112,
 		Items: []billing_models.InvoiceItem{
 			{
 				ProductID:     1,
@@ -110,6 +112,7 @@ func TestGenerateInvoice_ProducesValidAccessKeyAndXml(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateInvoiceXml failed: %v", err)
 	}
+	assertValidAgainst(t, xmlStr, invoiceSchemas)
 	if !strings.Contains(xmlStr, "<factura ") {
 		t.Errorf("expected <factura> root element, got: %s", xmlStr)
 	}
@@ -128,13 +131,14 @@ func TestGenerateInvoice_TariffIsPercentageNotFraction(t *testing.T) {
 	patient := testPatient()
 
 	invoice := billing_models.Invoice{
-		DocumentCode: "01",
-		EmissionType: "1",
-		Sequential:   "000000001",
-		IssueDate:    time.Now(),
-		Patient:      &patient,
-		Subtotal:     80,
-		Total:        92,
+		DocumentCode:  "01",
+		EmissionType:  "1",
+		Sequential:    "000000001",
+		IssueDate:     time.Now(),
+		PaymentMethod: "01",
+		Patient:       &patient,
+		Subtotal:      80,
+		Total:         92,
 		Items: []billing_models.InvoiceItem{
 			{
 				ProductID:     1,
@@ -163,6 +167,7 @@ func TestGenerateInvoice_TariffIsPercentageNotFraction(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateInvoiceXml failed: %v", err)
 	}
+	assertValidAgainst(t, xmlStr, invoiceSchemas)
 	if !strings.Contains(xmlStr, "<tarifa>15.00</tarifa>") {
 		t.Errorf("expected <tarifa>15.00</tarifa> (percentage form), got XML: %s", xmlStr)
 	}
@@ -175,12 +180,13 @@ func TestGenerateInvoice_NilPatient_EmitsFinalConsumer(t *testing.T) {
 	tenantObj := testTenant()
 
 	invoice := billing_models.Invoice{
-		DocumentCode: "01",
-		EmissionType: "1",
-		Sequential:   "000000001",
-		IssueDate:    time.Now(),
-		Subtotal:     100,
-		Total:        112,
+		DocumentCode:  "01",
+		EmissionType:  "1",
+		Sequential:    "000000001",
+		IssueDate:     time.Now(),
+		PaymentMethod: "01",
+		Subtotal:      100,
+		Total:         112,
 		Items: []billing_models.InvoiceItem{
 			{
 				ProductID:     1,
@@ -213,6 +219,7 @@ func TestGenerateInvoice_NilPatient_EmitsFinalConsumer(t *testing.T) {
 	if !strings.Contains(xmlStr, "<claveAcceso>"+accessKey+"</claveAcceso>") {
 		t.Errorf("expected claveAcceso in XML to match generated access key")
 	}
+	assertValidAgainst(t, xmlStr, invoiceSchemas)
 	if !strings.Contains(xmlStr, FinalConsumerIdentification) {
 		t.Errorf("expected XML to contain Consumidor Final identification %q, got: %s", FinalConsumerIdentification, xmlStr)
 	}
@@ -283,6 +290,7 @@ func TestGenerateCreditNote_ProducesValidXmlReferencingInvoice(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateCreditNoteXml failed: %v", err)
 	}
+	assertValidAgainst(t, xmlStr, creditNoteSchemas)
 	if !strings.Contains(xmlStr, "<notaCredito ") {
 		t.Errorf("expected <notaCredito> root element, got: %s", xmlStr)
 	}
@@ -341,6 +349,7 @@ func TestGenerateDebitNote_ProducesValidXmlReferencingInvoice(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GenerateDebitNoteXml failed: %v", err)
 	}
+	assertValidAgainst(t, xmlStr, debitNoteSchemas)
 	if !strings.Contains(xmlStr, "<notaDebito ") {
 		t.Errorf("expected <notaDebito> root element, got: %s", xmlStr)
 	}

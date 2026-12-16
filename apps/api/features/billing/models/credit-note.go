@@ -1,11 +1,9 @@
 package billing_models
 
 import (
-	"fmt"
 	"time"
 
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 // CreditNoteDocumentCode is the SRI document code for "Nota de Crédito" (04).
@@ -27,12 +25,13 @@ type CreditNote struct {
 	TaxTotal          float64          `json:"tax_total"`
 	Total             float64          `json:"total"`
 	Currency          string           `json:"currency"`
-	Status            string           `gorm:"type:varchar(20);default:'pending'" json:"status"`
+	Status            string           `gorm:"type:varchar(20);default:'draft'" json:"status"`
 	ErrorCode         *string          `gorm:"size:100" json:"error_code"` // i18n key describing ErrorMessage for the UI
 	ErrorMessage      *string          `json:"error_message"`
 	Items             []CreditNoteItem `gorm:"foreignKey:CreditNoteID" json:"items"`
 	EstablishmentCode string           `json:"establishment_code"`
 	EmissionPointCode string           `json:"emission_point_code"`
+	SriIssue
 	EmailDelivery
 }
 
@@ -56,35 +55,11 @@ type CreditNoteItem struct {
 }
 
 func (creditNote *CreditNote) GenerateSequential(db *gorm.DB) (string, error) {
-	var counter InvoiceCounter
-
-	err := db.Clauses(clause.Locking{Strength: "UPDATE"}).
-		Where("tenant_id = ? AND document_type = ? AND establishment = ? AND emission_point = ?",
-			creditNote.TenantID, CreditNoteDocumentCode, creditNote.EstablishmentCode, creditNote.EmissionPointCode).
-		First(&counter).Error
-
+	seq, err := nextSequential(db, creditNote.TenantID, CreditNoteDocumentCode,
+		creditNote.EstablishmentCode, creditNote.EmissionPointCode, creditNote.SriEnvironment)
 	if err != nil {
-		if err == gorm.ErrRecordNotFound {
-			counter = InvoiceCounter{
-				TenantID:      creditNote.TenantID,
-				DocumentType:  CreditNoteDocumentCode,
-				Establishment: creditNote.EstablishmentCode,
-				EmissionPoint: creditNote.EmissionPointCode,
-				CurrentNumber: 0,
-			}
-			if err := db.Create(&counter).Error; err != nil {
-				return "", err
-			}
-		} else {
-			return "", err
-		}
-	}
-
-	counter.CurrentNumber++
-	if err := db.Save(&counter).Error; err != nil {
 		return "", err
 	}
-	creditNote.Sequential = fmt.Sprintf("%09d", counter.CurrentNumber)
-
-	return creditNote.Sequential, nil
+	creditNote.Sequential = seq
+	return seq, nil
 }

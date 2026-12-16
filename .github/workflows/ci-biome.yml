@@ -90,8 +90,15 @@ jobs:
       - name: Análisis Estático (go vet)
         run: go vet ./...
 
+      # xmllint validates the generated SRI XML against the official XSDs
+      # (features/billing/sri/services/xsd_contract_test.go).
+      - name: Instalar xmllint
+        run: sudo apt-get update && sudo apt-get install -y libxml2-utils
+
       - name: Ejecutar Pruebas
         run: go test ./...
+        env:
+          REQUIRE_XMLLINT: "1"
 
       - name: Verificar Compilación
         run: go build -v ./...

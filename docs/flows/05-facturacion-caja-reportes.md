@@ -75,7 +75,7 @@ sequenceDiagram
    - Gateway HTTP: recepción trata los IDs SRI 43 (clave registrada) y 45 (secuencial registrado) como recibido (`gateway_http.go:47-48`, ADR 0001); un veredicto SRI es `Rejection` (DEVUELTA); transporte caído es `ErrUnreachable` (`:44-55`). Timeout 30 s al signer (`api/core/utils/sri-client.go:79`).
    - **Sweeper** (`sweep.go:19-39`, arrancado en `api/cmd/main.go:100`, cada 5 min): reencola `processing`/`signed` con más de 15 min (`StuckThreshold`, `lifecycle.go:36`) y `validated` con más de 2 min sin respuesta (`sweep.go:13`).
    - **Servicio `apps/sri-xml-signer`** (Express): `POST /sign` (XAdES-BES propio, `src/services/xades-signer/`), `POST /validate/:env`, `POST /authorization/:env`, `GET /health` (`apps/sri-xml-signer/src/routes/index.ts:16-30`). El Go solo usa `sign`, `validate/*`, `authorization/*` (`api/core/utils/sri-client.go:108,130,154`).
-   - Ambiente SRI (pruebas/producción) es global del servidor (`SRI_ENV`, `api/features/billing/sri/services/sri-env.go`), no por tenant.
+   - Ambiente SRI (pruebas/producción) por empresa y por comprobante (ADR 0006): la empresa nace en `SRI_ENV`, solo el backoffice la pasa a producción; cada comprobante conserva el suyo y tiene numeración propia por ambiente.
 3. **Estados.**
 
 ```mermaid

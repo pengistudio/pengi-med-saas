@@ -16,6 +16,11 @@ var (
 	ErrTenantLogoNotFound        AppError = NewAppError("E-TEN-004", "No logo has been uploaded for this tenant.")
 	ErrTenantForbidden           AppError = NewAppError("E-TEN-005", "User has no role in this tenant.")
 	ErrTenantMFARequiresOwnMFA   AppError = NewAppError("E-TEN-006", "Set up two-step verification on your own account before requiring it for the clinic.")
+	// SRI issuer legends (ficha técnica v2.34, Anexos 21 and 22).
+	ErrTenantInvalidWithholdingAgent AppError = NewAppError("E-TEN-007", "The withholding agent resolution number must have digits only, up to 8 not counting leading zeros.")
+	ErrTenantInvalidRimpeTaxpayer    AppError = NewAppError("E-TEN-008", "The RIMPE legend must be CONTRIBUYENTE RÉGIMEN RIMPE or CONTRIBUYENTE NEGOCIO POPULAR - RÉGIMEN RIMPE.")
+	ErrTenantInvalidEmissionCodes    AppError = NewAppError("E-TEN-009", "The establishment and the emission point must be three digits other than 000.")
+	ErrTenantInvalidRUC              AppError = NewAppError("E-TEN-010", "The RUC is not valid: 13 digits ending in 001, with a valid province and, for a natural person, a valid cédula.")
 
 	ErrUserNotFound            AppError = NewAppError("E-USR-001", "User not found.")
 	ErrUserEnvironmentNotFound AppError = NewAppError("E-USR-002", "Environment not found.")
@@ -98,6 +103,8 @@ var (
 	ErrBackofficeLastFactor           AppError = NewAppError("E-BO-013", "Add another second factor before removing this one.")
 	ErrBackofficeAlreadyEnrolled      AppError = NewAppError("E-BO-014", "A second factor is already set up. Sign in again.")
 	ErrBackofficePasskeysUnavailable  AppError = NewAppError("E-BO-015", "Passkeys are not configured for the backoffice.")
+	ErrBackofficeSriEnvConfirmation   AppError = NewAppError("E-BO-016", "Type the company's RUC exactly to confirm the move to the SRI production environment.")
+	ErrBackofficeSriEnvNoRUC          AppError = NewAppError("E-BO-017", "The company has no valid RUC, so it cannot issue in the SRI production environment.")
 	ErrPlanLimitUsers                 AppError = NewAppError("E-PLAN-001", "User limit reached for this plan.")
 	ErrPlanLimitPatients              AppError = NewAppError("E-PLAN-002", "Patient limit reached for this plan.")
 	ErrPlanStorageQuota               AppError = NewAppError("E-PLAN-003", "Attachment storage quota reached for this plan.")
@@ -128,6 +135,29 @@ var (
 	ErrBillingCustomerDuplicate     AppError = NewAppError("E-BILL-023", "A customer with this identification already exists.")
 	ErrBillingCustomerInvalidID     AppError = NewAppError("E-BILL-024", "The customer's identification is not a valid cédula, RUC or passport.")
 	ErrBillingCustomerInvalid       AppError = NewAppError("E-BILL-025", "Invalid customer data.")
+	ErrBillingInvalidTax            AppError = NewAppError("E-BILL-026", "The tax is not a valid SRI IVA code and percentage.")
+	ErrBillingInvalidPaymentMethod  AppError = NewAppError("E-BILL-027", "The payment method is not a valid SRI forma de pago.")
+	ErrBillingSkuTooLong            AppError = NewAppError("E-BILL-028", "The product code (SKU) is longer than 25 characters.")
+	ErrBillingInvalidEmissionCodes  AppError = NewAppError("E-BILL-029", "The establishment and the emission point must be three digits other than 000.")
+	// Only drafts without payments may be deleted: a document sent to the SRI
+	// is voided (anulación) or offset with a credit note, never deleted.
+	ErrBillingInvoiceNotDraft    AppError = NewAppError("E-BILL-030", "Only draft invoices can be deleted. Issue a credit note or void it at the SRI instead.")
+	ErrBillingInvoiceHasPayments AppError = NewAppError("E-BILL-031", "The invoice has payments recorded at the cash desk. Void or refund them first.")
+	// Credit notes are checked against the authorized invoice.
+	ErrBillingCreditNoteItemNotInvoiced  AppError = NewAppError("E-BILL-032", "The credit note includes a product that is not on the invoice.")
+	ErrBillingCreditNoteQuantityExceeded AppError = NewAppError("E-BILL-033", "The credited quantity exceeds what the invoice billed minus earlier credit notes.")
+	ErrBillingCreditNoteTotalExceeded    AppError = NewAppError("E-BILL-034", "The credit note total exceeds the invoice total minus earlier credit notes.")
+	ErrBillingDebitNoteTaxRateMismatch   AppError = NewAppError("E-BILL-035", "The tax rate does not match the SRI rate of the IVA percentage code.")
+	// The batch send queued none of the listed documents.
+	ErrBillingNothingQueued AppError = NewAppError("E-BILL-036", "None of the selected documents could be sent to the SRI.")
+	// A send (single or batch item) of a document the SRI already authorized.
+	ErrBillingAlreadyAuthorized AppError = NewAppError("E-BILL-037", "The document is already authorized by the SRI.")
+	// SRI ambiente per tenant (docs/adr/0006-ambiente-sri-por-tenant.md).
+	ErrBillingEnvironmentMismatch AppError = NewAppError("E-BILL-038", "The invoice was issued in another SRI environment than the company's current one.")
+	ErrBillingTestDocumentEmail   AppError = NewAppError("E-BILL-039", "Documents issued in the SRI test environment are not emailed.")
+	// Buyer checks the SRI would otherwise reject the comprobante for.
+	ErrBillingInvalidBuyerID    AppError = NewAppError("E-BILL-040", "The patient's document has 10 digits but is not a valid cédula.")
+	ErrBillingFinalConsumerNote AppError = NewAppError("E-BILL-041", "Credit and debit notes cannot be issued for an invoice to Consumidor Final.")
 
 	ErrAuthInvalidSignupToken        AppError = NewAppError("E-AUTH-007", "Invalid or expired signup token.")
 	ErrAuthInvalidPasswordResetToken AppError = NewAppError("E-AUTH-008", "Invalid or expired password reset token.")

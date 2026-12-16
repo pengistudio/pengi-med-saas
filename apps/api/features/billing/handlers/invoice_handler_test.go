@@ -264,7 +264,8 @@ func TestCreateInvoice_FinalConsumer_NoPatient(t *testing.T) {
 		Name:      "Consulta",
 		SKU:       fmt.Sprintf("CONS-%d", now),
 		UnitPrice: 40.0, // 44.80 with IVA: within the Consumidor Final limit
-		Tax:       0.12,
+		// A billable item carries its IVA code (tabla 17 "2" = 12%).
+		Tax: 0.12, TaxCode: "2", TaxPercentageCode: "2",
 	}
 	if err := db.Create(product).Error; err != nil {
 		t.Fatalf("failed to create test catalog item: %v", err)
@@ -341,8 +342,14 @@ func TestCreateInvoice_MissingTenantID(t *testing.T) {
 }
 
 // createFinalConsumerInvoice posts a Consumidor Final invoice (no patient) for one
-// unit of a product with the given price and IVA rate.
-func createFinalConsumerInvoice(t *testing.T, unitPrice, tax float64) (envelope.Response, *gorm.DB, uint) {
+// unit of a product with the given price and IVA codigoPorcentaje (tabla 17).
+func createFinalConsumerInvoice(t *testing.T, unitPrice float64, ivaPercentageCode string) (envelope.Response, *gorm.DB, uint) {
+	return postInvoice(t, unitPrice, "2", ivaPercentageCode, 0, "01", 1)
+}
+
+// postInvoice posts a Consumidor Final invoice for quantity units of a product
+// with the given price and tax as stored on the catalog item.
+func postInvoice(t *testing.T, unitPrice float64, taxCode, taxPercentageCode string, storedTax float64, paymentMethod string, quantity uint) (envelope.Response, *gorm.DB, uint) {
 	t.Helper()
 	db := testutils.SetupTestDB(t,
 		&tenant_models.Tenant{},
@@ -357,14 +364,15 @@ func createFinalConsumerInvoice(t *testing.T, unitPrice, tax float64) (envelope.
 	if err := db.Create(tenant).Error; err != nil {
 		t.Fatalf("create tenant: %v", err)
 	}
-	product := &billing_models.CatalogItem{TenantID: tenant.ID, Name: "Consulta", SKU: fmt.Sprintf("FCL-%d", now), UnitPrice: unitPrice, Tax: tax}
+	product := &billing_models.CatalogItem{TenantID: tenant.ID, Name: "Consulta", SKU: fmt.Sprintf("FCL-%d", now), UnitPrice: unitPrice,
+		Tax: storedTax, TaxCode: taxCode, TaxPercentageCode: taxPercentageCode}
 	if err := db.Create(product).Error; err != nil {
 		t.Fatalf("create product: %v", err)
 	}
 
 	body, _ := json.Marshal(billing_dto.CreateInvoiceDTO{
-		PaymentMethod: "01", TimeUnit: "dias", EstablishmentCode: "001", EmissionPointCode: "001",
-		Items: []billing_dto.CreateInvoiceItem{{ProductID: product.ID, Quantity: 1}},
+		PaymentMethod: paymentMethod, TimeUnit: "dias", EstablishmentCode: "001", EmissionPointCode: "001",
+		Items: []billing_dto.CreateInvoiceItem{{ProductID: product.ID, Quantity: quantity}},
 	})
 	c, _ := testutils.NewGinContext(tenant.ID, 1)
 	c.Request = httptest.NewRequest("POST", "/invoices", bytes.NewReader(body))
@@ -376,7 +384,7 @@ func createFinalConsumerInvoice(t *testing.T, unitPrice, tax float64) (envelope.
 // Ficha técnica SRI offline v2.26 §8.10: above 50 USD the buyer must be identified;
 // the SRI rejects such a Consumidor Final invoice (ID 69).
 func TestCreateInvoice_FinalConsumer_OverFiftyIsRefused(t *testing.T) {
-	response, db, tenantID := createFinalConsumerInvoice(t, 50, 0.12) // 56.00
+	response, db, tenantID := createFinalConsumerInvoice(t, 50, "2") // 12%: 56.00
 
 	if response.Code != 400 || response.Message != "billing.invoice.error.final_consumer_limit" {
 		t.Fatalf("code=%d message=%q, want 400 billing.invoice.error.final_consumer_limit", response.Code, response.Message)
@@ -389,9 +397,57 @@ func TestCreateInvoice_FinalConsumer_OverFiftyIsRefused(t *testing.T) {
 }
 
 func TestCreateInvoice_FinalConsumer_ExactlyFiftyIsAllowed(t *testing.T) {
-	response, _, _ := createFinalConsumerInvoice(t, 50, 0) // 50.00
+	response, _, _ := createFinalConsumerInvoice(t, 50, "0") // 0%: 50.00
 
 	if response.Code != 200 {
 		t.Fatalf("code=%d message=%q, want 200", response.Code, response.Message)
+	}
+}
+
+// The line freezes the tarifa of its codigoPorcentaje (tabla 17), not a stale
+// rate stored on the catalog item, and amounts are rounded to cents per line:
+// 3 × 13.333 = 39.999 → 40.00, IVA 15% = 6.00 (within the Consumidor Final limit).
+func TestCreateInvoice_DerivesTaxAndRoundsLines(t *testing.T) {
+	response, db, tenantID := postInvoice(t, 13.333, "2", "4", 0.12, "19", 3)
+	if response.Code != 200 {
+		t.Fatalf("code=%d message=%q, want 200", response.Code, response.Message)
+	}
+	var stored billing_models.Invoice
+	if err := db.Preload("Items").Where("tenant_id = ?", tenantID).First(&stored).Error; err != nil {
+		t.Fatalf("load invoice: %v", err)
+	}
+	item := stored.Items[0]
+	if item.TaxCode != "2" || item.TaxPercentage != "4" || item.TaxRate != 0.15 {
+		t.Errorf("item tax = %q/%q/%v, want 2/4/0.15", item.TaxCode, item.TaxPercentage, item.TaxRate)
+	}
+	if item.UnitPrice != 13.333 || item.Subtotal != 40 || item.TaxAmount != 6 || item.Total != 46 {
+		t.Errorf("item amounts = %v/%v/%v/%v", item.UnitPrice, item.Subtotal, item.TaxAmount, item.Total)
+	}
+	if stored.Subtotal != 40 || stored.TaxTotal != 6 || stored.Total != 46 || stored.PaymentMethod != "19" {
+		t.Errorf("invoice = %v/%v/%v/%q", stored.Subtotal, stored.TaxTotal, stored.Total, stored.PaymentMethod)
+	}
+}
+
+// An item without an IVA code would emit <codigo></codigo>: refused before a
+// sequential is consumed.
+func TestCreateInvoice_ItemWithoutTaxCodeIsRefused(t *testing.T) {
+	response, db, tenantID := postInvoice(t, 20, "", "", 0.12, "01", 1)
+	if response.Code != 400 || response.Message != "billing.invoice.error.invalid_item_tax" {
+		t.Fatalf("code=%d message=%q, want 400 billing.invoice.error.invalid_item_tax", response.Code, response.Message)
+	}
+	var count int64
+	db.Model(&billing_models.Invoice{}).Where("tenant_id = ?", tenantID).Count(&count)
+	if count != 0 {
+		t.Fatalf("an invoice was stored")
+	}
+}
+
+// formaPago must be a tabla 24 code.
+func TestCreateInvoice_InvalidPaymentMethodIsRefused(t *testing.T) {
+	for _, method := range []string{"02", "efectivo", " "} {
+		response, _, _ := postInvoice(t, 20, "2", "0", 0, method, 1)
+		if response.Code != 400 || response.Message != "billing.invoice.error.invalid_payment_method" {
+			t.Errorf("%q: code=%d message=%q, want 400 billing.invoice.error.invalid_payment_method", method, response.Code, response.Message)
+		}
 	}
 }

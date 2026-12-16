@@ -1,96 +1,115 @@
 import { useText } from "@pengi/shared";
 import {
-	Button,
 	Card,
 	CardContent,
 	CardDescription,
 	CardHeader,
 	CardTitle,
-	Combobox,
-	ComboboxContent,
-	ComboboxEmpty,
-	ComboboxInput,
-	ComboboxItem,
-	ComboboxList,
 	Field,
+	FieldError,
 	FieldLabel,
 	Form,
 	FormInput,
-	FormSelect,
 	FormTextArea,
 	Text,
 } from "@pengi/ui";
-import { Loader2, Plus, Trash } from "lucide-react";
-import { useEffect, useState } from "react";
-import { type UseFormReturn, useFieldArray } from "react-hook-form";
+import { type ReactNode, useEffect, useMemo, useRef, useState } from "react";
+import type { UseFormReturn } from "react-hook-form";
 import { useNavigate } from "react-router";
 import * as z from "zod";
 import {
-	type CatalogItem,
 	createCreditNote,
-	getAllCatalogItems,
-	getAllInvoices,
+	getInvoiceById,
 	type Invoice,
+	type InvoiceDetail,
+	processCreditNoteSRI,
 } from "@/api/billing-service";
 import {
-	IVA_PERCENTAGE_CODES_AS_NUMBER,
-	type TaxPercentageCode,
-} from "@/lib/constants";
+	AuthorizedInvoicePicker,
+	usePreselectedInvoice,
+} from "@/components/features/billing/authorized-invoice-picker";
+import { ReadOnlyValue } from "@/components/features/billing/read-only-value";
+import {
+	SaveAndSendActions,
+	useSendBlock,
+} from "@/components/features/billing/save-and-send-actions";
+import { SriReadinessBanner } from "@/components/features/billing/sri-readiness-banner";
+import { useBillingReadiness } from "@/hooks/use-billing-readiness";
+import { useSingleFlight } from "@/hooks/use-single-flight";
+import { ivaLabel } from "@/lib/billing/labels";
+import {
+	type CreditableLine,
+	creditableLines,
+	creditedByProduct,
+	creditSubtotalExceeded,
+	documentTotals,
+	proportionalDiscount,
+} from "@/lib/billing/sri-documents";
 
-const creditNoteItemSchema = z.object({
-	product_id: z.string().min(1, "validation.required"),
-	description: z.string().min(1, "validation.required"),
-	quantity: z.number().min(1, "validation.min_1"),
-	unit_price: z.number().min(0, "validation.min_0"),
-	discount: z.number().min(0, "validation.min_0"),
-	tax_rate: z.string().min(1, "validation.required"),
+const lineSchema = z.object({
+	product_id: z.number(),
+	quantity: z.coerce
+		.number()
+		.int("validation.integer")
+		.min(0, "validation.min_0"),
+	max: z.number(),
 });
 
 const formSchema = z.object({
 	invoice_id: z.string().min(1, "validation.required"),
-	reason: z.string().min(1, "validation.required"),
-	items: z.array(creditNoteItemSchema).min(1, "validation.min_1_item"),
+	reason: z.string().trim().min(1, "validation.required").max(300),
+	items: z
+		.array(lineSchema)
+		.superRefine((items, ctx) => {
+			items.forEach((item, index) => {
+				if (item.quantity > item.max) {
+					ctx.addIssue({
+						code: "custom",
+						path: [index, "quantity"],
+						message: "billing.credit_note.quantity.over_max",
+					});
+				}
+			});
+		})
+		.refine((items) => items.some((i) => i.quantity > 0), {
+			message: "billing.credit_note.quantity.none",
+		}),
 });
 
+type FormValues = z.infer<typeof formSchema>;
+
 export function CreditNoteForm() {
-	const [invoices, setInvoices] = useState<Invoice[]>([]);
-	const [catalogItems, setCatalogItems] = useState<CatalogItem[]>([]);
 	const [loading, setLoading] = useState(false);
 	const navigate = useNavigate();
+	const { readiness } = useBillingReadiness();
+	const { block } = useSendBlock(readiness);
+	const sendRef = useRef(false);
+	const once = useSingleFlight();
+	const preselected = usePreselectedInvoice();
 
-	useEffect(() => {
-		getAllInvoices({ limit: 100 }).then((res) => {
-			if (res.success && res.data) {
-				setInvoices(
-					res.data.items.filter((inv) => inv.status === "authorized"),
-				);
-			}
-		});
-		getAllCatalogItems({ limit: 100 }).then((res) => {
-			if (res.success && res.data) {
-				setCatalogItems(res.data.items);
-			}
-		});
-	}, []);
+	// One submission at a time; the pressed button is read once, up front.
+	const onSubmit = (values: FormValues) =>
+		once(() => submit(values, sendRef.current));
 
-	async function onSubmit(values: z.infer<typeof formSchema>) {
+	async function submit(values: FormValues, send: boolean) {
 		setLoading(true);
-
-		const payload = {
-			invoice_id: parseInt(values.invoice_id, 10),
-			reason: values.reason,
-			items: values.items.map((item) => ({
-				product_id: parseInt(item.product_id, 10),
-				quantity: item.quantity,
-				discount: item.discount,
-			})),
-		};
-
 		try {
-			const res = await createCreditNote(payload);
-			if (res.success) {
-				navigate("/billing/credit-notes");
+			const res = await createCreditNote({
+				invoice_id: Number.parseInt(values.invoice_id, 10),
+				reason: values.reason.trim(),
+				items: values.items
+					.filter((item) => item.quantity > 0)
+					.map((item) => ({
+						product_id: item.product_id,
+						quantity: item.quantity,
+					})),
+			});
+			if (!res.success) return;
+			// The note is saved: a failed send leaves it in the list to retry.
+			if (send && block === null) {
+				await processCreditNoteSRI(res.data.ID);
 			}
+			navigate("/billing/credit-notes");
 		} finally {
 			setLoading(false);
 		}
@@ -100,27 +119,17 @@ export function CreditNoteForm() {
 		<Form
 			schema={formSchema}
 			onSubmit={onSubmit}
-			defaultValues={{
-				invoice_id: "",
-				reason: "",
-				items: [
-					{
-						product_id: undefined,
-						description: undefined,
-						quantity: 1,
-						unit_price: 0,
-						discount: 0,
-						tax_rate: "0",
-					},
-				],
-			}}
+			defaultValues={{ invoice_id: "", reason: "", items: [] }}
 		>
 			{(form) => (
 				<CreditNoteFormInner
 					form={form}
-					invoices={invoices}
-					catalogItems={catalogItems}
 					loading={loading}
+					readiness={readiness}
+					preselected={preselected}
+					onIntent={(send) => {
+						sendRef.current = send;
+					}}
 				/>
 			)}
 		</Form>
@@ -129,44 +138,100 @@ export function CreditNoteForm() {
 
 function CreditNoteFormInner({
 	form,
-	invoices,
-	catalogItems,
 	loading,
+	readiness,
+	preselected,
+	onIntent,
 }: {
 	// biome-ignore lint/suspicious/noExplicitAny: UseFormReturn<any> is acceptable here
 	form: UseFormReturn<any>;
-	invoices: Invoice[];
-	catalogItems: CatalogItem[];
 	loading: boolean;
+	readiness: ReturnType<typeof useBillingReadiness>["readiness"];
+	preselected: Invoice | null;
+	onIntent: (send: boolean) => void;
 }) {
-	const { fields, append, remove } = useFieldArray({
-		name: "items",
-		control: form.control,
-	});
 	const { textGet, formatMoney } = useText();
-	const navigate = useNavigate();
-	const [itemInputValues, setItemInputValues] = useState<string[]>([]);
-
-	const itemsWatch: z.infer<typeof creditNoteItemSchema>[] =
-		form.watch("items");
-
-	const subtotal = (itemsWatch || []).reduce(
-		(sum, item) => sum + (item.quantity * item.unit_price - item.discount),
-		0,
+	const [invoice, setInvoice] = useState<Invoice | null>(null);
+	// The picked invoice with its lines and what is left to credit.
+	const [detail, setDetail] = useState<InvoiceDetail | null>(null);
+	const [detailFailed, setDetailFailed] = useState(false);
+	const lines = useMemo(
+		() =>
+			detail
+				? creditableLines(detail.items, creditedByProduct(detail.items))
+				: [],
+		[detail],
 	);
-	const discountTotal = (itemsWatch || []).reduce(
-		(sum, item) => sum + (item.discount || 0),
-		0,
+
+	useEffect(() => {
+		setDetail(null);
+		setDetailFailed(false);
+		if (!invoice) return;
+		let cancelled = false;
+		getInvoiceById(invoice.ID).then((res) => {
+			if (cancelled) return;
+			if (res.success) setDetail(res.data);
+			else setDetailFailed(true);
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [invoice]);
+
+	// Opened from an invoice row: select it once it is known.
+	const [appliedPreselect, setAppliedPreselect] = useState<number | null>(null);
+	if (preselected && appliedPreselect !== preselected.ID) {
+		setAppliedPreselect(preselected.ID);
+		setInvoice(preselected);
+	}
+
+	// A new invoice replaces the lines: one per product, quantity 0.
+	useEffect(() => {
+		form.setValue("invoice_id", invoice ? invoice.ID.toString() : "");
+		form.setValue(
+			"items",
+			lines.map((line) => ({
+				product_id: line.product_id,
+				quantity: 0,
+				max: line.max,
+			})),
+		);
+	}, [invoice, lines, form]);
+
+	const quantities: { quantity: number }[] = form.watch("items") ?? [];
+	const totals = documentTotals(
+		lines.map((line, i) => {
+			const quantity = Number(quantities[i]?.quantity) || 0;
+			return {
+				quantity,
+				unit_price: line.unit_price,
+				discount: proportionalDiscount(line, quantity),
+				iva_rate: line.tax_rate,
+				ice_rate: line.ice_tax,
+			};
+		}),
 	);
-	const totalTax = (itemsWatch || []).reduce((sum, item) => {
-		const rate =
-			IVA_PERCENTAGE_CODES_AS_NUMBER[item.tax_rate as TaxPercentageCode] || 0;
-		return sum + (item.quantity * item.unit_price - item.discount) * rate;
-	}, 0);
-	const total = subtotal + totalTax;
+	// Units may remain while the money does not (earlier notes, discounts).
+	// The cap is before taxes; up to a cent per product is rounding (see
+	// creditSubtotalExceeded), left to the API to decide.
+	const creditedProducts = quantities.filter(
+		(q) => (Number(q?.quantity) || 0) > 0,
+	).length;
+	const overTotal =
+		!!detail &&
+		creditSubtotalExceeded(
+			totals.gross - totals.discount,
+			detail.remaining_subtotal,
+			// Without a discount the preview is exact: no slack.
+			totals.discount > 0 ? creditedProducts : 0,
+		);
+	const itemsError = form.formState.errors.items?.root?.message as
+		| string
+		| undefined;
 
 	return (
 		<div className="space-y-6">
+			<SriReadinessBanner readiness={readiness} />
 			<Card>
 				<CardHeader>
 					<CardTitle>
@@ -177,21 +242,15 @@ function CreditNoteFormInner({
 					</CardDescription>
 				</CardHeader>
 				<CardContent className="space-y-4">
-					<FormSelect
-						name="invoice_id"
-						label={textGet("billing.credit_note.invoice")}
-						placeholder={textGet("billing.credit_note.invoice.placeholder")}
-						emptyMessage={textGet("billing.credit_note.invoice.empty")}
-						field={form}
-						options={invoices.map((inv) => ({
-							label: `${inv.establishment_code}-${inv.emission_point_code}-${inv.sequential}${
-								inv.patient
-									? ` — ${inv.patient.first_name} ${inv.patient.last_name}`
-									: ""
-							}`,
-							value: inv.ID.toString(),
-						}))}
-					/>
+					<Field>
+						<FieldLabel>{textGet("billing.credit_note.invoice")}</FieldLabel>
+						<AuthorizedInvoicePicker
+							value={invoice}
+							onChange={setInvoice}
+							placeholder={textGet("billing.credit_note.invoice.placeholder")}
+						/>
+						<FieldError errors={[form.formState.errors.invoice_id]} />
+					</Field>
 					<FormTextArea
 						field={form}
 						name="reason"
@@ -202,250 +261,165 @@ function CreditNoteFormInner({
 			</Card>
 
 			<Card>
-				<CardHeader className="flex flex-row justify-between items-center">
-					<div>
-						<CardTitle>
-							<Text uuid="billing.invoice.items" />
-						</CardTitle>
-					</div>
-					<div className="flex items-center gap-4">
-						<span className="text-sm font-medium whitespace-nowrap">
-							<Text uuid="billing.invoice.total" />: {formatMoney(total)}
-						</span>
-						<Button
-							type="button"
-							variant="outline"
-							size="sm"
-							onClick={() =>
-								append({
-									product_id: undefined,
-									description: "",
-									quantity: 1,
-									unit_price: 0,
-									discount: 0,
-									tax_rate: "0",
-								})
-							}
-						>
-							<Plus className="mr-2 h-4 w-4" />
-							<Text uuid="billing.invoice.item.add" />
-						</Button>
-					</div>
+				<CardHeader>
+					<CardTitle>
+						<Text uuid="billing.invoice.items" />
+					</CardTitle>
+					<CardDescription>
+						<Text uuid="billing.credit_note.items.desc" />
+					</CardDescription>
 				</CardHeader>
 				<CardContent className="space-y-4">
-					{fields.map((field, index) => {
-						const item = itemsWatch?.[index];
-						const rate = item
-							? IVA_PERCENTAGE_CODES_AS_NUMBER[
-									item.tax_rate as TaxPercentageCode
-								] || 0
-							: 0;
-						const lineBase = item
-							? item.quantity * item.unit_price - item.discount
-							: 0;
-						const lineTotal = lineBase + lineBase * rate;
-
-						return (
-							<div
-								key={field.id}
-								className="grid lg:grid-cols-[1fr_3fr_2fr_2fr_2fr_2fr_1fr] gap-2 items-end border p-4 rounded-md"
-							>
-								<div>
-									<FormInput
-										type="number"
-										field={form}
-										name={`items.${index}.quantity` as const}
-										label={textGet("billing.invoice.item.qty")}
-									/>
-								</div>
-								<div>
-									<Field className="flex flex-col h-full justify-end">
-										<FieldLabel className="mb-2">
-											{textGet("billing.invoice.item.description")}
-										</FieldLabel>
-										<Combobox
-											value={form.watch(`items.${index}.description` as const)}
-											onValueChange={(val) => {
-												if (!val) return;
-												form.setValue(
-													`items.${index}.description` as const,
-													val as string,
-												);
-												setItemInputValues((prev) => {
-													const next = [...prev];
-													next[index] = val as string;
-													return next;
-												});
-
-												const selectedItem = catalogItems.find(
-													(item) => item.name === val,
-												);
-												if (selectedItem) {
-													form.setValue(
-														`items.${index}.product_id` as const,
-														selectedItem.ID.toString(),
-													);
-													form.setValue(
-														`items.${index}.unit_price` as const,
-														selectedItem.unit_price,
-													);
-													form.setValue(
-														`items.${index}.tax_rate` as const,
-														selectedItem.tax_percentage_code,
-													);
-												}
-											}}
-											onInputValueChange={(val) => {
-												form.setValue(
-													`items.${index}.description` as const,
-													val,
-												);
-												setItemInputValues((prev) => {
-													const next = [...prev];
-													next[index] = val;
-													return next;
-												});
-											}}
-											filteredItems={catalogItems
-												.filter((item) => {
-													const q = (
-														itemInputValues[index] ?? ""
-													).toLowerCase();
-													return !q || item.name.toLowerCase().includes(q);
-												})
-												.map((item) => item.name)}
-										>
-											<ComboboxInput
-												placeholder={textGet(
-													"billing.invoice.item.combobox.placeholder",
-												)}
-											/>
-											<ComboboxContent>
-												<ComboboxEmpty>
-													{textGet("common.no_results")}
-												</ComboboxEmpty>
-												<ComboboxList>
-													{catalogItems
-														.filter((item) => {
-															const q = (
-																itemInputValues[index] ?? ""
-															).toLowerCase();
-															return !q || item.name.toLowerCase().includes(q);
-														})
-														.map((item) => (
-															<ComboboxItem
-																key={item.ID.toString()}
-																value={item.name}
-															>
-																{item.name}
-															</ComboboxItem>
-														))}
-												</ComboboxList>
-											</ComboboxContent>
-										</Combobox>
-									</Field>
-								</div>
-								<div>
-									<FormInput
-										type="number"
-										step="0.01"
-										field={form}
-										name={`items.${index}.unit_price` as const}
-										label={textGet("billing.invoice.item.price")}
-										disabled
-									/>
-								</div>
-								<div>
-									<FormInput
-										type="number"
-										step="0.01"
-										field={form}
-										name={`items.${index}.discount` as const}
-										label={textGet("billing.invoice.item.discount")}
-									/>
-								</div>
-								<div>
-									<FormSelect
-										field={form}
-										name={`items.${index}.tax_rate` as const}
-										label={textGet("billing.invoice.item.tax")}
-										disabled
-										options={[
-											{ label: "0%", value: "0" },
-											{ label: "12%", value: "2" },
-											{ label: "15%", value: "4" },
-										]}
-									/>
-								</div>
-								<div>
-									<Field className="flex flex-col h-full justify-end">
-										<FieldLabel className="mb-2">
-											{textGet("billing.invoice.item.total")}
-										</FieldLabel>
-										<div className="h-9 flex items-center px-3 text-sm font-medium border rounded-md bg-muted/30">
-											{formatMoney(lineTotal)}
-										</div>
-									</Field>
-								</div>
-								<div className="flex justify-end pb-2">
-									<Button
-										type="button"
-										variant="destructive"
-										size="icon"
-										onClick={() => remove(index)}
-										disabled={fields.length === 1}
-									>
-										<Trash className="h-4 w-4" />
-									</Button>
-								</div>
-							</div>
-						);
-					})}
+					{!invoice && (
+						<p className="text-sm text-muted-foreground">
+							{textGet("billing.credit_note.items.pick_invoice")}
+						</p>
+					)}
+					{invoice && !detail && !detailFailed && (
+						<p className="text-sm text-muted-foreground" role="status">
+							{textGet("common.loading")}
+						</p>
+					)}
+					{(detailFailed || (detail && lines.length === 0)) && (
+						<p className="text-sm text-muted-foreground" role="status">
+							{textGet("billing.credit_note.items.unavailable")}
+						</p>
+					)}
+					{lines.map((line, index) => (
+						<CreditLine
+							key={line.product_id}
+							form={form}
+							index={index}
+							line={line}
+							quantity={Number(quantities[index]?.quantity) || 0}
+						/>
+					))}
+					{itemsError && <FieldError errors={[{ message: itemsError }]} />}
 				</CardContent>
 			</Card>
 
 			<Card>
 				<CardContent>
-					<div className="w-full flex justify-end">
-						<div className="w-full md:w-1/3 space-y-2">
-							<div className="flex justify-between text-muted-foreground">
-								<span>
-									<Text uuid="billing.invoice.subtotal" />
-								</span>
-								<span>{formatMoney(subtotal)}</span>
-							</div>
-							<div className="flex justify-between text-muted-foreground">
-								<span>
-									<Text uuid="billing.invoice.discount" />
-								</span>
-								<span>-{formatMoney(discountTotal)}</span>
-							</div>
-							<div className="flex justify-between text-muted-foreground">
-								<span>
-									<Text uuid="billing.invoice.tax" />
-								</span>
-								<span>{formatMoney(totalTax)}</span>
-							</div>
-							<div className="flex justify-between text-lg font-bold border-t pt-2">
+					<div className="flex w-full justify-end">
+						<div className="w-full space-y-2 md:w-1/3">
+							<SummaryRow
+								label={<Text uuid="billing.invoice.subtotal" />}
+								value={formatMoney(totals.gross)}
+							/>
+							<SummaryRow
+								label={<Text uuid="billing.invoice.discount" />}
+								value={`-${formatMoney(totals.discount)}`}
+							/>
+							<SummaryRow
+								label={<Text uuid="billing.invoice.tax" />}
+								value={formatMoney(totals.tax)}
+							/>
+							<div className="flex justify-between border-t pt-2 text-lg font-bold">
 								<span>
 									<Text uuid="billing.invoice.total" />
 								</span>
-								<span>{formatMoney(total)}</span>
+								<span>{formatMoney(totals.total)}</span>
 							</div>
+							{totals.discount > 0 && (
+								<p className="text-xs text-muted-foreground">
+									{textGet("billing.credit_note.totals.estimate")}
+								</p>
+							)}
+							{detail && (
+								<SummaryRow
+									label={<Text uuid="billing.credit_note.remaining_subtotal" />}
+									value={formatMoney(detail.remaining_subtotal)}
+								/>
+							)}
+							{overTotal && (
+								<p role="alert" className="text-destructive text-sm">
+									{textGet("billing.credit_note.subtotal.over_remaining", {
+										amount: formatMoney(detail?.remaining_subtotal ?? 0),
+									})}
+								</p>
+							)}
 						</div>
 					</div>
 				</CardContent>
 			</Card>
 
-			<div className="flex justify-end gap-2">
-				<Button type="button" variant="outline" onClick={() => navigate(-1)}>
-					<Text uuid="form.cancel" />
-				</Button>
-				<Button type="submit" disabled={loading}>
-					{loading && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-					<Text uuid="billing.credit_note.save" />
-				</Button>
+			<SaveAndSendActions
+				loading={loading}
+				readiness={readiness}
+				saveLabel={<Text uuid="billing.credit_note.save" />}
+				onIntent={onIntent}
+				disabled={overTotal}
+			/>
+		</div>
+	);
+}
+
+function SummaryRow({ label, value }: { label: ReactNode; value: string }) {
+	return (
+		<div className="flex justify-between text-muted-foreground">
+			<span>{label}</span>
+			<span>{value}</span>
+		</div>
+	);
+}
+
+/** One product of the invoice: frozen price and tax, only the quantity edits. */
+function CreditLine({
+	form,
+	index,
+	line,
+	quantity,
+}: {
+	// biome-ignore lint/suspicious/noExplicitAny: UseFormReturn<any> is acceptable here
+	form: UseFormReturn<any>;
+	index: number;
+	line: CreditableLine;
+	quantity: number;
+}) {
+	const { textGet, formatMoney } = useText();
+	const total = documentTotals([
+		{
+			quantity,
+			unit_price: line.unit_price,
+			discount: proportionalDiscount(line, quantity),
+			iva_rate: line.tax_rate,
+			ice_rate: line.ice_tax,
+		},
+	]).total;
+
+	return (
+		<div className="grid items-end gap-2 rounded-md border p-4 lg:grid-cols-[3fr_2fr_2fr_2fr_2fr]">
+			<div className="min-w-0">
+				<p className="truncate font-medium">{line.description}</p>
+				<p className="text-xs text-muted-foreground">
+					{textGet("billing.credit_note.line.available", {
+						billed: line.billed,
+						available: line.max,
+					})}
+				</p>
 			</div>
+			<ReadOnlyValue
+				label={textGet("billing.invoice.item.price")}
+				value={formatMoney(line.unit_price)}
+			/>
+			<ReadOnlyValue
+				label={textGet("billing.invoice.item.tax")}
+				value={ivaLabel(textGet, line.tax_percentage)}
+			/>
+			<FormInput
+				type="number"
+				min={0}
+				max={line.max}
+				step={1}
+				field={form}
+				name={`items.${index}.quantity`}
+				label={textGet("billing.invoice.item.qty")}
+				disabled={line.max === 0}
+			/>
+			<ReadOnlyValue
+				label={textGet("billing.invoice.item.total")}
+				value={formatMoney(total)}
+			/>
 		</div>
 	);
 }

@@ -69,6 +69,25 @@ rp := subscription_middleware.RequirePermission
 kanbanGroup.GET("/tasks", rp(db, "READ_KANBAN"), envelope.Handle(kanbanHandler.GetTasks))
 ```
 
+### Facturación electrónica: configurar ≠ enviar
+
+| Permiso | Rutas | Roles canónicos |
+|---|---|---|
+| `MANAGE_SRI_SETTINGS` | `PUT /tenants/sri/signature`, `PUT /tenants/sri/info` (firma P12 y datos del emisor, incluidos establecimiento y punto de emisión por defecto) | admin, contador |
+| `SEND_SRI_DOCUMENT` | `POST /billing/{invoices,credit-notes,debit-notes}/:id/sri/process`, `POST /billing/invoices/sri/process-batch` | admin, contador, recepcionista |
+| `READ_BILLING` | `GET /billing/readiness` (checklist «listo para emitir»), `GET /tenants/sri/status` | admin, contador, recepcionista |
+
+Todas con plan + rol (`RequirePermission`). `SEND_SRI_DOCUMENT` se separó de
+`MANAGE_SRI_SETTINGS` el 2026-12-15 (H2: la recepcionista creaba borradores que
+no podía enviar). La migración `DB20261215_2` lo crea, lo da a admin y a todo
+rol que ya tuviera `CREATE_BILLING` o `MANAGE_SRI_SETTINGS`, y lo agrega a
+todo `Feature` que ya contuviera uno de esos dos (sea cual sea su código en
+ese ambiente). `GET /tenants/sri/status` respondía sin permiso ni plan (H11);
+ahora exige `READ_BILLING`: la web solo lo llama desde la página de ajustes
+del SRI, que ya exige `MANAGE_SRI_SETTINGS` (los roles canónicos con ese
+permiso, admin y contador, tienen `READ_BILLING`; un rol personalizado con
+`MANAGE_SRI_SETTINGS` sin `READ_BILLING` dejaría de ver el estado).
+
 Límites numéricos por plan (`Plan.Properties`) se consultan con
 `GetPlanLimitForCompany` / `ExceedsPlanLimit` (`features/companies/middleware/plan-limit.go`).
 

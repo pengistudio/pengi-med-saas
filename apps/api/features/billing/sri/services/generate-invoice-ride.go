@@ -1,126 +1,60 @@
 package services
 
 import (
-	"encoding/base64"
-	"fmt"
-	"html/template"
-	"net/http"
-	"os"
-
+	"pengi-med-saas/core/money"
 	"pengi-med-saas/core/pdfrender"
 	billing_models "pengi-med-saas/features/billing/models"
 	billing_templates "pengi-med-saas/features/billing/templates"
 	tenant "pengi-med-saas/features/tenants/models"
 )
 
-func buildInvoiceRideData(invoice billing_models.Invoice, tenantObj tenant.Tenant, establishmentAddress string, sriEnv string) (billing_templates.InvoiceRideData, error) {
-	if invoice.AccessKey == nil {
-		return billing_templates.InvoiceRideData{}, fmt.Errorf("invoice %d has no access key yet", invoice.ID)
-	}
-
-	bcBase64, err := GenerateBarcodeBase64(*invoice.AccessKey)
+// buildInvoiceRideData builds the RIDE of a factura with the header every RIDE
+// shares (buildRideHeader). invoice must be loaded with its Items (and Patient).
+func buildInvoiceRideData(invoice billing_models.Invoice, tenantObj tenant.Tenant, establishmentAddress string) (billing_templates.InvoiceRideData, error) {
+	header, err := buildRideHeader(rideDocument{
+		kind: "invoice", id: invoice.ID, accessKey: invoice.AccessKey, authorizedAt: invoice.AuthorizedAt,
+		issueDate: invoice.IssueDate, establishment: invoice.EstablishmentCode, emissionPoint: invoice.EmissionPointCode,
+		sequential: invoice.Sequential, buyerInvoice: invoice, issue: invoice.SriIssue,
+	}, tenantObj, establishmentAddress)
 	if err != nil {
 		return billing_templates.InvoiceRideData{}, err
 	}
 
-	environment := "PRUEBAS"
-	if sriEnv == "2" {
-		environment = "PRODUCCIÓN"
+	// The same amounts the XML emitted.
+	amounts, err := InvoiceAmounts(invoice)
+	if err != nil {
+		return billing_templates.InvoiceRideData{}, err
 	}
-
-	authDate := ""
-	if invoice.AuthorizedAt != nil {
-		authDate = invoice.AuthorizedAt.Format("02/01/2006 15:04:05")
-	}
-
-	accountingObliged := "NO"
-	if tenantObj.AccountingObliged {
-		accountingObliged = "SI"
-	}
-
 	var items []billing_templates.InvoiceRideItem
-	for _, item := range invoice.Items {
+	for i, item := range invoice.Items {
+		line := amounts.Lines[i]
 		items = append(items, billing_templates.InvoiceRideItem{
-			Description: item.Description,
-			Quantity:    fmt.Sprintf("%.2f", item.Quantity),
-			UnitPrice:   fmt.Sprintf("%.2f", item.UnitPrice),
-			Discount:    fmt.Sprintf("%.2f", item.Discount),
-			Total:       fmt.Sprintf("%.2f", item.Subtotal),
+			Description: SRIText(item.Description),
+			Quantity:    money.FormatMicros(line.QuantityMicros),
+			UnitPrice:   money.FormatMicros(line.UnitPriceMicros),
+			Discount:    money.Format(line.Discount),
+			Total:       money.Format(line.Subtotal),
 		})
 	}
 
-	type taxKey struct {
-		code           string
-		percentageCode string
-	}
-	grouped := make(map[taxKey]float64)
-	for _, item := range invoice.Items {
-		if item.TaxCode == "" || item.TaxPercentage == "" {
-			continue
-		}
-		key := taxKey{code: item.TaxCode, percentageCode: item.TaxPercentage}
-		grouped[key] += item.Subtotal * item.TaxRate
-	}
-	var taxSummary []billing_templates.InvoiceRideTaxSummary
-	for key, value := range grouped {
-		label := "IVA"
-		if key.code == "3" {
-			label = "ICE"
-		}
-		taxSummary = append(taxSummary, billing_templates.InvoiceRideTaxSummary{
-			Label: label,
-			Base:  fmt.Sprintf("%.2f", invoice.Subtotal),
-			Value: fmt.Sprintf("%.2f", value),
-		})
-	}
-
-	buyer := invoiceBuyer("invoice_ride", invoice.ID, invoice)
-
-	specialContributor := ""
-	if tenantObj.SpecialContributorNumber != nil {
-		specialContributor = *tenantObj.SpecialContributorNumber
-	}
-
-	var logoDataURI template.URL
-	if tenantObj.LogoPath != nil {
-		if logoBytes, err := os.ReadFile(*tenantObj.LogoPath); err == nil {
-			logoDataURI = template.URL(fmt.Sprintf("data:%s;base64,%s", http.DetectContentType(logoBytes), base64.StdEncoding.EncodeToString(logoBytes)))
-		}
-	}
-
+	// One forma de pago for the whole importeTotal, as the XML declares it.
+	payments := ridePayments(invoice.PaymentMethod, amounts.Total)
 	return billing_templates.InvoiceRideData{
-		TradeName:            tenantObj.TradeName,
-		CorporateName:        tenantObj.CorporateName,
-		TaxID:                tenantObj.TaxID,
-		MainAddress:          tenantObj.Address,
-		EstablishmentAddress: establishmentAddress,
-		Establishment:        invoice.EstablishmentCode,
-		EmissionPoint:        invoice.EmissionPointCode,
-		SpecialContributor:   specialContributor,
-		AccountingObliged:    accountingObliged,
-		LogoDataURI:          logoDataURI,
-		Environment:          environment,
-		AccessKey:            *invoice.AccessKey,
-		AuthorizationDate:    authDate,
-		IssueDate:            invoice.IssueDate.Format("02/01/2006"),
-		Sequential:           invoice.Sequential,
-		BarcodeBase64:        bcBase64,
-		BuyerName:            buyer.Name,
-		BuyerIdentification:  buyer.Identification,
-		AdditionalInfo:       rideAdditionalInfo(invoice, buyer),
-		Items:                items,
-		Subtotal:             fmt.Sprintf("%.2f", invoice.Subtotal),
-		Discount:             fmt.Sprintf("%.2f", invoice.Discount),
-		TaxSummary:           taxSummary,
-		Total:                fmt.Sprintf("%.2f", invoice.Total),
-		PaymentMethod:        invoice.PaymentMethod,
+		RideHeader:    header,
+		Items:         items,
+		Subtotal:      money.Format(amounts.Subtotal),
+		Discount:      money.Format(amounts.Discount),
+		TaxSummary:    rideTaxSummary(amounts.Groups),
+		Total:         money.Format(amounts.Total),
+		PaymentMethod: payments[0].Method,
+		Payments:      payments,
 	}, nil
 }
 
 // GenerateInvoiceRide renders the RIDE (Representación Impresa del Documento
 // Electrónico) for an already-authorized invoice and returns the PDF bytes.
-func GenerateInvoiceRide(renderer *pdfrender.Renderer, invoice billing_models.Invoice, tenantObj tenant.Tenant, establishmentAddress string, sriEnv string) ([]byte, error) {
-	data, err := buildInvoiceRideData(invoice, tenantObj, establishmentAddress, sriEnv)
+func GenerateInvoiceRide(renderer *pdfrender.Renderer, invoice billing_models.Invoice, tenantObj tenant.Tenant, establishmentAddress string) ([]byte, error) {
+	data, err := buildInvoiceRideData(invoice, tenantObj, establishmentAddress)
 	if err != nil {
 		return nil, err
 	}

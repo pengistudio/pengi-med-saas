@@ -21,11 +21,17 @@ import { type UseFormReturn, useFormContext } from "react-hook-form";
 import { z } from "zod";
 import type { CatalogItem } from "@/api/billing-service";
 import {
-	IVA_PERCENTAGE_CODES,
+	DEFAULT_IVA_PERCENTAGE_CODE,
+	IVA_PERCENTAGE_CODE_LIST,
 	IVA_PERCENTAGE_CODES_AS_NUMBER,
 	TAX_CODES,
 	type TaxPercentageCode,
 } from "@/lib/constants";
+
+/** Longest SKU the SRI accepts (codigoPrincipal, E-BILL-028). */
+const SKU_MAX_LENGTH = 25;
+
+import { ivaLabel } from "@/lib/billing/labels";
 import { ICE_CODES } from "@/lib/ice_data";
 
 const requiredString = z
@@ -38,7 +44,10 @@ const positiveNumber = z.coerce
 // El formulario se utilizará tanto para crear como para editar
 const formSchema = z.object({
 	name: requiredString,
-	sku: requiredString,
+	sku: requiredString.max(
+		SKU_MAX_LENGTH,
+		"billing.catalog-item.form.error.sku_too_long",
+	),
 	description: z.string().optional(),
 	unit_price: positiveNumber,
 	tax: z.coerce.number().optional(),
@@ -61,7 +70,8 @@ const TaxAutoCalculator = () => {
 	React.useEffect(() => {
 		let rate = 0;
 		let iceRate = 0;
-		if (taxCode === "2" || taxCode === "3") {
+		// Only IVA (2) has a tabla 17 tarifa; ICE (3) is computed below.
+		if (taxCode === "2") {
 			rate =
 				IVA_PERCENTAGE_CODES_AS_NUMBER[
 					taxPercentageCode as TaxPercentageCode
@@ -112,7 +122,9 @@ const CatalogItemForm = ({
 		unit_price: initialData?.unit_price || 0,
 		tax: initialData?.tax || 0,
 		tax_code: initialData?.tax_code || "2",
-		tax_percentage_code: initialData?.tax_percentage_code || "4",
+		// Health services carry IVA 0% (LRTI art. 56): the default.
+		tax_percentage_code:
+			initialData?.tax_percentage_code || DEFAULT_IVA_PERCENTAGE_CODE,
 		ice_tax: initialData?.ice_tax || 0,
 		ice_tax_code: initialData?.ice_tax_code || "3",
 		ice_tax_percentage_code: initialData?.ice_tax_percentage_code || "3000",
@@ -122,8 +134,21 @@ const CatalogItemForm = ({
 		Boolean(initialData?.ice_tax && initialData?.ice_tax > 0),
 	);
 
+	// Without ICE its fields travel empty, so the API stores no ICE.
+	const submit = (values: FormValues) =>
+		onSubmit(
+			isICE
+				? values
+				: {
+						...values,
+						ice_tax: 0,
+						ice_tax_code: "",
+						ice_tax_percentage_code: "",
+					},
+		);
+
 	return (
-		<Form schema={formSchema} onSubmit={onSubmit} defaultValues={defaultValues}>
+		<Form schema={formSchema} onSubmit={submit} defaultValues={defaultValues}>
 			{(field) => (
 				<Card className="max-w-4xl mx-auto">
 					<TaxAutoCalculator />
@@ -228,41 +253,45 @@ const CatalogItemForm = ({
 							</Label>
 						</div>
 
-						<div className="grid md:grid-cols-3 gap-2">
-							<FormSelect
-								field={field}
-								name="ice_tax_code"
-								placeholder={textGet(
-									"billing.catalog-item.form.ice.tax.code.placeholder",
-								)}
-								label={textGet("billing.catalog-item.form.ice.tax.code")}
-								options={handleIceTaxCodeOptions()}
-								disabled={!isICE}
-							/>
-							<FormSelect
-								field={field}
-								name="ice_tax_percentage_code"
-								placeholder={textGet(
-									"billing.catalog-item.form.ice.tax.percentage.placeholder",
-								)}
-								label={textGet("billing.catalog-item.form.ice.tax.percentage")}
-								options={handleIceTaxPercentageOptions()}
-								disabled={!isICE}
-							/>
-							<FormInput
-								field={field}
-								name="ice_tax"
-								type="number"
-								placeholder={textGet(
-									"billing.catalog-item.form.ice.tax.placeholder",
-								)}
-								label={textGet("billing.catalog-item.form.ice_tax")}
-								startAddon={<Percent className="w-4 h-4 text-emerald-600" />}
-								step="0.01"
-								disabled
-								isOptional
-							/>
-						</div>
+						{isICE && (
+							<div className="grid md:grid-cols-3 gap-2">
+								<FormSelect
+									field={field}
+									name="ice_tax_code"
+									placeholder={textGet(
+										"billing.catalog-item.form.ice.tax.code.placeholder",
+									)}
+									label={textGet("billing.catalog-item.form.ice.tax.code")}
+									options={handleIceTaxCodeOptions()}
+									disabled={!isICE}
+								/>
+								<FormSelect
+									field={field}
+									name="ice_tax_percentage_code"
+									placeholder={textGet(
+										"billing.catalog-item.form.ice.tax.percentage.placeholder",
+									)}
+									label={textGet(
+										"billing.catalog-item.form.ice.tax.percentage",
+									)}
+									options={handleIceTaxPercentageOptions()}
+									disabled={!isICE}
+								/>
+								<FormInput
+									field={field}
+									name="ice_tax"
+									type="number"
+									placeholder={textGet(
+										"billing.catalog-item.form.ice.tax.placeholder",
+									)}
+									label={textGet("billing.catalog-item.form.ice_tax")}
+									startAddon={<Percent className="w-4 h-4 text-emerald-600" />}
+									step="0.01"
+									disabled
+									isOptional
+								/>
+							</div>
+						)}
 					</CardContent>
 					<CardFooter>
 						<Button type="submit" disabled={loading}>
@@ -285,7 +314,7 @@ const CatalogItemForm = ({
 
 	function handleTaxCodeOptions() {
 		return Object.entries(TAX_CODES)
-			.filter(([key]) => key !== "3")
+			.filter(([key]) => key === "2")
 			.map(([key, value]) => ({
 				value: key,
 				label: value,
@@ -309,10 +338,10 @@ const CatalogItemForm = ({
 	}
 
 	function handleTaxPercentageOptions() {
-		// IVA percentage codes
-		return Object.entries(IVA_PERCENTAGE_CODES).map(([key, value]) => ({
-			value: key,
-			label: value,
+		// IVA codes the API accepts (no IVA diferenciado).
+		return IVA_PERCENTAGE_CODE_LIST.map((code) => ({
+			value: code,
+			label: ivaLabel(textGet, code),
 		}));
 	}
 

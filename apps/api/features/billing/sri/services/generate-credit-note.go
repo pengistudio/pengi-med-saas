@@ -1,144 +1,51 @@
 package services
 
 import (
-	"encoding/xml"
 	"fmt"
 
+	"pengi-med-saas/core/money"
 	billing_models "pengi-med-saas/features/billing/models"
 	invoiceSRI "pengi-med-saas/features/billing/sri"
 	tenant "pengi-med-saas/features/tenants/models"
 )
 
-// reorderCreditNoteTaxInfo mirrors reorderTaxInfo but for a Nota de Crédito (codDoc 04).
-func reorderCreditNoteTaxInfo(creditNote billing_models.CreditNote, accessKey string, tenantObj tenant.Tenant, establishmentCode string, emissionCode string, sriEnv string) invoiceSRI.TaxInfo {
-	return invoiceSRI.TaxInfo{
-		Environment:           sriEnv,
-		EmissionType:          creditNote.EmissionType,
-		CorporateName:         tenantObj.CorporateName,
-		TradeName:             tenantObj.TradeName,
-		TaxID:                 tenantObj.TaxID,
-		AccessKey:             accessKey,
-		DocumentCode:          creditNote.DocumentCode,
-		Establishment:         establishmentCode,
-		EmissionPoint:         emissionCode,
-		Sequential:            creditNote.Sequential,
-		HeadquartersAddress:   tenantObj.Address,
-		MicroenterpriseRegime: tenantObj.MicroenterpriseRegime,
-		WithholdingAgent:      tenantObj.WithholdingAgent,
-		RimpeTaxpayer:         tenantObj.RimpeTaxpayer,
-	}
-}
-
-// reorderCreditNoteDetails mirrors reorderDetails but for CreditNoteItem, reusing the
-// same generic Detail/Tax structs as factura.
-func reorderCreditNoteDetails(items []billing_models.CreditNoteItem, services []CatalogItem) invoiceSRI.Details {
-	var details []invoiceSRI.Detail
-	for _, item := range items {
-		var tax []invoiceSRI.Tax
-		tax = append(tax, invoiceSRI.Tax{
-			Code:           item.TaxCode,
-			CodePercentage: item.TaxPercentage,
-			Tariff:         fmt.Sprintf("%.2f", item.TaxRate*100),
-			TaxableBase:    fmt.Sprintf("%.2f", item.Subtotal),
-			Value:          fmt.Sprintf("%.2f", item.Subtotal*item.TaxRate),
+// reorderCreditNoteDetails builds the nota de crédito <detalle> list
+// (codigoInterno, not the factura's codigoPrincipal) from the computed line
+// amounts. An item whose product is not in services, or without a tax code, is
+// an error.
+func reorderCreditNoteDetails(items []billing_models.CreditNoteItem, services []CatalogItem, amounts DocumentAmounts) (invoiceSRI.CreditNoteDetails, error) {
+	var details []invoiceSRI.CreditNoteDetail
+	for i, item := range items {
+		product := findProduct(item.ProductID, services)
+		if product == nil {
+			return invoiceSRI.CreditNoteDetails{}, fmt.Errorf("credit note item %q: product %d not found", item.Description, item.ProductID)
+		}
+		if err := checkLineTax("credit note", item.Description, item.TaxCode, item.TaxPercentage); err != nil {
+			return invoiceSRI.CreditNoteDetails{}, err
+		}
+		line := amounts.Lines[i]
+		details = append(details, invoiceSRI.CreditNoteDetail{
+			InternalCode:         SRICode(product.SKU),
+			Description:          SRIText(item.Description),
+			Quantity:             money.FormatMicros(line.QuantityMicros),
+			UnitPrice:            money.FormatMicros(line.UnitPriceMicros),
+			Discount:             money.Format(line.Discount),
+			TotalPriceWithoutTax: money.Format(line.Subtotal),
+			Taxes:                invoiceSRI.Taxes{Taxes: lineTaxesXML(line.Taxes)},
 		})
-
-		iceTax := invoiceSRI.Tax{
-			Code:           item.IceTaxCode,
-			CodePercentage: item.IceTaxPercentage,
-			Tariff:         fmt.Sprintf("%.2f", item.IceTax*100),
-			TaxableBase:    fmt.Sprintf("%.2f", item.Subtotal),
-			Value:          fmt.Sprintf("%.2f", item.Subtotal*item.IceTax),
-		}
-		if item.IceTaxCode != "" && item.IceTaxCode != "3000" {
-			tax = append(tax, iceTax)
-		}
-
-		mainCode := findProduct(item.ProductID, services)
-		if mainCode == nil {
-			return invoiceSRI.Details{}
-		}
-
-		detail := invoiceSRI.Detail{
-			MainCode:             mainCode.SKU,
-			SecondaryCode:        generateCodigoAuxiliar(),
-			Description:          item.Description,
-			Quantity:             fmt.Sprintf("%.2f", item.Quantity),
-			UnitPrice:            fmt.Sprintf("%.2f", item.UnitPrice),
-			Discount:             fmt.Sprintf("%.2f", item.Discount),
-			TotalPriceWithoutTax: fmt.Sprintf("%.2f", item.Subtotal),
-			Taxes: invoiceSRI.Taxes{
-				Taxes: tax,
-			},
-		}
-		details = append(details, detail)
 	}
-	return invoiceSRI.Details{Details: details}
+	return invoiceSRI.CreditNoteDetails{Details: details}, nil
 }
 
-func reorderCreditNoteInfo(creditNote billing_models.CreditNote, tenantObj tenant.Tenant, establishmentAddress string) invoiceSRI.CreditNoteInfo {
-	var accountingObliged string
-	if tenantObj.AccountingObliged {
-		accountingObliged = "SI"
-	} else {
-		accountingObliged = "NO"
-	}
-
-	type taxKey struct {
-		Code           string
-		PercentageCode string
-	}
-
-	groupedTaxes := make(map[taxKey]*invoiceSRI.TotalWithTax)
-	for _, item := range creditNote.Items {
-		if item.TaxCode != "" && item.TaxPercentage != "" {
-			key := taxKey{Code: item.TaxCode, PercentageCode: item.TaxPercentage}
-			if _, exists := groupedTaxes[key]; !exists {
-				rateStr := fmt.Sprintf("%.2f", item.TaxRate*100)
-				groupedTaxes[key] = &invoiceSRI.TotalWithTax{
-					Code:               item.TaxCode,
-					PercentageCode:     item.TaxPercentage,
-					TaxableBase:        "0.00",
-					Value:              "0.00",
-					Rate:               &rateStr,
-					AdditionalDiscount: "0.00",
-				}
-			}
-
-			var currentBase, currentValue float64
-			fmt.Sscanf(groupedTaxes[key].TaxableBase, "%f", &currentBase)
-			fmt.Sscanf(groupedTaxes[key].Value, "%f", &currentValue)
-
-			groupedTaxes[key].TaxableBase = fmt.Sprintf("%.2f", currentBase+item.Subtotal)
-			groupedTaxes[key].Value = fmt.Sprintf("%.2f", currentValue+(item.Subtotal*item.TaxRate))
-		}
-
-		if item.IceTaxCode != "" && item.IceTaxCode != "3000" && item.IceTaxPercentage != "" {
-			key := taxKey{Code: item.IceTaxCode, PercentageCode: item.IceTaxPercentage}
-			if _, exists := groupedTaxes[key]; !exists {
-				rateStr := fmt.Sprintf("%.2f", item.IceTax*100)
-				groupedTaxes[key] = &invoiceSRI.TotalWithTax{
-					Code:               item.IceTaxCode,
-					PercentageCode:     item.IceTaxPercentage,
-					TaxableBase:        "0.00",
-					Value:              "0.00",
-					Rate:               &rateStr,
-					AdditionalDiscount: "0.00",
-				}
-			}
-
-			var currentBase, currentValue float64
-			fmt.Sscanf(groupedTaxes[key].TaxableBase, "%f", &currentBase)
-			fmt.Sscanf(groupedTaxes[key].Value, "%f", &currentValue)
-
-			groupedTaxes[key].TaxableBase = fmt.Sprintf("%.2f", currentBase+item.Subtotal)
-			groupedTaxes[key].Value = fmt.Sprintf("%.2f", currentValue+(item.Subtotal*item.IceTax))
-		}
-	}
-
-	var totalWithTaxes []invoiceSRI.TotalWithTax
-	for _, taxInfo := range groupedTaxes {
-		totalWithTaxes = append(totalWithTaxes, *taxInfo)
+func reorderCreditNoteInfo(creditNote billing_models.CreditNote, tenantObj tenant.Tenant, establishmentAddress string, amounts DocumentAmounts) invoiceSRI.CreditNoteInfo {
+	var totalWithTaxes []invoiceSRI.CreditNoteTotalTax
+	for _, total := range formatGroups(amounts.Groups) {
+		totalWithTaxes = append(totalWithTaxes, invoiceSRI.CreditNoteTotalTax{
+			Code:           total.Code,
+			PercentageCode: total.PercentageCode,
+			TaxableBase:    total.TaxableBase,
+			Value:          total.Value,
+		})
 	}
 
 	// Same buyer as the credited invoice.
@@ -147,46 +54,45 @@ func reorderCreditNoteInfo(creditNote billing_models.CreditNote, tenantObj tenan
 	modifiedDocNumber := fmt.Sprintf("%s-%s-%s", creditNote.Invoice.EstablishmentCode, creditNote.Invoice.EmissionPointCode, creditNote.Invoice.Sequential)
 
 	currency := "DOLAR"
-	info := invoiceSRI.CreditNoteInfo{
-		IssueDate:               creditNote.IssueDate.Format("02/01/2006"),
-		EstablishmentAddress:    establishmentAddress,
-		SpecialContributor:      tenantObj.SpecialContributorNumber,
-		AccountingObliged:       accountingObliged,
+	return invoiceSRI.CreditNoteInfo{
+		IssueDate:               SRIDate(creditNote.IssueDate),
+		EstablishmentAddress:    SRIText(establishmentAddress),
 		BuyerIdentificationType: buyer.IdentificationType,
-		BuyerSocialReason:       buyer.Name,
+		BuyerSocialReason:       SRIText(buyer.Name),
 		BuyerIdentification:     buyer.Identification,
+		SpecialContributor:      optional(tenantObj.SpecialContributorNumber),
+		AccountingObliged:       accountingObliged(tenantObj),
 		ModifiedDocCode:         "01", // Factura
 		ModifiedDocNumber:       modifiedDocNumber,
-		ModifiedDocIssueDate:    creditNote.Invoice.IssueDate.Format("02/01/2006"),
-		TotalWithoutTaxes:       fmt.Sprintf("%.2f", creditNote.Subtotal),
-		ValueModification:       fmt.Sprintf("%.2f", creditNote.Total),
+		ModifiedDocIssueDate:    SRIDate(creditNote.Invoice.IssueDate),
+		TotalWithoutTaxes:       money.Format(amounts.Subtotal),
+		ValueModification:       money.Format(amounts.Total),
 		Currency:                &currency,
-		TotalWithTaxes: invoiceSRI.TotalWithTaxes{
-			TotalTax: totalWithTaxes,
-		},
-		Motivo: creditNote.Reason,
+		TotalWithTaxes:          invoiceSRI.CreditNoteTotalWithTaxes{TotalTax: totalWithTaxes},
+		Motivo:                  SRIText(creditNote.Reason),
 	}
-	return info
 }
 
 // GenerateCreditNoteXml marshals a CreditNoteSRI into the XML document sent to the signer.
 func GenerateCreditNoteXml(creditNoteSRI invoiceSRI.CreditNoteSRI) (string, error) {
-	output, err := xml.MarshalIndent(creditNoteSRI, "", "  ")
-	if err != nil {
-		return "", err
-	}
-	xmlHeader := `<?xml version="1.0" encoding="UTF-8"?>` + "\n"
-	return xmlHeader + string(output), nil
+	return marshalComprobante(creditNoteSRI)
 }
 
 // GenerateCreditNote builds the SRI nota de crédito for an access key the caller
 // already holds; the key never changes across attempts (see sri-document).
 func GenerateCreditNote(creditNote billing_models.CreditNote, services []CatalogItem, tenantObj tenant.Tenant, establishmentCode string, emissionCode string, establishmentAddress string, sriEnv string, accessKey string) (*invoiceSRI.CreditNoteSRI, error) {
-	taxInfo := reorderCreditNoteTaxInfo(creditNote, accessKey, tenantObj, establishmentCode, emissionCode, sriEnv)
-	creditNoteInfo := reorderCreditNoteInfo(creditNote, tenantObj, establishmentAddress)
-	details := reorderCreditNoteDetails(creditNote.Items, services)
+	taxInfo := buildTaxInfo(creditNote.EmissionType, creditNote.DocumentCode, creditNote.Sequential, accessKey, tenantObj, establishmentCode, emissionCode, sriEnv)
+	amounts, err := CreditNoteAmounts(creditNote)
+	if err != nil {
+		return nil, err
+	}
+	creditNoteInfo := reorderCreditNoteInfo(creditNote, tenantObj, establishmentAddress, amounts)
+	details, err := reorderCreditNoteDetails(creditNote.Items, services, amounts)
+	if err != nil {
+		return nil, err
+	}
 
-	creditNoteSRIObj := &invoiceSRI.CreditNoteSRI{
+	return &invoiceSRI.CreditNoteSRI{
 		ID:             "comprobante",
 		Version:        "1.1.0",
 		XmlnsDS:        "http://www.w3.org/2000/09/xmldsig#",
@@ -194,8 +100,6 @@ func GenerateCreditNote(creditNote billing_models.CreditNote, services []Catalog
 		TaxInfo:        taxInfo,
 		CreditNoteInfo: creditNoteInfo,
 		Details:        details,
-		AdditionalInfo: xmlAdditionalInfo(creditNote.Invoice, InvoiceBuyer(creditNote.Invoice)),
-	}
-
-	return creditNoteSRIObj, nil
+		AdditionalInfo: xmlAdditionalInfo(creditNote.Invoice, InvoiceBuyer(creditNote.Invoice), IssueProviderRUC(creditNote.SriIssue)),
+	}, nil
 }

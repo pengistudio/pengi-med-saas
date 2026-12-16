@@ -147,3 +147,37 @@ func TestGetUsesDefaultForEmptyValue(t *testing.T) {
 		t.Fatalf("GotenbergURL = %q, want the default", got)
 	}
 }
+
+func TestSRIProviderRUC(t *testing.T) {
+	for _, tc := range []struct {
+		name, value, want string
+		valid             bool
+	}{
+		{"unset", "", "", true},
+		{"blank", "   ", "", true},
+		{"valid RUC", "1790012345001", "1790012345001", true},
+		{"valid RUC with spaces", " 1790012345001 ", "1790012345001", true},
+		{"cédula, not a RUC", "1712345678", "", false},
+		{"13 digits not ending in 001", "1790012345002", "", false},
+		{"letters", "17900123450AB", "", false},
+		{"14 digits", "17900123450001", "", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			setRequired(t)
+			t.Setenv("SRI_PROVIDER_RUC", tc.value)
+			cfg, err := Load()
+			if tc.valid {
+				if err != nil {
+					t.Fatalf("Load() error = %v", err)
+				}
+				if cfg.SRIProviderRUC != tc.want || Get().SRIProviderRUC != tc.want {
+					t.Errorf("SRIProviderRUC = %q, want %q", cfg.SRIProviderRUC, tc.want)
+				}
+				return
+			}
+			if err == nil || !strings.Contains(err.Error(), "SRI_PROVIDER_RUC") {
+				t.Fatalf("Load() error = %v, want a SRI_PROVIDER_RUC error", err)
+			}
+		})
+	}
+}

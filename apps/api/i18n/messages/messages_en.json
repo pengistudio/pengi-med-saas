@@ -4484,6 +4484,14 @@
         "value": "Configure billing details such as Tax ID and corporate name."
     },
     {
+        "key": "tenant.sri_info.withholding_agent.invalid",
+        "value": "Check the withholding agent resolution number: digits only, up to 8 not counting leading zeros."
+    },
+    {
+        "key": "tenant.sri_info.rimpe_taxpayer.invalid",
+        "value": "Choose a valid RIMPE legend: «CONTRIBUYENTE RÉGIMEN RIMPE» or «CONTRIBUYENTE NEGOCIO POPULAR - RÉGIMEN RIMPE», or leave it empty."
+    },
+    {
         "key": "tenant.sri_info.update.success",
         "value": "SRI info updated successfully"
     },
@@ -7038,6 +7046,42 @@
     {
         "key": "E-BILL-025",
         "value": "Invalid customer data."
+    },
+    {
+        "key": "E-BILL-026",
+        "value": "The tax is not a valid SRI IVA code and rate."
+    },
+    {
+        "key": "E-BILL-027",
+        "value": "The payment method is not valid for the SRI."
+    },
+    {
+        "key": "billing.catalog-item.error.invalid_tax",
+        "value": "The product or service tax is not valid. Select IVA with a current rate (0%, 5%, 12%, 13%, 14%, 15%, not subject or exempt). IRBPNR and differentiated IVA cannot be invoiced."
+    },
+    {
+        "key": "E-BILL-028",
+        "value": "The product code (SKU) is longer than 25 characters."
+    },
+    {
+        "key": "billing.catalog-item.error.sku_too_long",
+        "value": "The code (SKU) can have at most 25 characters, the SRI limit. Shorten it and try again."
+    },
+    {
+        "key": "billing.sri_document.error.invalid_line_tax",
+        "value": "A line of the document has no valid tax. Fix the product or service IVA in the catalog and issue a new document."
+    },
+    {
+        "key": "billing.invoice.error.invalid_item_tax",
+        "value": "One of the products or services has no valid tax. Check its IVA in the catalog and try again."
+    },
+    {
+        "key": "billing.invoice.error.invalid_payment_method",
+        "value": "The payment method is not valid. Select an SRI payment method."
+    },
+    {
+        "key": "billing.debit_note.error.invalid_tax",
+        "value": "The tax of one of the reasons is not valid. Select IVA and a current rate."
     },
     {
         "key": "billing.customers.fetch.success",
@@ -16080,6 +16124,14 @@
         "value": "First turn on two-step verification or register a passkey in your profile."
     },
     {
+        "key": "E-TEN-007",
+        "value": "The withholding agent resolution number must have digits only, up to 8 not counting leading zeros."
+    },
+    {
+        "key": "E-TEN-008",
+        "value": "The RIMPE legend must be «CONTRIBUYENTE RÉGIMEN RIMPE» or «CONTRIBUYENTE NEGOCIO POPULAR - RÉGIMEN RIMPE»."
+    },
+    {
         "key": "tenant.security.mfa_required",
         "value": "Your clinic requires two-step verification to continue."
     },
@@ -16534,5 +16586,685 @@
     {
         "key": "subscription.grace.days_remaining.other",
         "value": "{count} days left."
+    },
+    {
+        "key": "E-TEN-009",
+        "value": "The establishment and the emission point must be three digits other than 000."
+    },
+    {
+        "key": "tenant.sri_info.emission_codes.invalid",
+        "value": "The establishment and the emission point must be three digits (for example, 001) other than 000. Check them and try again."
+    },
+    {
+        "key": "E-BILL-029",
+        "value": "The establishment and the emission point must be three digits other than 000."
+    },
+    {
+        "key": "billing.invoice.error.invalid_emission_codes",
+        "value": "The establishment and the emission point must be three digits (for example, 001) other than 000. Leave them empty to use the ones in the SRI settings."
+    },
+    {
+        "key": "E-BILL-030",
+        "value": "Only draft invoices can be deleted. Issue a credit note or void the invoice on the SRI portal."
+    },
+    {
+        "key": "billing.invoice.error.delete_not_draft",
+        "value": "Only draft invoices can be deleted. This invoice was already sent to the SRI: issue a credit note or, if still within the deadline, void it on the SRI portal."
+    },
+    {
+        "key": "E-BILL-031",
+        "value": "The invoice has payments recorded at the cash desk. Void or refund them before deleting it."
+    },
+    {
+        "key": "billing.invoice.error.delete_has_payments",
+        "value": "The invoice has payments recorded at the cash desk. Void or refund them before deleting it."
+    },
+    {
+        "key": "E-BILL-032",
+        "value": "The credit note includes a product that is not on the invoice."
+    },
+    {
+        "key": "billing.credit_note.error.item_not_in_invoice",
+        "value": "A credit note can only include products or services of the invoice it corrects. Remove the ones that are not on it."
+    },
+    {
+        "key": "E-BILL-033",
+        "value": "The credited quantity exceeds what the invoice billed minus earlier credit notes."
+    },
+    {
+        "key": "billing.credit_note.error.quantity_exceeded",
+        "value": "The quantity exceeds what is left to credit for that product: what was billed minus earlier credit notes. Reduce the quantity."
+    },
+    {
+        "key": "E-BILL-034",
+        "value": "The credit note total exceeds the invoice total minus what was already credited."
+    },
+    {
+        "key": "billing.credit_note.error.total_exceeded",
+        "value": "The credit note total exceeds what is left to credit on the invoice (its total minus earlier credit notes). Reduce the quantities."
+    },
+    {
+        "key": "E-BILL-035",
+        "value": "The tax rate does not match the SRI rate of the IVA code."
+    },
+    {
+        "key": "billing.debit_note.error.tax_rate_mismatch",
+        "value": "The rate sent does not match the selected IVA code. Select the reason's IVA again and retry."
+    },
+    {
+        "key": "E-BILL-036",
+        "value": "None of the selected documents could be sent to the SRI."
+    },
+    {
+        "key": "billing.invoices.processing.partial",
+        "value": "Some documents were sent to the SRI and others were not. Check the details of the ones that could not be sent."
+    },
+    {
+        "key": "billing.invoices.processing.none_queued",
+        "value": "None of the selected documents could be sent to the SRI. Check the details of each one."
+    },
+    {
+        "key": "billing.invoices.processing.all_authorized",
+        "value": "The selected documents are already authorized by the SRI; there was no need to send them again."
+    },
+    {
+        "key": "E-BILL-037",
+        "value": "The document is already authorized by the SRI."
+    },
+    {
+        "key": "billing.readiness.fetch.success",
+        "value": "Issuing status retrieved successfully."
+    },
+    {
+        "key": "billing.readiness.signature_uploaded",
+        "value": "Electronic signature uploaded"
+    },
+    {
+        "key": "billing.readiness.signature_uploaded.fail",
+        "value": "Upload the company's electronic signature (.p12 file) in the SRI settings."
+    },
+    {
+        "key": "billing.readiness.signature_password",
+        "value": "Signature password available"
+    },
+    {
+        "key": "billing.readiness.signature_password.fail",
+        "value": "The stored signature password could not be read. Upload the electronic signature again with its password."
+    },
+    {
+        "key": "billing.readiness.signature_readable",
+        "value": "Valid signature file"
+    },
+    {
+        "key": "billing.readiness.signature_readable.fail",
+        "value": "The signature file is missing or does not open with the stored password. Upload the electronic signature again."
+    },
+    {
+        "key": "billing.readiness.signature_not_expired",
+        "value": "Signature in force"
+    },
+    {
+        "key": "billing.readiness.signature_not_expired.fail",
+        "value": "The electronic signature has expired. Upload a valid one to issue documents."
+    },
+    {
+        "key": "billing.readiness.signature_not_expiring",
+        "value": "Signature not about to expire"
+    },
+    {
+        "key": "billing.readiness.signature_not_expiring.fail",
+        "value": "The electronic signature expires in less than 30 days. Renew it in time to keep issuing documents."
+    },
+    {
+        "key": "billing.readiness.signature_ruc",
+        "value": "Signature issued to the issuer's RUC"
+    },
+    {
+        "key": "billing.readiness.signature_ruc.fail",
+        "value": "The electronic signature does not belong to the issuer's RUC. Upload the company's signature or correct the RUC."
+    },
+    {
+        "key": "billing.readiness.issuer_ruc",
+        "value": "Issuer RUC"
+    },
+    {
+        "key": "billing.readiness.issuer_ruc.fail",
+        "value": "Enter the issuer's RUC: 13 digits ending in 001."
+    },
+    {
+        "key": "billing.readiness.issuer_corporate_name",
+        "value": "Legal name"
+    },
+    {
+        "key": "billing.readiness.issuer_corporate_name.fail",
+        "value": "Enter the issuer's legal name in the SRI settings."
+    },
+    {
+        "key": "billing.readiness.issuer_address",
+        "value": "Head office address"
+    },
+    {
+        "key": "billing.readiness.issuer_address.fail",
+        "value": "Enter the issuer's head office address in the SRI settings."
+    },
+    {
+        "key": "billing.readiness.establishment_code",
+        "value": "Establishment"
+    },
+    {
+        "key": "billing.readiness.establishment_code.fail",
+        "value": "Set the establishment code: three digits, for example 001."
+    },
+    {
+        "key": "billing.readiness.emission_point",
+        "value": "Emission point"
+    },
+    {
+        "key": "billing.readiness.emission_point.fail",
+        "value": "Set the emission point: three digits, for example 001."
+    },
+    {
+        "key": "billing.readiness.sri_environment",
+        "value": "SRI environment"
+    },
+    {
+        "key": "billing.readiness.sri_environment.fail",
+        "value": "Documents are issued in the SRI test environment and have no tax validity."
+    },
+    {
+        "key": "billing.readiness.blocked.title",
+        "value": "Documents cannot be issued yet"
+    },
+    {
+        "key": "billing.readiness.warning.title",
+        "value": "Review the electronic invoicing settings"
+    },
+    {
+        "key": "billing.readiness.environment.test",
+        "value": "TEST"
+    },
+    {
+        "key": "billing.readiness.environment.test.title",
+        "value": "SRI test environment"
+    },
+    {
+        "key": "billing.readiness.environment.test.desc",
+        "value": "Documents are issued in the SRI test environment and have no tax validity."
+    },
+    {
+        "key": "billing.readiness.action.settings",
+        "value": "Go to the SRI settings"
+    },
+    {
+        "key": "billing.readiness.action.ask_admin",
+        "value": "Ask your administrator to complete the SRI settings."
+    },
+    {
+        "key": "billing.send.blocked.permission",
+        "value": "You do not have permission to send documents to the SRI."
+    },
+    {
+        "key": "billing.send.blocked.not_ready",
+        "value": "Documents cannot be sent to the SRI until the settings above are complete."
+    },
+    {
+        "key": "billing.document.save_and_send",
+        "value": "Save and send to the SRI"
+    },
+    {
+        "key": "billing.document.send",
+        "value": "Send to the SRI"
+    },
+    {
+        "key": "billing.document.batch.send.summary",
+        "value": "Sent to the SRI: {done}. Not sent: {failed}."
+    },
+    {
+        "key": "billing.document.batch.send.done",
+        "value": "Sent to the SRI: {done}."
+    },
+    {
+        "key": "billing.document.batch.send.unknown_error",
+        "value": "Could not send to the SRI."
+    },
+    {
+        "key": "billing.document.batch.send.already_authorized",
+        "value": "The selected documents were already authorized by the SRI; they were not sent again."
+    },
+    {
+        "key": "billing.invoice.delete.batch.summary",
+        "value": "Invoices deleted: {done}. Not deleted: {failed}."
+    },
+    {
+        "key": "billing.invoice.delete.batch.done",
+        "value": "Invoices deleted: {done}."
+    },
+    {
+        "key": "billing.invoice.delete.only_drafts",
+        "value": "Only drafts can be deleted. To correct a sent invoice, issue a credit note."
+    },
+    {
+        "key": "billing.invoice.action.credit_note",
+        "value": "Credit note"
+    },
+    {
+        "key": "billing.invoice.new_patient.hint",
+        "value": "Opens in a new tab. Once registered, search for the patient here."
+    },
+    {
+        "key": "billing.invoice.catalog.empty",
+        "value": "There are no products or services in the catalog yet. Create one to invoice it."
+    },
+    {
+        "key": "billing.invoice.catalog.create_item",
+        "value": "Create product or service"
+    },
+    {
+        "key": "billing.invoice.final_consumer.over_limit",
+        "value": "The SRI does not allow invoices over {limit} to Consumidor Final. Identify the buyer (a patient with a document or another customer)."
+    },
+    {
+        "key": "billing.invoice_picker.empty",
+        "value": "No authorized invoices found."
+    },
+    {
+        "key": "billing.credit_note.items.desc",
+        "value": "Enter how many units of each invoice line are credited. Price, tax and discount are the invoice's."
+    },
+    {
+        "key": "billing.credit_note.items.pick_invoice",
+        "value": "Select an authorized invoice to see its lines."
+    },
+    {
+        "key": "billing.credit_note.items.unavailable",
+        "value": "The lines of this invoice could not be loaded."
+    },
+    {
+        "key": "billing.credit_note.line.available",
+        "value": "Billed: {billed}. Available to credit: {available}."
+    },
+    {
+        "key": "billing.credit_note.quantity.over_max",
+        "value": "Exceeds the quantity available to credit."
+    },
+    {
+        "key": "billing.credit_note.quantity.none",
+        "value": "Enter at least one quantity to credit."
+    },
+    {
+        "key": "billing.debit_note.motive.remove",
+        "value": "Remove charge"
+    },
+    {
+        "key": "billing.catalog-item.form.error.sku_too_long",
+        "value": "The code (SKU) allows up to 25 characters."
+    },
+    {
+        "key": "billing.customer.form.error.identification",
+        "value": "Enter a valid cédula, a RUC (13 digits ending in 001) or a passport without spaces."
+    },
+    {
+        "key": "billing.sri.info.tax_id.invalid",
+        "value": "The RUC must have 13 digits and end in 001."
+    },
+    {
+        "key": "billing.sri.info.corporate_name.placeholder",
+        "value": "E.g.: Clínica San Marcos S.A."
+    },
+    {
+        "key": "billing.sri.info.address.placeholder",
+        "value": "E.g.: Av. Principal y Secundaria"
+    },
+    {
+        "key": "billing.sri.info.emission.title",
+        "value": "Establishment and emission point"
+    },
+    {
+        "key": "billing.sri.info.emission.desc",
+        "value": "The codes the SRI assigned to you; every new invoice uses them."
+    },
+    {
+        "key": "billing.sri.info.emission_code.invalid",
+        "value": "Must be three digits other than 000."
+    },
+    {
+        "key": "billing.sri.info.withholding_agent.desc",
+        "value": "Only the resolution number, without leading zeros (up to 8 digits). Leave it empty if you are not a withholding agent."
+    },
+    {
+        "key": "billing.sri.info.withholding_agent.invalid",
+        "value": "Enter digits only, up to 8."
+    },
+    {
+        "key": "billing.sri.info.rimpe_taxpayer.invalid",
+        "value": "Select a valid RIMPE legend."
+    },
+    {
+        "key": "billing.sri.info.rimpe.none",
+        "value": "Not applicable"
+    },
+    {
+        "key": "billing.sri.info.rimpe.entrepreneur",
+        "value": "Contribuyente Régimen RIMPE (entrepreneur)"
+    },
+    {
+        "key": "billing.sri.info.rimpe.popular_business",
+        "value": "Contribuyente Negocio Popular - Régimen RIMPE"
+    },
+    {
+        "key": "billing.sri.info.rimpe.legacy",
+        "value": "The stored RIMPE legend (\"{value}\") does not match any valid SRI option. Select the one that applies; saving will replace it."
+    },
+    {
+        "key": "billing.filter.draft",
+        "value": "Drafts"
+    },
+    {
+        "key": "billing.payment_method.01",
+        "value": "Cash (without the financial system)"
+    },
+    {
+        "key": "billing.payment_method.15",
+        "value": "Debt offsetting"
+    },
+    {
+        "key": "billing.payment_method.16",
+        "value": "Debit card"
+    },
+    {
+        "key": "billing.payment_method.17",
+        "value": "Electronic money"
+    },
+    {
+        "key": "billing.payment_method.18",
+        "value": "Prepaid card"
+    },
+    {
+        "key": "billing.payment_method.19",
+        "value": "Credit card"
+    },
+    {
+        "key": "billing.payment_method.20",
+        "value": "Transfer or other with the financial system"
+    },
+    {
+        "key": "billing.payment_method.21",
+        "value": "Endorsement of securities"
+    },
+    {
+        "key": "billing.tax.iva.0",
+        "value": "VAT 0% (health services)"
+    },
+    {
+        "key": "billing.tax.iva.2",
+        "value": "VAT 12% (historic)"
+    },
+    {
+        "key": "billing.tax.iva.3",
+        "value": "VAT 14% (historic)"
+    },
+    {
+        "key": "billing.tax.iva.4",
+        "value": "VAT 15%"
+    },
+    {
+        "key": "billing.tax.iva.5",
+        "value": "VAT 5%"
+    },
+    {
+        "key": "billing.tax.iva.6",
+        "value": "Not subject to VAT"
+    },
+    {
+        "key": "billing.tax.iva.7",
+        "value": "VAT exempt"
+    },
+    {
+        "key": "billing.tax.iva.10",
+        "value": "VAT 13%"
+    },
+    {
+        "key": "form.patient.document_type",
+        "value": "Document type"
+    },
+    {
+        "key": "form.patient.document_type.cedula",
+        "value": "Cédula"
+    },
+    {
+        "key": "form.patient.document_type.passport",
+        "value": "Passport"
+    },
+    {
+        "key": "form.patient.document_number",
+        "value": "Document number"
+    },
+    {
+        "key": "form.patient.document.invalid_cedula",
+        "value": "The cédula is not valid. Check the 10 digits."
+    },
+    {
+        "key": "form.patient.document.invalid_passport",
+        "value": "The passport must have 5 to 20 letters or digits."
+    },
+    {
+        "key": "validation.required",
+        "value": "This field is required."
+    },
+    {
+        "key": "validation.min_0",
+        "value": "Enter a value greater than zero."
+    },
+    {
+        "key": "validation.min_1",
+        "value": "Must be at least 1."
+    },
+    {
+        "key": "validation.min_1_item",
+        "value": "Add at least one line."
+    },
+    {
+        "key": "validation.integer",
+        "value": "Enter a whole number."
+    },
+    {
+        "key": "common.close",
+        "value": "Close"
+    },
+    {
+        "key": "billing.credit_note.remaining_subtotal",
+        "value": "Available to credit (subtotal before taxes)"
+    },
+    {
+        "key": "billing.credit_note.totals.estimate",
+        "value": "Estimated amounts: when saved, the discount is split per unit and the amount may differ by one cent."
+    },
+    {
+        "key": "billing.credit_note.subtotal.over_remaining",
+        "value": "The credit note subtotal before taxes exceeds what is left to credit on the invoice ({amount}). Reduce the quantities."
+    },
+    {
+        "key": "E-BILL-038",
+        "value": "The invoice was issued in an SRI environment other than the company's current one."
+    },
+    {
+        "key": "E-BILL-039",
+        "value": "Documents issued in the SRI test environment are not emailed."
+    },
+    {
+        "key": "E-BO-016",
+        "value": "Type the company's RUC exactly to confirm the move to the SRI production environment."
+    },
+    {
+        "key": "E-BO-017",
+        "value": "The company has no valid RUC, so it cannot issue in the SRI production environment."
+    },
+    {
+        "key": "billing.note.error.environment_mismatch",
+        "value": "The invoice was issued in another SRI environment. You can only issue notes on invoices from the company's current environment."
+    },
+    {
+        "key": "billing.document.email.error.test_environment",
+        "value": "This document was issued in the SRI test environment and has no tax validity, so it is not emailed."
+    },
+    {
+        "key": "billing.readiness.environment.test.switch",
+        "value": "To issue documents with tax validity, ask Pengi support to move you to the production environment."
+    },
+    {
+        "key": "backoffice.company.sri_environment.update.success",
+        "value": "SRI environment updated."
+    },
+    {
+        "key": "backoffice.company.sri_environment.error.confirmation",
+        "value": "The RUC typed does not match the company's."
+    },
+    {
+        "key": "backoffice.company.sri_environment.error.no_ruc",
+        "value": "The company has no valid RUC. It must be entered in its SRI settings before moving to production."
+    },
+    {
+        "key": "backoffice.companies.sri_environment.title",
+        "value": "SRI environment"
+    },
+    {
+        "key": "backoffice.companies.sri_environment.description",
+        "value": "The environment the company's new documents are issued in. Documents already created keep theirs, and test and production are numbered separately."
+    },
+    {
+        "key": "backoffice.companies.sri_environment.test",
+        "value": "Test"
+    },
+    {
+        "key": "backoffice.companies.sri_environment.prod",
+        "value": "Production"
+    },
+    {
+        "key": "backoffice.companies.sri_environment.switch.prod",
+        "value": "Move to production"
+    },
+    {
+        "key": "backoffice.companies.sri_environment.switch.test",
+        "value": "Back to test"
+    },
+    {
+        "key": "backoffice.companies.sri_environment.confirm.prod.title",
+        "value": "Move to production?"
+    },
+    {
+        "key": "backoffice.companies.sri_environment.confirm.prod.description",
+        "value": "From now on, new documents of {name} will be sent to the SRI production environment and will have tax validity. Drafts created in test stay in test. To confirm, type the company's RUC."
+    },
+    {
+        "key": "backoffice.companies.sri_environment.confirm.test.title",
+        "value": "Back to the test environment?"
+    },
+    {
+        "key": "backoffice.companies.sri_environment.confirm.test.description",
+        "value": "New documents of {name} will be issued in test, with no tax validity. Production documents already issued do not change."
+    },
+    {
+        "key": "backoffice.companies.sri_environment.confirm.ruc",
+        "value": "Company RUC"
+    },
+    {
+        "key": "billing.sri_document.error.signature_wrong_password",
+        "value": "The password does not match the electronic signature. Upload the P12 file again with its correct password in Settings and retry."
+    },
+    {
+        "key": "billing.sri_document.error.signature_corrupt",
+        "value": "The electronic signature file is damaged or is not a P12 file. Download the signature again from your certification authority, upload it in Settings and retry."
+    },
+    {
+        "key": "billing.sri_document.error.signature_key_mismatch",
+        "value": "The P12 file does not contain the private key of your certificate. Ask your certification authority for the complete file, upload it in Settings and retry."
+    },
+    {
+        "key": "billing.sri_document.error.signature_not_yet_valid",
+        "value": "The electronic signature is not valid yet. Retry from its start date or upload another signature in Settings."
+    },
+    {
+        "key": "billing.sri_document.error.final_consumer_limit",
+        "value": "An invoice to Consumidor Final cannot exceed USD 50. Record the ID (cédula, RUC or passport) of this invoice's patient or customer and retry: it will be resent in their name with the same number."
+    },
+    {
+        "key": "billing.sri_document.error.final_consumer_note",
+        "value": "The SRI does not accept credit or debit notes to Consumidor Final. This document cannot be issued."
+    },
+    {
+        "key": "billing.sri_document.error.invalid_buyer_id",
+        "value": "The buyer's ID has 10 digits but is not a valid cédula. Correct the patient's ID (or record it as a passport) and retry."
+    },
+    {
+        "key": "billing.sri_document.error.authorization_overdue",
+        "value": "The SRI received this document more than 24 hours ago and has not answered yet. It is still checked every hour; do not issue it again. If this continues, look the document up on the SRI portal with its access key."
+    },
+    {
+        "key": "billing.sri_document.error.sri.35",
+        "value": "The SRI rejected the document's structure (error 35). This is not data you need to correct: contact support with the document number."
+    },
+    {
+        "key": "billing.sri_document.error.sri.39",
+        "value": "The SRI rejected the electronic signature (error 39). Check that the signature is valid and issued to the company's RUC, upload it again in Settings and retry."
+    },
+    {
+        "key": "billing.sri_document.error.sri.43",
+        "value": "The SRI already has this access key registered (error 43). Retry to check its authorization; do not issue a new document."
+    },
+    {
+        "key": "billing.sri_document.error.sri.45",
+        "value": "The SRI already has this document number registered (error 45). Check the establishment and emission point in Settings and, if the number was used in another system, contact support."
+    },
+    {
+        "key": "billing.sri_document.error.sri.52",
+        "value": "The SRI found differences in the document's amounts (error 52). Check prices, discounts and taxes of each line; if they are correct, contact support."
+    },
+    {
+        "key": "billing.sri_document.error.sri.56",
+        "value": "The SRI reports the establishment as closed (error 56). Check at the SRI that the establishment is open, or set an active one in Settings, and issue a new document."
+    },
+    {
+        "key": "billing.sri_document.error.sri.63",
+        "value": "The SRI reports the RUC as closed or suspended (error 63). Settle the situation with the SRI before retrying."
+    },
+    {
+        "key": "billing.sri_document.error.sri.65",
+        "value": "The issue date is outside the period the SRI accepts (error 65). Issue a new document dated today."
+    },
+    {
+        "key": "billing.sri_document.error.sri.69",
+        "value": "The SRI rejected the buyer's identification (error 69). A sale to Consumidor Final cannot exceed USD 50: record the ID of this invoice's patient or customer and retry."
+    },
+    {
+        "key": "billing.sri_document.error.sri.70",
+        "value": "The SRI is still processing this document (error 70). Wait for its answer; it is checked automatically, do not issue it again."
+    },
+    {
+        "key": "billing.invoice.error.invalid_buyer_id",
+        "value": "The patient's ID has 10 digits but is not a valid cédula. Correct it (or record it as a passport) before invoicing."
+    },
+    {
+        "key": "billing.note.error.final_consumer",
+        "value": "The SRI does not accept credit or debit notes to Consumidor Final."
+    },
+    {
+        "key": "tenant.sri_info.tax_id.invalid",
+        "value": "The RUC is not valid. Check that it has 13 digits, ends in 001 and, for a natural person, matches a valid cédula."
+    },
+    {
+        "key": "E-BILL-040",
+        "value": "The patient's ID has 10 digits but is not a valid cédula."
+    },
+    {
+        "key": "E-BILL-041",
+        "value": "Credit and debit notes cannot be issued for an invoice to Consumidor Final."
+    },
+    {
+        "key": "E-TEN-010",
+        "value": "The RUC is not valid."
+    },
+    {
+        "key": "billing.status.validated.detail.title",
+        "value": "Authorization pending"
     }
 ]

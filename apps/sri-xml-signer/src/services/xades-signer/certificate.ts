@@ -1,4 +1,5 @@
 import forge from "node-forge";
+import { CertificateError } from "./certificate-error";
 
 export interface CertificateData {
 	privateKeyPem: string;
@@ -144,56 +145,121 @@ function resolveIssuerName(cert: forge.pki.Certificate, friendlyName: string): s
 	return strategy.getIssuerName(cert);
 }
 
-export function extractCertificateData(p12Buffer: Buffer, password: string): CertificateData {
-	// node-forge's PKCS12 typings (@types/node-forge) are loosely/inconsistently
-	// typed across versions — using `any` here for the raw ASN.1/PKCS12 bag
-	// structures is deliberate, not a shortcut; forge.pki.Certificate and
-	// forge.jsbn.BigInteger (used below) are the well-typed, stable parts of
-	// the surface and keep their real types.
-	// biome-ignore lint/suspicious/noExplicitAny: forge's PKCS12 bag types are unreliable across @types/node-forge versions
-	let p12: any;
+// node-forge's PKCS12 typings (@types/node-forge) are loosely/inconsistently
+// typed across versions — using `any` for the raw ASN.1/PKCS12 bag structures
+// is deliberate, not a shortcut; forge.pki.Certificate and
+// forge.jsbn.BigInteger are the well-typed, stable parts of the surface and
+// keep their real types.
+// biome-ignore lint/suspicious/noExplicitAny: forge's PKCS12 bag types are unreliable across @types/node-forge versions
+type Bag = any;
+
+/** Opens the P12, telling a corrupt file from a wrong password. */
+// biome-ignore lint/suspicious/noExplicitAny: forge's PKCS12 bag types are unreliable across @types/node-forge versions
+function openP12(p12Buffer: Buffer, password: string): any {
+	let p12Asn1: forge.asn1.Asn1;
 	try {
-		// Cast to `any` here (rather than letting TS's control-flow analysis
-		// narrow `p12` to forge's real PKCS12 return type) — that narrowed
-		// type has an unreliable/inconsistent shape across @types/node-forge
-		// versions and causes spurious implicit-any errors further down.
-		const p12Asn1 = forge.asn1.fromDer(forge.util.createBuffer(p12Buffer.toString("binary")));
-		p12 = forge.pkcs12.pkcs12FromAsn1(p12Asn1, password) as any;
+		p12Asn1 = forge.asn1.fromDer(forge.util.createBuffer(p12Buffer.toString("binary")));
 	} catch (err) {
-		// `es2016` (this project's tsconfig target) predates the ES2022
-		// `Error(message, { cause })` constructor overload, so the cause is
-		// attached as a plain property instead of via the constructor arg.
-		const error = new Error("Invalid P12 file or password") as Error & { cause?: unknown };
-		error.cause = err;
-		throw error;
+		throw new CertificateError("P12_CORRUPT", "The file is not a readable P12 (PKCS#12)", err);
+	}
+	try {
+		return forge.pkcs12.pkcs12FromAsn1(p12Asn1, password);
+	} catch (err) {
+		// forge: "PKCS#12 MAC could not be verified. Invalid password?"; a
+		// file without MAC fails decrypting its bags with the wrong password.
+		const message = err instanceof Error ? err.message : String(err);
+		if (/MAC|password|decrypt/i.test(message)) {
+			throw new CertificateError("P12_PASSWORD", "The password does not open the P12", err);
+		}
+		throw new CertificateError("P12_CORRUPT", "The P12 file is damaged", err);
+	}
+}
+
+// localKeyId of a bag (binary string), "" if absent.
+const localKeyId = (bag: Bag): string => bag?.attributes?.localKeyId?.[0] ?? "";
+
+const sameModulus = (key: forge.pki.rsa.PrivateKey, cert: forge.pki.Certificate): boolean =>
+	(cert.publicKey as forge.pki.rsa.PublicKey | undefined)?.n?.equals(key.n) ?? false;
+
+/**
+ * The private key and its own certificate. PKCS#12 pairs them by localKeyId;
+ * the certificate's modulus must also be the key's (a P12 with several keys,
+ * or an intermediate CA listed first, would otherwise sign with one key and
+ * embed another's certificate: SRI error 39). Without a localKeyId match,
+ * pairs are found by modulus. Among several pairs, the certificate with the
+ * most extensions wins (the leaf over CA certificates, osodreamer's
+ * heuristic).
+ */
+function pairKeyAndCertificate(
+	keyBags: Bag[],
+	certBags: Bag[],
+): { key: forge.pki.rsa.PrivateKey; cert: forge.pki.Certificate } {
+	const pairs: { key: forge.pki.rsa.PrivateKey; cert: forge.pki.Certificate }[] = [];
+	for (const keyBag of keyBags) {
+		const key = keyBag?.key as forge.pki.rsa.PrivateKey | undefined;
+		if (!key?.n) continue;
+		const id = localKeyId(keyBag);
+		const matching = (bags: Bag[]) => bags.filter((c) => c.cert && sameModulus(key, c.cert));
+		// A localKeyId on the wrong certificate (seen in files written by
+		// some tools) falls back to every certificate of the file.
+		const byId = id ? matching(certBags.filter((c) => localKeyId(c) === id)) : [];
+		for (const certBag of byId.length > 0 ? byId : matching(certBags)) {
+			pairs.push({ key, cert: certBag.cert });
+		}
+	}
+	if (pairs.length === 0) {
+		throw new CertificateError(
+			"P12_KEY_MISMATCH",
+			"The P12 has no private key matching one of its certificates",
+		);
+	}
+	return pairs.reduce((prev, current) =>
+		(current.cert.extensions?.length ?? 0) > (prev.cert.extensions?.length ?? 0) ? current : prev,
+	);
+}
+
+export function extractCertificateData(
+	p12Buffer: Buffer,
+	password: string,
+	now: Date = new Date(),
+): CertificateData {
+	const p12 = openP12(p12Buffer, password);
+
+	const keyBags: Bag[] = [
+		...(p12.getBags({ bagType: forge.pki.oids.pkcs8ShroudedKeyBag })[
+			forge.pki.oids.pkcs8ShroudedKeyBag
+		] ?? []),
+		...(p12.getBags({ bagType: forge.pki.oids.keyBag })[forge.pki.oids.keyBag] ?? []),
+	];
+	const certBagList: Bag[] =
+		p12.getBags({ bagType: forge.pki.oids.certBag })[forge.pki.oids.certBag] ?? [];
+	if (keyBags.length === 0 || certBagList.length === 0) {
+		throw new CertificateError(
+			"P12_KEY_MISMATCH",
+			"The P12 file is missing a private key or certificate",
+		);
 	}
 
-	// biome-ignore lint/suspicious/noExplicitAny: forge's PKCS12 bag types are unreliable across @types/node-forge versions
-	const keyBags: any = p12.getBags({ bagType: forge.pki.oids.pkcs8ShroudedKeyBag });
-	// biome-ignore lint/suspicious/noExplicitAny: forge's PKCS12 bag types are unreliable across @types/node-forge versions
-	const certBags: any = p12.getBags({ bagType: forge.pki.oids.certBag });
-	const keyBag = keyBags[forge.pki.oids.pkcs8ShroudedKeyBag]?.[0];
-	// biome-ignore lint/suspicious/noExplicitAny: forge's PKCS12 bag types are unreliable across @types/node-forge versions
-	const certBagList: any[] = certBags[forge.pki.oids.certBag];
-	if (!keyBag?.key || !certBagList?.length) {
-		throw new Error("P12 file is missing a private key or certificate");
-	}
-	const privateKey = keyBag.key as forge.pki.rsa.PrivateKey;
-
+	// Unchanged on purpose: it picks the issuer DN format (CA_STRATEGIES), and
+	// a different DN breaks signatures that work today.
 	const friendlyName =
 		certBagList[1]?.attributes?.friendlyName?.[0] ??
 		certBagList[0]?.cert?.issuer.attributes[2]?.value ??
 		"";
 
-	// The "main" certificate is the one with the most extensions (matches
-	// osodreamer's heuristic — P12 chains commonly include intermediate CA
-	// certs alongside the leaf cert; the leaf has the most extensions).
-	const mainCertBag = certBagList.reduce((prev, current) =>
-		(current.cert?.extensions.length ?? 0) > (prev.cert?.extensions.length ?? 0) ? current : prev,
-	);
-	const certificate = mainCertBag.cert;
-	if (!certificate) {
-		throw new Error("P12 file's certificate bag has no certificate");
+	const { key: privateKey, cert: certificate } = pairKeyAndCertificate(keyBags, certBagList);
+
+	if (now < certificate.validity.notBefore) {
+		throw new CertificateError(
+			"P12_NOT_YET_VALID",
+			`The certificate is valid from ${certificate.validity.notBefore.toISOString()}`,
+		);
+	}
+	if (now > certificate.validity.notAfter) {
+		throw new CertificateError(
+			"P12_EXPIRED",
+			`The certificate expired on ${certificate.validity.notAfter.toISOString()}`,
+		);
 	}
 
 	const certificateX509Der = forge.asn1.toDer(forge.pki.certificateToAsn1(certificate));

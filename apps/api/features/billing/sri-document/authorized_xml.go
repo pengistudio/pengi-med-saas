@@ -47,7 +47,7 @@ func (l *Lifecycle) AuthorizedXML(kind Kind, tenantID uint, accessKey string) ([
 	}
 	// The key says which ambiente issued it: a document from pruebas is
 	// queried there even after the tenant moved to producción.
-	sriEnv := accessKeyEnv(accessKey, l.sriEnv)
+	sriEnv := accessKeyEnv(accessKey, "1")
 	auth, err := l.gateway.QueryAuthorization(accessKey, sriEnv)
 	if err != nil {
 		return nil, fmt.Errorf("query SRI authorization: %w", err)
@@ -69,12 +69,12 @@ func (l *Lifecycle) AuthorizedXML(kind Kind, tenantID uint, accessKey string) ([
 
 // storeAuthorizedXML builds and stores the authorized XML of a document the SRI
 // just authorized.
-func (l *Lifecycle) storeAuthorizedXML(kind Kind, tenantID uint, accessKey string, auth Authorization) error {
+func (l *Lifecycle) storeAuthorizedXML(kind Kind, tenantID uint, accessKey string, auth Authorization, sriEnv string) error {
 	signed, err := l.docs.Files.Read(tenantID, signedXMLName(kind, accessKey))
 	if err != nil {
 		return fmt.Errorf("read signed XML: %w", err)
 	}
-	data, err := buildAuthorizedXML(auth, string(signed), accessKey, l.sriEnv)
+	data, err := buildAuthorizedXML(auth, string(signed), accessKey, accessKeyEnv(accessKey, sriEnv))
 	if err != nil {
 		return err
 	}

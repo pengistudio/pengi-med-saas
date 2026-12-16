@@ -48,8 +48,10 @@ type Authorization struct {
 	Status AuthorizationStatus
 	// AuthorizedAt is the SRI's fechaAutorizacion; set only when Authorized.
 	AuthorizedAt time.Time
-	// Message is the SRI's reason; set only when NotAuthorized.
-	Message string
+	// Message is the SRI's reason (every mensaje) and Identifiers their
+	// identificadores, in order; set only when NotAuthorized.
+	Message     string
+	Identifiers []string
 
 	// The rest is set only when Authorized: what the SRI's <autorizacion>
 	// carries, to rebuild the authorized XML (see buildAuthorizedXML).

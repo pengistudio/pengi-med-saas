@@ -37,7 +37,8 @@ const GROUPS: HubGroup[] = [
 			{
 				titleKey: "dashboard.billing.settings",
 				href: "/billing/settings",
-				permission: PERMISSIONS.BILLING.PERMISSION_READ_BILLING,
+				// Same permission as the route: only who may change the signature.
+				permission: PERMISSIONS.BILLING.PERMISSION_MANAGE_SRI_SETTINGS,
 				feature: "billing",
 			},
 		],

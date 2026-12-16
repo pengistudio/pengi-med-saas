@@ -79,7 +79,7 @@ func TestCreateDebitNote_RequiresAuthorizedInvoice(t *testing.T) {
 	payload := billing_dto.CreateDebitNoteDTO{
 		InvoiceID: invoice.ID,
 		Motives: []billing_dto.CreateDebitNoteMotive{
-			{Reason: "Interés por mora", Value: 10.0, TaxCode: "2", TaxPercentageCode: "2", TaxRate: 0.12},
+			{Reason: "Interés por mora", Value: 10.0, TaxCode: "2", TaxPercentageCode: "2", TaxRate: f64(0.12)},
 		},
 	}
 	body, _ := json.Marshal(payload)
@@ -103,7 +103,7 @@ func TestCreateDebitNote_Success(t *testing.T) {
 	payload := billing_dto.CreateDebitNoteDTO{
 		InvoiceID: invoice.ID,
 		Motives: []billing_dto.CreateDebitNoteMotive{
-			{Reason: "Interés por mora", Value: 10.0, TaxCode: "2", TaxPercentageCode: "2", TaxRate: 0.12},
+			{Reason: "Interés por mora", Value: 10.0, TaxCode: "2", TaxPercentageCode: "2", TaxRate: f64(0.12)},
 		},
 	}
 	body, _ := json.Marshal(payload)
@@ -133,5 +133,13 @@ func TestCreateDebitNote_Success(t *testing.T) {
 	expectedTotal := 10.0 + 10.0*0.12
 	if debitNote.Total != expectedTotal {
 		t.Errorf("expected total %f, got %f", expectedTotal, debitNote.Total)
+	}
+	// Born a draft, like an invoice: nothing sends it until the user does.
+	var stored billing_models.DebitNote
+	if err := db.First(&stored, debitNote.ID).Error; err != nil {
+		t.Fatal(err)
+	}
+	if debitNote.Status != billing_models.InvoiceStatusDraft || stored.Status != billing_models.InvoiceStatusDraft {
+		t.Errorf("status = %q (stored %q), want draft", debitNote.Status, stored.Status)
 	}
 }

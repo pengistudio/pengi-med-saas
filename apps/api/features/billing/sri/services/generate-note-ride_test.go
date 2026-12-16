@@ -39,7 +39,7 @@ func testRideTenant() tenantRideFixture {
 	tenantObj := testTenant()
 	tenantObj.AccountingObliged = true
 	rimpe := "CONTRIBUYENTE RÉGIMEN RIMPE"
-	agent := "NAC-DNCRASC20-00000001"
+	agent := "00000001" // printed as stored in the XML: no leading zeros
 	special := "12345"
 	tenantObj.RimpeTaxpayer = &rimpe
 	tenantObj.WithholdingAgent = &agent
@@ -71,8 +71,10 @@ func assertContains(t *testing.T, out string, want ...string) {
 func TestBuildCreditNoteRideData_AndRenderTemplate(t *testing.T) {
 	fx := testRideTenant()
 	key := testCreditNoteKey
-	authorizedAt := time.Date(2026, 9, 16, 9, 15, 42, 0, time.UTC)
+	// RIDE dates are Ecuador's (America/Guayaquil), whatever the instant's zone.
+	authorizedAt := time.Date(2026, 9, 16, 9, 15, 42, 0, sriLocation).UTC()
 	creditNote := billing_models.CreditNote{
+		SriIssue:          billing_models.SriIssue{SriEnvironment: "prod"},
 		AccessKey:         &key,
 		AuthorizedAt:      &authorizedAt,
 		IssueDate:         time.Date(2026, 9, 16, 9, 0, 0, 0, time.UTC),
@@ -89,7 +91,7 @@ func TestBuildCreditNoteRideData_AndRenderTemplate(t *testing.T) {
 		},
 	}
 
-	data, err := buildCreditNoteRideData(creditNote, map[uint]string{7: "ECO-01"}, fx.tenant, "Sucursal Norte", "2")
+	data, err := buildCreditNoteRideData(creditNote, map[uint]string{7: "ECO-01"}, fx.tenant, "Sucursal Norte")
 	if err != nil {
 		t.Fatalf("buildCreditNoteRideData: %v", err)
 	}
@@ -105,7 +107,7 @@ func TestBuildCreditNoteRideData_AndRenderTemplate(t *testing.T) {
 		"NOTA DE CRÉDITO", "R.U.C.: 1790000000001", "N.º 001-002-000000005",
 		"Número de autorización", key, "16/09/2026 09:15:42", "AMBIENTE: PRODUCCIÓN", "EMISIÓN: NORMAL",
 		"Obligado a llevar contabilidad: SI", "Contribuyente especial N.º: 12345",
-		"Agente de retención, resolución N.º NAC-DNCRASC20-00000001", "CONTRIBUYENTE RÉGIMEN RIMPE",
+		"Agente de retención, resolución N.º 1", "CONTRIBUYENTE RÉGIMEN RIMPE",
 		"Dir. Sucursal: Sucursal Norte",
 		"Juan Perez", "1710000000", "Fecha de emisión: 16/09/2026",
 		"FACTURA 001-002-000000123", "Fecha de emisión (Comprobante a modificar): 15/09/2026",
@@ -136,7 +138,7 @@ func TestBuildDebitNoteRideData_AndRenderTemplate(t *testing.T) {
 		},
 	}
 
-	data, err := buildDebitNoteRideData(debitNote, fx.tenant, "Sucursal Norte", "1")
+	data, err := buildDebitNoteRideData(debitNote, fx.tenant, "Sucursal Norte")
 	if err != nil {
 		t.Fatalf("buildDebitNoteRideData: %v", err)
 	}
@@ -163,7 +165,7 @@ func TestNoteRideData_ConsumidorFinalAndPlainTenant(t *testing.T) {
 	invoice.PatientID, invoice.Patient, invoice.PaymentMethod = nil, nil, ""
 	debitNote := billing_models.DebitNote{AccessKey: &key, IssueDate: time.Now(), Invoice: invoice}
 
-	data, err := buildDebitNoteRideData(debitNote, testTenant(), "Dir", "1")
+	data, err := buildDebitNoteRideData(debitNote, testTenant(), "Dir")
 	if err != nil {
 		t.Fatalf("buildDebitNoteRideData: %v", err)
 	}
@@ -180,10 +182,10 @@ func TestNoteRideData_ConsumidorFinalAndPlainTenant(t *testing.T) {
 }
 
 func TestNoteRideData_RequiresAccessKey(t *testing.T) {
-	if _, err := buildCreditNoteRideData(billing_models.CreditNote{}, nil, testTenant(), "Dir", "1"); err == nil {
+	if _, err := buildCreditNoteRideData(billing_models.CreditNote{}, nil, testTenant(), "Dir"); err == nil {
 		t.Error("credit note without access key: expected error")
 	}
-	if _, err := buildDebitNoteRideData(billing_models.DebitNote{}, testTenant(), "Dir", "1"); err == nil {
+	if _, err := buildDebitNoteRideData(billing_models.DebitNote{}, testTenant(), "Dir"); err == nil {
 		t.Error("debit note without access key: expected error")
 	}
 }

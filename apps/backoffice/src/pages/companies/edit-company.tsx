@@ -14,6 +14,7 @@ import {
 import { useNavigate, useParams } from "react-router";
 import z from "zod";
 import { companies } from "@/api/company-service";
+import { SriEnvironmentCard } from "@/components/features/companies/sri-environment-card";
 import { ResourceEditPage, useResourceItem } from "@/lib/resource";
 
 const formSchema = z.object({
@@ -89,6 +90,11 @@ const EditCompany = () => {
 						</Card>
 					)}
 				</Form>
+				{item && (
+					<div className="mt-6">
+						<SriEnvironmentCard key={item.ID} company={item} />
+					</div>
+				)}
 			</div>
 		</ResourceEditPage>
 	);

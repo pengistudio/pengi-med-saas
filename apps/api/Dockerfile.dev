@@ -3,6 +3,9 @@ FROM golang:1.27.3-alpine
 
 WORKDIR /app
 
+# xmllint: the SRI XSD contract tests (`just tests-api`) run inside this container
+RUN apk add --no-cache libxml2-utils
+
 # Instalar 'air' para hot-reloading
 RUN go install github.com/air-verse/air@latest
 

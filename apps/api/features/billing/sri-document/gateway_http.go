@@ -6,6 +6,8 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -29,6 +31,14 @@ func (g *HTTPGateway) Sign(p12 []byte, password string, xml string) (string, err
 		if isTransport(err) {
 			return "", fmt.Errorf("%w: %w", ErrUnreachable, err)
 		}
+		// A cause the user must fix (wrong password, corrupt or expired P12):
+		// never retried, shown with its own message.
+		var signerErr *utils.SignerError
+		if errors.As(err, &signerErr) {
+			if _, ok := signerErrorCodes[signerErr.Code]; ok {
+				return "", &SigningError{Code: signerErr.Code, Message: signerErr.Message}
+			}
+		}
 		return "", err
 	}
 	return resp.XML, nil
@@ -40,15 +50,18 @@ func (g *HTTPGateway) SubmitForReception(signedXML string, sriEnv string) error 
 		return nil
 	}
 	msg := err.Error()
+	ids := sriIdentifiers(err)
 	switch {
 	case isTransport(err):
 		return fmt.Errorf("%w: %w", ErrUnreachable, err)
 	// The SRI already has this comprobante from an earlier attempt: same access
-	// key (ID 43) or same sequential (ID 45). Both mean it was received.
-	case isSriVerdict(msg) && (strings.Contains(msg, "(ID 43)") || strings.Contains(msg, "(ID 45)")):
+	// key (ID 43) or same sequential (ID 45). Both mean it was received. So
+	// does a key still in processing (ID 70): it is never resent, only its
+	// authorization queried (ADR 0001). Any mensaje of the array counts.
+	case isSriVerdict(msg) && (hasIdentifier(ids, "43") || hasIdentifier(ids, "45") || hasIdentifier(ids, "70")):
 		return nil
 	case isSriVerdict(msg):
-		return &Rejection{Message: msg}
+		return &Rejection{Message: msg, Identifiers: ids}
 	default:
 		// No verdict from the SRI: its reception service could not be reached.
 		return fmt.Errorf("%w: %w", ErrUnreachable, err)
@@ -66,7 +79,7 @@ func (g *HTTPGateway) QueryAuthorization(accessKey string, sriEnv string) (Autho
 	case isTransport(err):
 		return Authorization{}, fmt.Errorf("%w: %w", ErrUnreachable, err)
 	case isSriVerdict(msg), strings.Contains(upper, "NO AUTORIZADO"), strings.Contains(upper, "RECHAZADA"):
-		return Authorization{Status: NotAuthorized, Message: msg}, nil
+		return Authorization{Status: NotAuthorized, Message: msg, Identifiers: sriIdentifiers(err)}, nil
 	// "EN PROCESAMIENTO", or no <autorizacion> yet for this key.
 	case strings.Contains(upper, "EN PROCESAMIENTO"), strings.Contains(upper, "AUTORIZACION"), strings.Contains(upper, "AUTORIZACIÓN"):
 		return Authorization{Status: AuthorizationPending}, nil
@@ -137,6 +150,36 @@ func parseMensajes(raw json.RawMessage) []AuthorizationMessage {
 func isTransport(err error) bool {
 	var urlErr *url.Error
 	return errors.As(err, &urlErr)
+}
+
+// sriIDPattern finds the identificador of each mensaje in the signer's text,
+// "[SRI-ERROR] … (ID nn) - …", one per mensaje.
+var sriIDPattern = regexp.MustCompile(`\(ID (\d+)\)`)
+
+// sriIdentifiers lists the identificadores of an SRI verdict, in order: from
+// the signer's structured mensajes when it sends them, else parsed out of its
+// text (older signers, which only relay the first mensaje).
+func sriIdentifiers(err error) []string {
+	var ids []string
+	var signerErr *utils.SignerError
+	if errors.As(err, &signerErr) {
+		for _, m := range signerErr.Messages {
+			if id := strings.TrimSpace(m.Identifier); id != "" {
+				ids = append(ids, id)
+			}
+		}
+	}
+	if len(ids) > 0 {
+		return ids
+	}
+	for _, m := range sriIDPattern.FindAllStringSubmatch(err.Error(), -1) {
+		ids = append(ids, m[1])
+	}
+	return ids
+}
+
+func hasIdentifier(ids []string, id string) bool {
+	return slices.Contains(ids, id)
 }
 
 // isSriVerdict reports whether a message is a structured SRI response

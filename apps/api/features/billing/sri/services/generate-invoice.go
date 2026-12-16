@@ -2,15 +2,16 @@ package services
 
 import (
 	"crypto/rand"
-	"encoding/xml"
 	"fmt"
-
 	"math/big"
+	"strconv"
+	"strings"
+	"time"
+
+	"pengi-med-saas/core/money"
 	invoice "pengi-med-saas/features/billing/models"
 	invoiceSRI "pengi-med-saas/features/billing/sri"
 	tenant "pengi-med-saas/features/tenants/models"
-	"strconv"
-	"time"
 )
 
 type Invoice = invoice.Invoice
@@ -40,23 +41,6 @@ func Modulo11(input string) string {
 	return strconv.Itoa(mod)
 }
 
-func generateCodigoAuxiliar() string {
-	// Ejemplo: AUX-280525-AB12
-	datePart := time.Now().Format("060102") // YYMMDD
-	randomPart := generateRandomString(4)
-	return fmt.Sprintf("AUX-%s-%s", datePart, randomPart)
-}
-
-func generateRandomString(length int) string {
-	const charset = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-	b := make([]byte, length)
-	_, _ = rand.Read(b)
-	for i := range b {
-		b[i] = charset[int(b[i])%len(charset)]
-	}
-	return string(b)
-}
-
 // GenerateAccessKey genera la clave de acceso para el SRI. Es genérica a
 // cualquier tipo de comprobante (factura, nota de crédito, nota de débito, ...) —
 // solo depende del código de documento SRI, no de qué struct de Go lo representa.
@@ -67,9 +51,9 @@ func GenerateAccessKey(issueDate time.Time, documentCode string, ruc string, est
 		return "", fmt.Errorf("failed to generate random access key: %w", err)
 	}
 
-	result := int(n.Int64() + 10000000)  // Asegura que tenga 8 dígitos
-	date := issueDate.Format("02012006") // ddmmaaaa
-	randomCode := strconv.Itoa(result)   // Puedes generar uno aleatorio de 8 dígitos
+	result := int(n.Int64() + 10000000)                  // Asegura que tenga 8 dígitos
+	date := issueDate.In(sriLocation).Format("02012006") // ddmmaaaa, día de Ecuador (= fechaEmision)
+	randomCode := strconv.Itoa(result)                   // Puedes generar uno aleatorio de 8 dígitos
 
 	base := date + documentCode + ruc + sriEnv + establishmentCode + emissionCode + sequential + randomCode + emissionType
 	verifier := Modulo11(base)
@@ -77,33 +61,27 @@ func GenerateAccessKey(issueDate time.Time, documentCode string, ruc string, est
 	return base + verifier, nil // total: 49 caracteres
 }
 
-// Helper function to parse date in DD/MM/YYYY format
-func ParseDateFromDDMMYYYY(dateString string) (time.Time, error) {
-	layout := "02/01/2006"
-	date, err := time.Parse(layout, dateString)
-	if err != nil {
-		return time.Time{}, fmt.Errorf("invalid date format or value. Expected format: DD/MM/YYYY")
-	}
-	return date, nil
-}
-
-// ReorderTaxInfo function to reorder fields as per Go struct
-func reorderTaxInfo(invoice Invoice, accessKey string, tenantObj tenant.Tenant, establishmentCode string, emissionCode string, sriEnv string) invoiceSRI.TaxInfo {
+// buildTaxInfo builds the infoTributaria shared by every comprobante. Blank
+// optional fields are left out (an empty element violates the XSD minLength).
+// The issuer legends go through the same normalization as the settings
+// handler: a stored value that is not valid (data older than DB20261215_1) is
+// left out rather than breaking the emission. regimenMicroempresas is never
+// emitted.
+func buildTaxInfo(emissionType string, documentCode string, sequential string, accessKey string, tenantObj tenant.Tenant, establishmentCode string, emissionCode string, sriEnv string) invoiceSRI.TaxInfo {
 	return invoiceSRI.TaxInfo{
-		Environment:           sriEnv,
-		EmissionType:          invoice.EmissionType,
-		CorporateName:         tenantObj.CorporateName,
-		TradeName:             tenantObj.TradeName,
-		TaxID:                 tenantObj.TaxID,
-		AccessKey:             accessKey,
-		DocumentCode:          invoice.DocumentCode,
-		Establishment:         establishmentCode,
-		EmissionPoint:         emissionCode,
-		Sequential:            invoice.Sequential,
-		HeadquartersAddress:   tenantObj.Address,
-		MicroenterpriseRegime: tenantObj.MicroenterpriseRegime,
-		WithholdingAgent:      tenantObj.WithholdingAgent,
-		RimpeTaxpayer:         tenantObj.RimpeTaxpayer,
+		Environment:         sriEnv,
+		EmissionType:        emissionType,
+		CorporateName:       SRIText(tenantObj.CorporateName),
+		TradeName:           SRIText(tenantObj.TradeName),
+		TaxID:               tenantObj.TaxID,
+		AccessKey:           accessKey,
+		DocumentCode:        documentCode,
+		Establishment:       establishmentCode,
+		EmissionPoint:       emissionCode,
+		Sequential:          sequential,
+		HeadquartersAddress: SRIText(tenantObj.Address),
+		WithholdingAgent:    nilIfBlank(tenantObj.SriWithholdingAgent()),
+		RimpeTaxpayer:       nilIfBlank(tenantObj.SriRimpeTaxpayer()),
 	}
 }
 
@@ -116,187 +94,98 @@ func findProduct(id uint, services []CatalogItem) *CatalogItem {
 	return nil
 }
 
-func reorderDetails(invoice Invoice, services []CatalogItem) invoiceSRI.Details {
+// reorderDetails builds the <detalle> list from the computed line amounts; an
+// item whose product is not in services, or without a tax code, is an error
+// (a factura without detalles, or with an empty <codigo>, fails the XSD).
+func reorderDetails(invoice Invoice, services []CatalogItem, amounts DocumentAmounts) (invoiceSRI.Details, error) {
 	var details []invoiceSRI.Detail
-	for _, item := range invoice.Items {
-
-		var tax []invoiceSRI.Tax
-		tax = append(tax, invoiceSRI.Tax{
-
-			Code:           item.TaxCode,
-			CodePercentage: item.TaxPercentage,
-			Tariff:         fmt.Sprintf("%.2f", item.TaxRate*100),
-			TaxableBase:    fmt.Sprintf("%.2f", item.Subtotal),
-			Value:          fmt.Sprintf("%.2f", item.Subtotal*item.TaxRate),
+	for i, item := range invoice.Items {
+		product := findProduct(uint(item.ProductID), services)
+		if product == nil {
+			return invoiceSRI.Details{}, fmt.Errorf("invoice item %q: product %d not found", item.Description, item.ProductID)
+		}
+		if err := checkLineTax("invoice", item.Description, item.TaxCode, item.TaxPercentage); err != nil {
+			return invoiceSRI.Details{}, err
+		}
+		line := amounts.Lines[i]
+		details = append(details, invoiceSRI.Detail{
+			MainCode:             SRICode(product.SKU),
+			Description:          SRIText(item.Description),
+			Quantity:             money.FormatMicros(line.QuantityMicros),
+			UnitPrice:            money.FormatMicros(line.UnitPriceMicros),
+			Discount:             money.Format(line.Discount),
+			TotalPriceWithoutTax: money.Format(line.Subtotal),
+			Taxes:                invoiceSRI.Taxes{Taxes: lineTaxesXML(line.Taxes)},
 		})
-
-		iceTax := invoiceSRI.Tax{
-			Code:           item.IceTaxCode,
-			CodePercentage: item.IceTaxPercentage,
-			Tariff:         fmt.Sprintf("%.2f", item.IceTax*100),
-			TaxableBase:    fmt.Sprintf("%.2f", item.Subtotal),
-			Value:          fmt.Sprintf("%.2f", item.Subtotal*item.IceTax),
-		}
-
-		if item.IceTaxCode != "" && item.IceTaxCode != "3000" {
-			tax = append(tax, iceTax)
-		}
-
-		mainCode := findProduct(uint(item.ProductID), services)
-		if mainCode == nil {
-			return invoiceSRI.Details{}
-		}
-
-		SecondaryCode := generateCodigoAuxiliar()
-
-		detail := invoiceSRI.Detail{
-			MainCode:             mainCode.SKU,
-			SecondaryCode:        SecondaryCode,
-			Description:          item.Description,
-			Quantity:             fmt.Sprintf("%.2f", item.Quantity),
-			UnitPrice:            fmt.Sprintf("%.2f", item.UnitPrice),
-			Discount:             fmt.Sprintf("%.2f", item.Discount),
-			TotalPriceWithoutTax: fmt.Sprintf("%.2f", item.Subtotal),
-			Taxes: invoiceSRI.Taxes{
-				Taxes: tax,
-			},
-		}
-		details = append(details, detail)
 	}
-	return invoiceSRI.Details{
-		Details: details,
-	}
+	return invoiceSRI.Details{Details: details}, nil
 }
 
-func reorderInvoiceInfo(invoice Invoice, tenantObj tenant.Tenant, establishmentAddress string) invoiceSRI.InvoiceInfo {
+func reorderInvoiceInfo(invoice Invoice, tenantObj tenant.Tenant, establishmentAddress string, amounts DocumentAmounts) invoiceSRI.InvoiceInfo {
 	payment := []invoiceSRI.Payment{
 		{
-			PaymentMethod: invoice.PaymentMethod,
-			Total:         fmt.Sprintf("%.2f", invoice.Total),
-			Term:          invoice.Term,
-			TimeUnit:      invoice.TimeUnit,
+			PaymentMethod: paymentMethodOrDefault(invoice.PaymentMethod),
+			Total:         money.Format(amounts.Total),
+			Term:          strings.TrimSpace(invoice.Term),
+			TimeUnit:      strings.TrimSpace(invoice.TimeUnit),
 		},
 	}
 
-	var accountingObliged string
-	if tenantObj.AccountingObliged {
-		accountingObliged = "SI"
-	} else {
-		accountingObliged = "NO"
-	}
-
-	type taxKey struct {
-		Code           string
-		PercentageCode string
-	}
-
-	groupedTaxes := make(map[taxKey]*invoiceSRI.TotalWithTax)
-	var totalDiscount float64
-
-	for _, item := range invoice.Items {
-		// Group Main Tax (e.g. IVA)
-		if item.TaxCode != "" && item.TaxPercentage != "" {
-			key := taxKey{Code: item.TaxCode, PercentageCode: item.TaxPercentage}
-			if _, exists := groupedTaxes[key]; !exists {
-				// Init if not exists
-				rateStr := fmt.Sprintf("%.2f", item.TaxRate*100)
-				groupedTaxes[key] = &invoiceSRI.TotalWithTax{
-					Code:               item.TaxCode,
-					PercentageCode:     item.TaxPercentage,
-					TaxableBase:        "0.00",
-					Value:              "0.00",
-					Rate:               &rateStr,
-					AdditionalDiscount: "0.00",
-				}
-			}
-
-			// Accumulate using floats to prevent precision issues
-			var currentBase, currentValue float64
-			fmt.Sscanf(groupedTaxes[key].TaxableBase, "%f", &currentBase)
-			fmt.Sscanf(groupedTaxes[key].Value, "%f", &currentValue)
-
-			newBase := currentBase + item.Subtotal
-			newValue := currentValue + (item.Subtotal * item.TaxRate)
-
-			groupedTaxes[key].TaxableBase = fmt.Sprintf("%.2f", newBase)
-			groupedTaxes[key].Value = fmt.Sprintf("%.2f", newValue)
-		}
-
-		// Group ICE Tax
-		if item.IceTaxCode != "" && item.IceTaxCode != "3000" && item.IceTaxPercentage != "" {
-			key := taxKey{Code: item.IceTaxCode, PercentageCode: item.IceTaxPercentage}
-			if _, exists := groupedTaxes[key]; !exists {
-				// Init if not exists
-				rateStr := fmt.Sprintf("%.2f", item.IceTax*100)
-				groupedTaxes[key] = &invoiceSRI.TotalWithTax{
-					Code:               item.IceTaxCode,
-					PercentageCode:     item.IceTaxPercentage,
-					TaxableBase:        "0.00",
-					Value:              "0.00",
-					Rate:               &rateStr,
-					AdditionalDiscount: "0.00",
-				}
-			}
-
-			var currentBase, currentValue float64
-			fmt.Sscanf(groupedTaxes[key].TaxableBase, "%f", &currentBase)
-			fmt.Sscanf(groupedTaxes[key].Value, "%f", &currentValue)
-
-			newBase := currentBase + item.Subtotal
-			newValue := currentValue + (item.Subtotal * item.IceTax)
-
-			groupedTaxes[key].TaxableBase = fmt.Sprintf("%.2f", newBase)
-			groupedTaxes[key].Value = fmt.Sprintf("%.2f", newValue)
-		}
-
-		totalDiscount += item.Discount
-	}
-
 	var totalWithTaxes []invoiceSRI.TotalWithTax
-	for _, taxInfo := range groupedTaxes {
-		totalWithTaxes = append(totalWithTaxes, *taxInfo)
+	for _, total := range formatGroups(amounts.Groups) {
+		rate := total.Rate
+		totalWithTaxes = append(totalWithTaxes, invoiceSRI.TotalWithTax{
+			Code:               total.Code,
+			PercentageCode:     total.PercentageCode,
+			AdditionalDiscount: "0.00",
+			TaxableBase:        total.TaxableBase,
+			Rate:               &rate,
+			Value:              total.Value,
+		})
 	}
 
 	buyer := invoiceBuyer("invoice", invoice.ID, invoice)
 
 	return invoiceSRI.InvoiceInfo{
-		IssueDate:               invoice.IssueDate.Format("02/01/2006"),
+		IssueDate:               SRIDate(invoice.IssueDate),
 		BuyerIdentification:     buyer.Identification,
 		BuyerAddress:            buyerAddress(buyer),
 		BuyerIdentificationType: buyer.IdentificationType,
-		BuyerSocialReason:       buyer.Name,
-		EstablishmentAddress:    establishmentAddress,
-		SpecialContributor:      tenantObj.SpecialContributorNumber,
-		AccountingObliged:       accountingObliged,
+		BuyerSocialReason:       SRIText(buyer.Name),
+		EstablishmentAddress:    SRIText(establishmentAddress),
+		SpecialContributor:      optional(tenantObj.SpecialContributorNumber),
+		AccountingObliged:       accountingObliged(tenantObj),
 		Currency:                "DOLAR",
-		TotalAmount:             fmt.Sprintf("%.2f", invoice.Total),
-		TotalWithoutTaxes:       fmt.Sprintf("%.2f", invoice.Subtotal),
+		TotalAmount:             money.Format(amounts.Total),
+		TotalWithoutTaxes:       money.Format(amounts.Subtotal),
 		TotalWithTaxes: invoiceSRI.TotalWithTaxes{
 			TotalTax: totalWithTaxes,
 		},
-		TotalDiscount: fmt.Sprintf("%.2f", totalDiscount),
+		TotalDiscount: money.Format(amounts.Discount),
 		Payments:      invoiceSRI.Payments{Payment: payment},
 	}
 }
 
-// Function to generate the access key
-
-// Function to generate the invoiceSRI XML
+// GenerateInvoiceXml marshals an InvoiceSRI into the XML document sent to the signer.
 func GenerateInvoiceXml(invoiceSRI invoiceSRI.InvoiceSRI) (string, error) {
-	output, err := xml.MarshalIndent(invoiceSRI, "", "  ")
-	if err != nil {
-		return "", err
-	}
-	xmlHeader := `<?xml version="1.0" encoding="UTF-8"?>` + "\n"
-	return xmlHeader + string(output), nil
+	return marshalComprobante(invoiceSRI)
 }
 
 // GenerateInvoice builds the SRI factura for an access key the caller already
 // holds; the key never changes across attempts (see sri-document).
 func GenerateInvoice(invoice Invoice, services []CatalogItem, tenantObj tenant.Tenant, establishmentCode string, emissionCode string, establishmentAddress string, sriEnv string, accessKey string) (*invoiceSRI.InvoiceSRI, error) {
-	infoTributariaData := reorderTaxInfo(invoice, accessKey, tenantObj, establishmentCode, emissionCode, sriEnv)
-	invoiceInfo := reorderInvoiceInfo(invoice, tenantObj, establishmentAddress)
-	invoiceDetails := reorderDetails(invoice, services)
+	infoTributariaData := buildTaxInfo(invoice.EmissionType, invoice.DocumentCode, invoice.Sequential, accessKey, tenantObj, establishmentCode, emissionCode, sriEnv)
+	// Amounts are recomputed from the items' frozen inputs (quantity, unit
+	// price, discount, tax), never read from the stored aggregates.
+	amounts, err := InvoiceAmounts(invoice)
+	if err != nil {
+		return nil, err
+	}
+	invoiceInfo := reorderInvoiceInfo(invoice, tenantObj, establishmentAddress, amounts)
+	invoiceDetails, err := reorderDetails(invoice, services, amounts)
+	if err != nil {
+		return nil, err
+	}
 
 	invoiceSRIObj := &invoiceSRI.InvoiceSRI{
 		ID:          "comprobante",
@@ -307,7 +196,7 @@ func GenerateInvoice(invoice Invoice, services []CatalogItem, tenantObj tenant.T
 		InvoiceInfo: invoiceInfo,
 		Details:     invoiceDetails,
 		// infoAdicional goes last in the XSD; encoding/xml follows field order.
-		AdditionalInfo: xmlAdditionalInfo(invoice, InvoiceBuyer(invoice)),
+		AdditionalInfo: xmlAdditionalInfo(invoice, InvoiceBuyer(invoice), IssueProviderRUC(invoice.SriIssue)),
 	}
 
 	return invoiceSRIObj, nil

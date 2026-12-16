@@ -8,6 +8,7 @@ import {
 	processInvoiceSRI,
 } from "@/api/billing-service";
 import { InvoiceStatusBadge } from "@/components/custom/billing/invoice-status-badge";
+import { invoiceBuyerName } from "@/lib/billing/sri-documents";
 
 const RECENT_LIMIT = 5;
 
@@ -58,9 +59,10 @@ export function RecentInvoicesCard({ canRetry }: { canRetry: boolean }) {
 				) : (
 					<ul className="divide-y">
 						{invoices.map((invoice) => {
-							const patientName = invoice.patient
-								? `${invoice.patient.first_name} ${invoice.patient.last_name}`
-								: textGet("billing.invoice.final_consumer");
+							// The buyer (customer or patient); Consumidor Final only when it is one.
+							const buyerName =
+								invoiceBuyerName(invoice) ||
+								textGet("billing.invoice.final_consumer");
 							const retryable = [
 								"failed",
 								"rejected",
@@ -72,9 +74,7 @@ export function RecentInvoicesCard({ canRetry }: { canRetry: boolean }) {
 									className="flex items-center justify-between gap-3 py-2.5"
 								>
 									<div className="min-w-0 flex-1">
-										<p className="truncate text-sm font-medium">
-											{patientName}
-										</p>
+										<p className="truncate text-sm font-medium">{buyerName}</p>
 										<p className="text-xs text-muted-foreground tabular-nums">
 											{invoiceNumber(invoice)}, {formatDate(invoice.CreatedAt)}
 										</p>

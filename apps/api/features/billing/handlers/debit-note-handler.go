@@ -9,9 +9,11 @@ import (
 
 	"pengi-med-saas/core/envelope"
 	core_errors "pengi-med-saas/core/errors"
+	"pengi-med-saas/core/money"
 	billing_dto "pengi-med-saas/features/billing/dto"
 	billing_models "pengi-med-saas/features/billing/models"
 	sri_document "pengi-med-saas/features/billing/sri-document"
+	sri_services "pengi-med-saas/features/billing/sri/services"
 
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
@@ -48,6 +50,13 @@ func (h *DebitNoteHandler) CreateDebitNote(c *gin.Context) envelope.Response {
 	if invoice.Status != billing_models.InvoiceStatusAuthorized {
 		return envelope.ErrorResponse(http.StatusBadRequest, "billing.debit_note.error.invoice_not_authorized", core_errors.ErrBillingInvoiceNotAuthorized)
 	}
+	if resp := refuseFinalConsumerNote(db, invoice); resp != nil {
+		return *resp
+	}
+	environment, envResp := noteEnvironment(h.db, h.logger, tenantID.(uint), invoice)
+	if envResp != nil {
+		return *envResp
+	}
 
 	debitNote := &billing_models.DebitNote{
 		InvoiceID:         invoice.ID,
@@ -57,29 +66,48 @@ func (h *DebitNoteHandler) CreateDebitNote(c *gin.Context) envelope.Response {
 		Currency:          "DOLAR",
 		DocumentCode:      billing_models.DebitNoteDocumentCode,
 		IssueDate:         time.Now(),
+		SriIssue:          billing_models.SriIssue{SriEnvironment: environment},
+		// Like an invoice: created, never queued, until the user sends it.
+		Status: billing_models.InvoiceStatusDraft,
 	}
 
+	// Each motive's tarifa is derived from its codigoPorcentaje (tabla 17); a
+	// tax_rate the client sends must agree with it. Values are rounded to cents.
 	var motives []billing_models.DebitNoteMotive
-	var subtotalAcc, taxAcc, totalAcc float64
-
 	for _, motiveDTO := range dto.Motives {
-		taxAmount := motiveDTO.Value * motiveDTO.TaxRate
+		reason := sri_services.SRIText(motiveDTO.Reason)
+		if reason == "" {
+			return envelope.ErrorResponse(http.StatusBadRequest, "billing.invoice.error.invalid_payload", core_errors.ErrBillingInvalidRequest)
+		}
+		tax, err := sri_services.ResolveItemTax(motiveDTO.TaxCode, motiveDTO.TaxPercentageCode, "", "", 0)
+		if err != nil {
+			return envelope.ErrorResponse(http.StatusBadRequest, "billing.debit_note.error.invalid_tax", core_errors.ErrBillingInvalidTax)
+		}
+		if motiveDTO.TaxRate != nil && money.RateBasisPoints(*motiveDTO.TaxRate) != money.RateBasisPoints(tax.TaxRate) {
+			return envelope.ErrorResponse(http.StatusBadRequest, "billing.debit_note.error.tax_rate_mismatch", core_errors.ErrBillingDebitNoteTaxRateMismatch)
+		}
+		value := money.Cents(motiveDTO.Value)
+		if value <= 0 {
+			return envelope.ErrorResponse(http.StatusBadRequest, "billing.invoice.error.invalid_payload", core_errors.ErrBillingInvalidRequest)
+		}
 		motives = append(motives, billing_models.DebitNoteMotive{
-			Reason:            motiveDTO.Reason,
-			Value:             motiveDTO.Value,
-			TaxCode:           motiveDTO.TaxCode,
-			TaxPercentageCode: motiveDTO.TaxPercentageCode,
-			TaxRate:           motiveDTO.TaxRate,
+			Reason:            reason,
+			Value:             money.Float(value),
+			TaxCode:           tax.TaxCode,
+			TaxPercentageCode: tax.TaxPercentageCode,
+			TaxRate:           tax.TaxRate,
 		})
-		subtotalAcc += motiveDTO.Value
-		taxAcc += taxAmount
-		totalAcc += motiveDTO.Value + taxAmount
 	}
 
+	// Same calculation as the XML and the RIDE.
+	amounts, amountsErr := sri_services.DebitNoteAmounts(billing_models.DebitNote{Motives: motives})
+	if amountsErr != nil {
+		return envelope.ErrorResponse(http.StatusBadRequest, "billing.debit_note.error.invalid_tax", core_errors.ErrBillingInvalidTax)
+	}
 	debitNote.Motives = motives
-	debitNote.Subtotal = subtotalAcc
-	debitNote.TaxTotal = taxAcc
-	debitNote.Total = totalAcc
+	debitNote.Subtotal = money.Float(amounts.Subtotal)
+	debitNote.TaxTotal = money.Float(amounts.TaxTotal)
+	debitNote.Total = money.Float(amounts.Total)
 
 	err := db.Transaction(func(tx *gorm.DB) error {
 		debitNote.TenantID = tenantID.(uint)
@@ -139,6 +167,12 @@ func (h *DebitNoteHandler) GetAllDebitNotes(c *gin.Context) envelope.Response {
 
 func (h *DebitNoteHandler) SRIDebitNoteProcessing(c *gin.Context) envelope.Response {
 	return enqueueSriDocument(c, h.db, h.logger, h.sriDocuments, sri_document.DebitNote)
+}
+
+// MultipleSRIDebitNoteProcessing queues every listed debit note it can, with
+// the invoices' batch contract (see enqueueSriBatch).
+func (h *DebitNoteHandler) MultipleSRIDebitNoteProcessing(c *gin.Context) envelope.Response {
+	return enqueueSriBatch(c, h.db, h.logger, h.sriDocuments, sri_document.DebitNote)
 }
 
 func debitNoteNotFound() envelope.Response {

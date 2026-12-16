@@ -2,7 +2,7 @@ package sri
 
 type InvoiceInfo struct {
 	IssueDate            string  `json:"fechaEmision" xml:"fechaEmision"`
-	EstablishmentAddress string  `json:"dirEstablecimiento" xml:"dirEstablecimiento"`
+	EstablishmentAddress string  `json:"dirEstablecimiento,omitempty" xml:"dirEstablecimiento,omitempty"`
 	SpecialContributor   *string `json:"contribuyenteEspecial,omitempty" xml:"contribuyenteEspecial,omitempty"`
 	AccountingObliged    string  `json:"obligadoContabilidad" xml:"obligadoContabilidad"`
 	ForeignTrade         *string `json:"comercioExterior,omitempty" xml:"comercioExterior,omitempty"`
@@ -34,7 +34,6 @@ type InvoiceInfo struct {
 	TotalReimbursementTaxBase  *string        `json:"totalBaseImponibleReembolso,omitempty" xml:"totalBaseImponibleReembolso,omitempty"`
 	TotalReimbursementTax      *string        `json:"totalImpuestoReembolso,omitempty" xml:"totalImpuestoReembolso,omitempty"`
 	TotalWithTaxes             TotalWithTaxes `json:"totalConImpuestos" xml:"totalConImpuestos"`
-	Compensations              *Compensations `json:"compensaciones,omitempty" xml:"compensaciones,omitempty"`
 	Tip                        *string        `json:"propina,omitempty" xml:"propina,omitempty"`
 	InternationalFreight       *string        `json:"fleteInternacional,omitempty" xml:"fleteInternacional,omitempty"`
 	InternationalInsurance     *string        `json:"seguroInternacional,omitempty" xml:"seguroInternacional,omitempty"`
@@ -56,13 +55,9 @@ type TotalWithTax struct {
 	*/
 	Code string `json:"codigo" xml:"codigo"`
 	/*
-	  IVA
-	  0% 0
-	  12% 2
-	  14% 3
-	  No Objeto de Impuesto 6
-	  Exento de IVA 7
-	  IVA diferenciado4 8
+	  IVA (tabla 17; source of truth: sri/services ivaRates)
+	  0% 0, 12% 2, 14% 3, 15% 4, 5% 5, No objeto de impuesto 6,
+	  Exento de IVA 7, IVA diferenciado 8 (not issued), 13% 10
 
 	  ICE - Ver tabla 18 de la ficha tecnica de comprobantes electronicos
 	*/
@@ -78,21 +73,11 @@ type TotalWithTaxes struct {
 	TotalTax []TotalWithTax `json:"totalImpuesto" xml:"totalImpuesto"`
 }
 
-type Compensation struct {
-	Code  string `json:"codigo" xml:"codigo"`
-	Rate  string `json:"tarifa" xml:"tarifa"`
-	Value string `json:"valor" xml:"valor"`
-}
-
-type Compensations struct {
-	Compensation []Compensation `json:"compensacion" xml:"compensacion"`
-}
-
 type Payment struct {
 	PaymentMethod string `json:"formaPago" xml:"formaPago"`
 	Total         string `json:"total" xml:"total"`
-	Term          string `json:"plazo" xml:"plazo"`
-	TimeUnit      string `json:"unidadTiempo" xml:"unidadTiempo"`
+	Term          string `json:"plazo,omitempty" xml:"plazo,omitempty"`
+	TimeUnit      string `json:"unidadTiempo,omitempty" xml:"unidadTiempo,omitempty"`
 }
 
 type Payments struct {

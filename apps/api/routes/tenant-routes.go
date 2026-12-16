@@ -46,7 +46,10 @@ func registerTenantSettingsRoutes(tenantGroup *gin.RouterGroup, db *gorm.DB, ten
 	// them. Same check as the SRI settings page.
 	manageSri := subscription_middleware.RequirePermission(db, "MANAGE_SRI_SETTINGS")
 	tenantGroup.PUT("/sri/signature", manageSri, envelope.Handle(tenantHandler.UploadSignature))
-	tenantGroup.GET("/sri/status", envelope.Handle(tenantHandler.GetSriStatus))
+	// The status names the issuer (RUC, razón social, dirección) and the
+	// signature state: billing data, so the same check as reading invoices
+	// (H11: it used to answer any member of the clinic, on any plan).
+	tenantGroup.GET("/sri/status", subscription_middleware.RequirePermission(db, "READ_BILLING"), envelope.Handle(tenantHandler.GetSriStatus))
 	// The logo (sidebar and RIDE) is the clinic's brand, not a billing
 	// feature: role check only, so a plan without billing can set it too.
 	tenantGroup.PUT("/logo", subscription_middleware.RequireRolePermission(db, "MANAGE_CLINIC_BRANDING"), envelope.Handle(tenantHandler.UploadLogo))

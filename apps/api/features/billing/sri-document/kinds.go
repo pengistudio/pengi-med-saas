@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"strings"
 
+	"pengi-med-saas/core/money"
 	billing_models "pengi-med-saas/features/billing/models"
 	sri_services "pengi-med-saas/features/billing/sri/services"
 	tenant_models "pengi-med-saas/features/tenants/models"
@@ -43,6 +44,15 @@ var Invoice = Kind{
 		if err := refreshBuyerSnapshot(db, &invoice); err != nil {
 			return "", err
 		}
+		// The buyer may have changed since the invoice was created (a patient
+		// whose document was removed becomes Consumidor Final): the limits
+		// checked on create are checked again on what is about to be declared.
+		if err := checkInvoiceBuyer(sri_services.InvoiceBuyer(invoice), invoice.Total); err != nil {
+			return "", err
+		}
+		if err := recordProviderRUC(db, &billing_models.Invoice{}, id, &invoice.SriIssue); err != nil {
+			return "", err
+		}
 		var priced []pricedItem
 		for _, item := range invoice.Items {
 			priced = append(priced, pricedItem{item.ProductID, item.UnitPrice, item.TaxRate, item.IceTax})
@@ -61,7 +71,7 @@ var Invoice = Kind{
 	// The RIDE (printed representation) is stored next to the signed XML. It has
 	// tax and legal validity (ficha técnica §8.19), but a failure to render it
 	// never fails the already-authorized comprobante; it is re-rendered on download.
-	OnAuthorized: func(db *gorm.DB, docs Documents, id uint, tenant tenant_models.Tenant, sriEnv string) error {
+	OnAuthorized: func(db *gorm.DB, docs Documents, id uint, tenant tenant_models.Tenant) error {
 		var invoice billing_models.Invoice
 		if err := db.Unscoped().Preload("Patient").First(&invoice, id).Error; err != nil {
 			return err
@@ -72,7 +82,7 @@ var Invoice = Kind{
 		if invoice.AccessKey == nil {
 			return fmt.Errorf("invoice %d has no access key", invoice.ID)
 		}
-		pdf, err := sri_services.GenerateInvoiceRide(docs.Renderer, invoice, tenant, establishmentAddress(tenant), sriEnv)
+		pdf, err := sri_services.GenerateInvoiceRide(docs.Renderer, invoice, tenant, establishmentAddress(tenant))
 		if err != nil {
 			return fmt.Errorf("render RIDE: %w", err)
 		}
@@ -116,6 +126,12 @@ var CreditNote = Kind{
 		if err := db.Unscoped().Where("credit_note_id = ?", id).Find(&creditNote.Items).Error; err != nil {
 			return "", err
 		}
+		if sri_services.InvoiceBuyer(creditNote.Invoice).IsFinalConsumer() {
+			return "", ErrFinalConsumerNote
+		}
+		if err := recordProviderRUC(db, &billing_models.CreditNote{}, id, &creditNote.SriIssue); err != nil {
+			return "", err
+		}
 		var priced []pricedItem
 		for _, item := range creditNote.Items {
 			priced = append(priced, pricedItem{item.ProductID, item.UnitPrice, item.TaxRate, item.IceTax})
@@ -133,7 +149,7 @@ var CreditNote = Kind{
 	},
 	// Same semantics as the invoice: a failed render never fails the
 	// authorized note; CreditNoteRide renders it again on download.
-	OnAuthorized: func(db *gorm.DB, docs Documents, id uint, tenant tenant_models.Tenant, sriEnv string) error {
+	OnAuthorized: func(db *gorm.DB, docs Documents, id uint, tenant tenant_models.Tenant) error {
 		creditNote, err := loadCreditNote(db.Unscoped(), id)
 		if err != nil {
 			return err
@@ -141,7 +157,7 @@ var CreditNote = Kind{
 		if creditNote.AccessKey == nil {
 			return fmt.Errorf("credit note %d has no access key", creditNote.ID)
 		}
-		pdf, err := renderCreditNoteRide(db, docs, creditNote, tenant, sriEnv)
+		pdf, err := renderCreditNoteRide(db, docs, creditNote, tenant)
 		if err != nil {
 			return fmt.Errorf("render RIDE: %w", err)
 		}
@@ -166,7 +182,7 @@ var CreditNote = Kind{
 			AccessKey:  key,
 			Ride: func() ([]byte, error) {
 				return cachedRide(docs, tenant.ID, rideFile(creditNotesFolder, key), func() ([]byte, error) {
-					return renderCreditNoteRide(db, docs, creditNote, tenant, sri_services.ResolveSriEnv())
+					return renderCreditNoteRide(db, docs, creditNote, tenant)
 				})
 			},
 		}, nil
@@ -191,6 +207,12 @@ var DebitNote = Kind{
 		if err := db.Unscoped().Where("debit_note_id = ?", id).Find(&debitNote.Motives).Error; err != nil {
 			return "", err
 		}
+		if sri_services.InvoiceBuyer(debitNote.Invoice).IsFinalConsumer() {
+			return "", ErrFinalConsumerNote
+		}
+		if err := recordProviderRUC(db, &billing_models.DebitNote{}, id, &debitNote.SriIssue); err != nil {
+			return "", err
+		}
 		sriDebitNote, err := sri_services.GenerateDebitNote(debitNote, tenant,
 			debitNote.EstablishmentCode, debitNote.EmissionPointCode, address, sriEnv, accessKey)
 		if err != nil {
@@ -200,7 +222,7 @@ var DebitNote = Kind{
 	},
 	// Same semantics as the invoice: a failed render never fails the
 	// authorized note; DebitNoteRide renders it again on download.
-	OnAuthorized: func(db *gorm.DB, docs Documents, id uint, tenant tenant_models.Tenant, sriEnv string) error {
+	OnAuthorized: func(db *gorm.DB, docs Documents, id uint, tenant tenant_models.Tenant) error {
 		debitNote, err := loadDebitNote(db.Unscoped(), id)
 		if err != nil {
 			return err
@@ -208,7 +230,7 @@ var DebitNote = Kind{
 		if debitNote.AccessKey == nil {
 			return fmt.Errorf("debit note %d has no access key", debitNote.ID)
 		}
-		pdf, err := sri_services.GenerateDebitNoteRide(docs.Renderer, debitNote, tenant, establishmentAddress(tenant), sriEnv)
+		pdf, err := sri_services.GenerateDebitNoteRide(docs.Renderer, debitNote, tenant, establishmentAddress(tenant))
 		if err != nil {
 			return fmt.Errorf("render RIDE: %w", err)
 		}
@@ -233,7 +255,7 @@ var DebitNote = Kind{
 			AccessKey:  key,
 			Ride: func() ([]byte, error) {
 				return cachedRide(docs, tenant.ID, rideFile(debitNotesFolder, key), func() ([]byte, error) {
-					return sri_services.GenerateDebitNoteRide(docs.Renderer, debitNote, tenant, establishmentAddress(tenant), sri_services.ResolveSriEnv())
+					return sri_services.GenerateDebitNoteRide(docs.Renderer, debitNote, tenant, establishmentAddress(tenant))
 				})
 			},
 		}, nil
@@ -263,6 +285,32 @@ func refreshBuyerSnapshot(db *gorm.DB, invoice *billing_models.Invoice) error {
 		Updates(invoice.BuyerSnapshot.Columns()).Error; err != nil {
 		return fmt.Errorf("store buyer of invoice %d: %w", invoice.ID, err)
 	}
+	return nil
+}
+
+// checkInvoiceBuyer refuses an invoice the SRI would reject for its buyer:
+// Consumidor Final above FinalConsumerMaxTotal (error 69) or a 10-digit
+// document that is not a valid cédula.
+func checkInvoiceBuyer(buyer sri_services.Buyer, total float64) error {
+	if buyer.IsFinalConsumer() && money.Cents(total) > money.Cents(billing_models.FinalConsumerMaxTotal) {
+		return ErrFinalConsumerLimit
+	}
+	if !sri_services.ValidBuyerIdentification(buyer) {
+		return ErrInvalidBuyerID
+	}
+	return nil
+}
+
+// recordProviderRUC stores on the document the "RUC Proveedor" its XML is
+// about to declare (the current SRI_PROVIDER_RUC, "" when unset) and sets it
+// on issue, so the XML and any later RIDE print the same value. Like the
+// buyer snapshot it is rewritten on each attempt and frozen once received.
+func recordProviderRUC(db *gorm.DB, model any, id uint, issue *billing_models.SriIssue) error {
+	ruc := sri_services.ProviderRUC()
+	if err := db.Unscoped().Model(model).Where("id = ?", id).Update("provider_ruc", ruc).Error; err != nil {
+		return fmt.Errorf("store RUC Proveedor of document %d: %w", id, err)
+	}
+	issue.ProviderRUC = &ruc
 	return nil
 }
 
@@ -355,7 +403,7 @@ func InvoiceRide(docs Documents, invoice billing_models.Invoice, tenant tenant_m
 		return nil, fmt.Errorf("invoice %d has no access key", invoice.ID)
 	}
 	return cachedRide(docs, tenant.ID, RideName(*invoice.AccessKey), func() ([]byte, error) {
-		return sri_services.GenerateInvoiceRide(docs.Renderer, invoice, tenant, establishmentAddress(tenant), sri_services.ResolveSriEnv())
+		return sri_services.GenerateInvoiceRide(docs.Renderer, invoice, tenant, establishmentAddress(tenant))
 	})
 }
 
@@ -371,7 +419,7 @@ func CreditNoteRide(db *gorm.DB, docs Documents, id uint, tenant tenant_models.T
 		return nil, fmt.Errorf("credit note %d has no access key", creditNote.ID)
 	}
 	return cachedRide(docs, tenant.ID, RideFileName(CreditNote, *creditNote.AccessKey), func() ([]byte, error) {
-		return renderCreditNoteRide(db, docs, creditNote, tenant, sri_services.ResolveSriEnv())
+		return renderCreditNoteRide(db, docs, creditNote, tenant)
 	})
 }
 
@@ -387,7 +435,7 @@ func DebitNoteRide(db *gorm.DB, docs Documents, id uint, tenant tenant_models.Te
 		return nil, fmt.Errorf("debit note %d has no access key", debitNote.ID)
 	}
 	return cachedRide(docs, tenant.ID, RideFileName(DebitNote, *debitNote.AccessKey), func() ([]byte, error) {
-		return sri_services.GenerateDebitNoteRide(docs.Renderer, debitNote, tenant, establishmentAddress(tenant), sri_services.ResolveSriEnv())
+		return sri_services.GenerateDebitNoteRide(docs.Renderer, debitNote, tenant, establishmentAddress(tenant))
 	})
 }
 
@@ -408,7 +456,7 @@ func loadDebitNote(db *gorm.DB, id uint) (billing_models.DebitNote, error) {
 }
 
 // renderCreditNoteRide renders the RIDE with each line's catalog code.
-func renderCreditNoteRide(db *gorm.DB, docs Documents, creditNote billing_models.CreditNote, tenant tenant_models.Tenant, sriEnv string) ([]byte, error) {
+func renderCreditNoteRide(db *gorm.DB, docs Documents, creditNote billing_models.CreditNote, tenant tenant_models.Tenant) ([]byte, error) {
 	var ids []uint
 	for _, item := range creditNote.Items {
 		ids = append(ids, item.ProductID)
@@ -423,5 +471,5 @@ func renderCreditNoteRide(db *gorm.DB, docs Documents, creditNote billing_models
 			codes[p.ID] = p.SKU
 		}
 	}
-	return sri_services.GenerateCreditNoteRide(docs.Renderer, creditNote, codes, tenant, establishmentAddress(tenant), sriEnv)
+	return sri_services.GenerateCreditNoteRide(docs.Renderer, creditNote, codes, tenant, establishmentAddress(tenant))
 }

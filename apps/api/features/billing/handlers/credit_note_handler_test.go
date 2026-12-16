@@ -25,6 +25,7 @@ func setupCreditNoteTestData(t *testing.T) (*gorm.DB, *tenant_models.Tenant, *bi
 		&tenant_models.Tenant{},
 		&clinical_models.Patient{},
 		&billing_models.Invoice{},
+		&billing_models.InvoiceItem{},
 		&billing_models.CatalogItem{},
 		&billing_models.CreditNote{},
 		&billing_models.CreditNoteItem{},
@@ -57,7 +58,8 @@ func setupCreditNoteTestData(t *testing.T) (*gorm.DB, *tenant_models.Tenant, *bi
 		Name:      "Consulta",
 		SKU:       "CONS-01",
 		UnitPrice: 50.0,
-		Tax:       0.12,
+		// A billable item carries its IVA code (tabla 17 "2" = 12%).
+		Tax: 0.12, TaxCode: "2", TaxPercentageCode: "2",
 	}
 	if err := db.Create(product).Error; err != nil {
 		t.Fatalf("failed to create test catalog item: %v", err)
@@ -70,7 +72,15 @@ func setupCreditNoteTestData(t *testing.T) (*gorm.DB, *tenant_models.Tenant, *bi
 		EstablishmentCode: "001",
 		EmissionPointCode: "001",
 		Status:            billing_models.InvoiceStatusAuthorized,
-		Total:             56.0,
+		Subtotal:          100.0,
+		TaxTotal:          12.0,
+		Total:             112.0,
+		// Two units billed at 50.00 + IVA 12%, the tax frozen on the line.
+		Items: []billing_models.InvoiceItem{{
+			ProductID: product.ID, Description: "Consulta", Quantity: 2, UnitPrice: 50.0,
+			TaxCode: "2", TaxPercentage: "2", TaxRate: 0.12,
+			Subtotal: 100.0, TaxAmount: 12.0, Total: 112.0,
+		}},
 	}
 	if err := db.Create(invoice).Error; err != nil {
 		t.Fatalf("failed to create test invoice: %v", err)

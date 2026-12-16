@@ -88,6 +88,7 @@ func RegisterBackofficeRoutes(router *gin.RouterGroup, db *gorm.DB) {
 		backofficeCompanyRoutes.POST("", envelope.Handle(backofficeCompanyHandler.CreateCompany))
 		backofficeCompanyRoutes.POST("/register-token", envelope.Handle(backofficeCompanyHandler.GenerateCompanyRegisterToken))
 		backofficeCompanyRoutes.PUT("/:id", envelope.Handle(backofficeCompanyHandler.UpdateCompany))
+		backofficeCompanyRoutes.PUT("/:id/sri-environment", envelope.Handle(backofficeCompanyHandler.UpdateSriEnvironment))
 		backofficeCompanyRoutes.DELETE("/:id", envelope.Handle(backofficeCompanyHandler.DeleteCompany))
 		backofficeCompanyRoutes.GET("/:id/signup-token", envelope.Handle(backofficeCompanyHandler.GenerateCompanySignupToken))
 		backofficeCompanyRoutes.GET("/:id/users", envelope.Handle(backofficeCompanyHandler.GetCompanyUsers))

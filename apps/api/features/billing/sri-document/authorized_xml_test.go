@@ -214,7 +214,7 @@ func TestProcess_CDATAComprobanteAnswerStillStoresAuthorizedXML(t *testing.T) {
 			"estadoAutorizacion": "AUTORIZADO", "fechaAutorizacion": "2026-09-01T15:00:00.000Z", "ambiente": "PRUEBAS",
 			"comprobante": map[string]any{"factura": map[string]any{}}, "comprobanteCrudo": nil, "mensajes": nil}}},
 	})
-	f.docs = New(f.db, zap.NewNop(), gateway, f.publisher, Documents{Files: f.files}, "1")
+	f.docs = New(f.db, zap.NewNop(), gateway, f.publisher, Documents{Files: f.files})
 	inv := f.invoice(billing_models.InvoiceStatusPending)
 	if err := f.process(inv.ID); err != nil {
 		t.Fatalf("process: %v", err)
@@ -249,7 +249,7 @@ func (s failingAuthorizedStore) Write(tenantID uint, name string, data []byte) e
 func TestProcess_AuthorizedXMLStoreFailureDoesNotFailTheDocument(t *testing.T) {
 	f := newFixture(t)
 	f.gateway.auth = authorizedAnswer()
-	f.docs = New(f.db, zap.NewNop(), f.gateway, f.publisher, Documents{Files: failingAuthorizedStore{f.files}}, "1")
+	f.docs = New(f.db, zap.NewNop(), f.gateway, f.publisher, Documents{Files: failingAuthorizedStore{f.files}})
 	inv := f.invoice(billing_models.InvoiceStatusPending)
 	if err := f.process(inv.ID); err != nil {
 		t.Fatalf("process: %v", err)

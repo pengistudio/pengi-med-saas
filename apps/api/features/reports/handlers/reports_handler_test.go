@@ -130,7 +130,7 @@ func (f *fixture) seedTenant(tenantID uint) (doctor doctor_models.Doctor, patien
 func (f *fixture) invoice(tenantID uint, patientID *uint, total float64, status string) billing_models.Invoice {
 	f.t.Helper()
 	inv := billing_models.Invoice{TenantID: tenantID, PatientID: patientID, Total: total, Status: status, IssueDate: time.Now(),
-		Sequential: "000000001", EstablishmentCode: "001", EmissionPointCode: "001"}
+		Sequential: "000000001", EstablishmentCode: "001", EmissionPointCode: "001", SriIssue: prod}
 	f.create(&inv)
 	return inv
 }
@@ -187,6 +187,33 @@ func TestRevenue_CollectedIsValidPaymentsMinusRefunds(t *testing.T) {
 	own := decode[reports_dto.RevenueReport](t, get(tenantA, f.h.Revenue, rangeQuery(fmt.Sprintf("&doctor_id=%d", doc.ID))))
 	if own.Totals.Collected != 70 {
 		t.Errorf("own doctor collected = %v, want 70", own.Totals.Collected)
+	}
+}
+
+// prod marks fixture invoices as issued in producción: billed revenue counts
+// only those; collected counts every payment (docs/adr/0006-ambiente-sri-por-tenant.md).
+var prod = billing_models.SriIssue{SriEnvironment: "prod"}
+
+func TestRevenue_BilledExcludesTestEnvironmentInvoicesCollectedDoesNot(t *testing.T) {
+	f := setup(t)
+	_, pat, sess := f.seedTenant(tenantA)
+	real := f.invoice(tenantA, &pat.ID, 100, "authorized")
+	f.pay(tenantA, sess.ID, real.ID, "cash", 100, cash_models.PaymentValid)
+	trial := billing_models.Invoice{TenantID: tenantA, PatientID: &pat.ID, Total: 500, Status: "authorized", IssueDate: time.Now(),
+		Sequential: "000000001", EstablishmentCode: "001", EmissionPointCode: "001",
+		SriIssue: billing_models.SriIssue{SriEnvironment: "test"}}
+	f.create(&trial)
+	f.pay(tenantA, sess.ID, trial.ID, "cash", 200, cash_models.PaymentValid)
+
+	r := decode[reports_dto.RevenueReport](t, get(tenantA, f.h.Revenue, rangeQuery("")))
+	if r.Totals.Invoiced != 100 || r.Totals.InvoiceCount != 1 {
+		t.Errorf("invoiced = %+v, want only the producción invoice (100)", r.Totals)
+	}
+	if r.Totals.Collected != 300 || r.Totals.PaymentCount != 2 {
+		t.Errorf("collected = %+v, want every payment (300): cash does not depend on the ambiente", r.Totals)
+	}
+	if r.Totals.Receivable != 0 {
+		t.Errorf("receivable = %v, want 0: the test invoice owes nothing", r.Totals.Receivable)
 	}
 }
 
@@ -403,7 +430,7 @@ func TestRevenue_RangeFollowsLocalDayBoundaries(t *testing.T) {
 	}
 	issue := func(ts time.Time, total float64) {
 		f.create(&billing_models.Invoice{TenantID: tenantA, PatientID: &pat.ID, Total: total, Status: "authorized", IssueDate: ts.UTC(),
-			Sequential: "000000001", EstablishmentCode: "001", EmissionPointCode: "001"})
+			Sequential: "000000001", EstablishmentCode: "001", EmissionPointCode: "001", SriIssue: prod})
 	}
 	issue(at("2026-03-09", "23:59"), 1)    // previous local day
 	issue(at("2026-03-10", "00:00"), 10)   // first instant of the day

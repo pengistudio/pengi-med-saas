@@ -4,7 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"mime/multipart"
+	"io"
 	"net/http"
 	"pengi-med-saas/core/config"
 	"time"
@@ -73,6 +73,55 @@ func (s *LenientString) UnmarshalJSON(data []byte) error {
 	return nil
 }
 
+// SignerMessage is one <mensaje> of an SRI answer as the signer relays it.
+type SignerMessage struct {
+	Identifier     string `json:"identificador"`
+	Message        string `json:"mensaje"`
+	AdditionalInfo string `json:"informacionAdicional"`
+	Type           string `json:"tipo"`
+}
+
+// SignerError is a non-200 answer of the sri-xml-signer service. Message is its
+// text (for an SRI verdict, every mensaje as "[SRI-tipo] mensaje (ID nn) -
+// info", one per line); Code is the signer's own cause for a signing failure
+// (e.g. "P12_PASSWORD"), empty from older signers; Messages are the SRI's
+// mensajes when the signer relays them structured (empty from older signers,
+// which only put the first one in Message).
+type SignerError struct {
+	Status   int
+	Code     string
+	Message  string
+	Messages []SignerMessage
+}
+
+func (e *SignerError) Error() string { return e.Message }
+
+// decodeSignerError reads a non-200 answer. A body that does not decode still
+// yields a SignerError carrying the HTTP status.
+func decodeSignerError(resp *http.Response) error {
+	var body struct {
+		Message string `json:"message"`
+		Code    string `json:"code"`
+		Data    struct {
+			Mensajes []SignerMessage `json:"mensajes"`
+		} `json:"data"`
+	}
+	raw, _ := io.ReadAll(resp.Body)
+	if err := json.Unmarshal(raw, &body); err != nil {
+		// data may be a string (older 400 answers): retry without it.
+		var plain struct {
+			Message string `json:"message"`
+			Code    string `json:"code"`
+		}
+		_ = json.Unmarshal(raw, &plain)
+		body.Message, body.Code = plain.Message, plain.Code
+	}
+	if body.Message == "" {
+		body.Message = fmt.Sprintf("sri-xml-signer answered HTTP %d", resp.StatusCode)
+	}
+	return &SignerError{Status: resp.StatusCode, Code: body.Code, Message: body.Message, Messages: body.Data.Mensajes}
+}
+
 func NewSriSignerClient() *SriSignerClient {
 	url := config.Get().SRISignerServiceURL
 	return &SriSignerClient{
@@ -111,8 +160,7 @@ func (ssc *SriSignerClient) SignXML(p12Buffer []byte, password string, xmlBuffer
 	}
 	defer resp.Body.Close()
 	if resp.StatusCode != http.StatusOK {
-		json.NewDecoder(resp.Body).Decode(&apiResp)
-		return nil, fmt.Errorf("%s", apiResp.Message)
+		return nil, decodeSignerError(resp)
 	}
 	err = json.NewDecoder(resp.Body).Decode(&apiResp)
 	if err != nil {
@@ -134,8 +182,7 @@ func (ssc *SriSignerClient) ValidateXMLWithSRI(xmlBuffer []byte, env string) (ma
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		json.NewDecoder(resp.Body).Decode(&apiResp)
-		return nil, fmt.Errorf("%s", apiResp.Message)
+		return nil, decodeSignerError(resp)
 	}
 
 	err = json.NewDecoder(resp.Body).Decode(&apiResp)
@@ -158,61 +205,11 @@ func (ssc *SriSignerClient) AuthorizeXMLWithSRI(accessCode string, env string) (
 	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
-		json.NewDecoder(resp.Body).Decode(&apiResp)
-		return nil, fmt.Errorf("%s", apiResp.Message)
+		return nil, decodeSignerError(resp)
 	}
 
 	err = json.NewDecoder(resp.Body).Decode(&apiResp)
 	if err != nil {
-		return nil, err
-	}
-
-	return &apiResp.Data, nil
-}
-
-func (ssc *SriSignerClient) SignXMLMultipart(p12 []byte, password string, xml []byte) (*SriSignResponse, error) {
-	var b bytes.Buffer
-	w := multipart.NewWriter(&b)
-
-	fw, err := w.CreateFormFile("p12", "cert.p12")
-	if err != nil {
-		return nil, err
-	}
-	if _, err := fw.Write(p12); err != nil {
-		return nil, err
-	}
-
-	fw2, err := w.CreateFormFile("xml", "invoice.xml")
-	if err != nil {
-		return nil, err
-	}
-	if _, err := fw2.Write(xml); err != nil {
-		return nil, err
-	}
-
-	if err := w.WriteField("password", password); err != nil {
-		return nil, err
-	}
-
-	if err := w.Close(); err != nil {
-		return nil, err
-	}
-
-	url := ssc.baseURL + "/sign"
-	req, err := http.NewRequest(http.MethodPost, url, &b)
-	if err != nil {
-		return nil, err
-	}
-	req.Header.Set("Content-Type", w.FormDataContentType())
-
-	resp, err := ssc.httpClient.Do(req)
-	if err != nil {
-		return nil, err
-	}
-	defer resp.Body.Close()
-
-	var apiResp APIResponse[SriSignResponse]
-	if err := json.NewDecoder(resp.Body).Decode(&apiResp); err != nil {
 		return nil, err
 	}
 
