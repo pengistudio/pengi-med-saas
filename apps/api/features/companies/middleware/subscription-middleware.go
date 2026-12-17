@@ -149,6 +149,37 @@ func HasPermission(c *gin.Context, db *gorm.DB, permissionID string) bool {
 	return ok && rolePerms[permissionID]
 }
 
+// EffectivePermissions is the RequirePermission check for every permission at
+// once, for routes that don't run SubscriptionMiddleware: the permissions both
+// in the tenant's active subscription (grace period included) and in the
+// caller's role. An expired subscription or a missing role yields an empty set.
+// Must run after AuthMiddleware and TenantMiddleware.
+func EffectivePermissions(c *gin.Context, db *gorm.DB) map[string]bool {
+	effective := map[string]bool{}
+	var company company_models.Company
+	if err := tenantdb.For(c, db).First(&company).Error; err != nil {
+		return effective
+	}
+	var subscription company_models.Subscription
+	if err := company_services.ActiveSubscriptionQuery(db, company.ID).
+		Preload("Plan.Features.Permissions").
+		First(&subscription).Error; err != nil {
+		return effective
+	}
+	rolePerms, ok := callerRolePermissions(c, db)
+	if !ok {
+		return effective
+	}
+	for _, feature := range subscription.Plan.Features {
+		for _, perm := range feature.Permissions {
+			if rolePerms[perm.ID] {
+				effective[perm.ID] = true
+			}
+		}
+	}
+	return effective
+}
+
 // callerRolePermissions returns the permission IDs of the caller's role in the
 // tenant's company. TenantMiddleware already verified the caller holds this
 // Environment; false means it is missing.

@@ -83,6 +83,11 @@ const WHATSAPP_UNREAD_POLL_MS = 15_000;
 /** The frame of every signed-in page; the route tree renders pages in its Outlet. */
 export function DashboardLayout() {
 	const { logout } = useAuth();
+	const { checkPermission } = usePermission();
+	// Paying and changing plan are admin-only, as in the API.
+	const canManageSubscription = checkPermission([
+		PERMISSIONS.SETTINGS.PERMISSION_MANAGE_CLINIC_SETTINGS,
+	]);
 	const { textGet } = useText();
 	const navigate = useNavigate();
 	const [paying, setPaying] = useState(false);
@@ -100,7 +105,6 @@ export function DashboardLayout() {
 			window.open(res.data.checkout_url, "_blank");
 		}
 	}, []);
-	const { checkPermission } = usePermission();
 
 	const { pathname } = useLocation();
 	const isSubscriptionPage = pathname === "/subscription";
@@ -286,6 +290,11 @@ export function DashboardLayout() {
 								<DropdownMenuItem onClick={() => navigate("/settings")}>
 									{textGet("dashboard.dropdown.settings")}
 								</DropdownMenuItem>
+								{canManageSubscription && (
+									<DropdownMenuItem onClick={() => navigate("/subscription")}>
+										{textGet("subscription.nav.title")}
+									</DropdownMenuItem>
+								)}
 							</DropdownMenuGroup>
 							<DropdownMenuSeparator />
 							<DropdownMenuItem onClick={logout} variant="destructive">
@@ -343,10 +352,16 @@ export function DashboardLayout() {
 							<p className="text-sm text-muted-foreground">
 								{textGet("subscription.expired.contact")}
 							</p>
-							<Button className="w-full" onClick={handlePay} disabled={paying}>
-								<CreditCard className="mr-2 h-4 w-4" />
-								{textGet("dashboard.subscription.pay_now")}
-							</Button>
+							{canManageSubscription && (
+								<Button
+									className="w-full"
+									onClick={handlePay}
+									disabled={paying}
+								>
+									<CreditCard className="mr-2 h-4 w-4" />
+									{textGet("dashboard.subscription.pay_now")}
+								</Button>
+							)}
 							<Button variant="outline" className="w-full" onClick={logout}>
 								<Power className="mr-2 h-4 w-4" />
 								{textGet("dashboard.dropdown.logout")}

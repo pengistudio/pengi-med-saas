@@ -102,6 +102,13 @@ func (h *BackofficeSubscriptionHandler) UpdateSubscription(c *gin.Context) envel
 	}
 	if req.PlanCode != "" {
 		updates["plan_code"] = req.PlanCode
+		if req.PlanCode != subscription.PlanCode {
+			// An admin setting the plan overrides any scheduled change; left
+			// in place it would switch the clinic again on its date.
+			updates["next_plan_code"] = ""
+			updates["plan_change_at"] = nil
+			updates["next_plan_paid"] = false
+		}
 	}
 	if req.ExpiresAt != "" {
 		expiresAt, err := company_models.ParseExpiry(req.ExpiresAt)

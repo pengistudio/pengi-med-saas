@@ -5548,6 +5548,22 @@
         "value": "Payment confirmed. Your subscription has been renewed."
     },
     {
+        "key": "company.payment.confirm.pending",
+        "value": "Your payment is still being processed. The subscription will renew automatically once it clears."
+    },
+    {
+        "key": "company.payment.confirm.not_paid",
+        "value": "The payment gateway does not show this payment as paid. If you were charged, please contact support."
+    },
+    {
+        "key": "company.payment.confirm.gateway_error",
+        "value": "The payment could not be verified with the payment gateway. Please try again in a few minutes."
+    },
+    {
+        "key": "backoffice.webhook.not_configured",
+        "value": "Payment notifications are not configured."
+    },
+    {
         "key": "company.subscription.fetch.success",
         "value": "Subscription fetched successfully"
     },
@@ -5586,6 +5602,18 @@
     {
         "key": "subscription.plan.no_pending_change",
         "value": "No pending plan change found"
+    },
+    {
+        "key": "subscription.plan.change_already_paid",
+        "value": "The scheduled plan change has already been paid for, so it can't be cancelled or replaced. You can renew more months of the scheduled plan."
+    },
+    {
+        "key": "E-BO-022",
+        "value": "The scheduled plan change was already paid for and can't be cancelled or replaced."
+    },
+    {
+        "key": "subscription.plans.change_paid_hint",
+        "value": "This change has already been paid for and will apply on the scheduled date."
     },
     {
         "key": "subscription.plan.cancel_change_error",
@@ -17682,6 +17710,30 @@
     {
         "key": "E-BO-017",
         "value": "The company has no valid RUC, so it cannot issue in the SRI production environment."
+    },
+    {
+        "key": "E-BO-018",
+        "value": "The payment gateway does not report this payment as paid."
+    },
+    {
+        "key": "E-BO-019",
+        "value": "Could not check the payment with the payment gateway."
+    },
+    {
+        "key": "E-BO-020",
+        "value": "Payment notifications are not configured."
+    },
+    {
+        "key": "E-BO-021",
+        "value": "The payment was received and is under review."
+    },
+    {
+        "key": "company.payment.confirm.review",
+        "value": "We received your payment, but it needs a review before it is applied to your subscription. Our team will contact you."
+    },
+    {
+        "key": "subscription.payment.status.review",
+        "value": "Under review"
     },
     {
         "key": "billing.note.error.environment_mismatch",

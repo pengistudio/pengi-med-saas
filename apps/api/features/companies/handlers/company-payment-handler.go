@@ -18,19 +18,32 @@ import (
 	"github.com/google/uuid"
 	"go.uber.org/zap"
 	"gorm.io/gorm"
+	"gorm.io/gorm/clause"
 )
 
+// paymentStatusSource reads a payment's status from the payment gateway.
+type paymentStatusSource interface {
+	GetPayment(paymentID string) (*utils.DlocalPayment, error)
+}
+
+func gatewayPayment(p *utils.DlocalPayment) company_services.GatewayPayment {
+	return company_services.GatewayPayment{Status: p.Status, OrderID: p.OrderID, Amount: p.Amount, Currency: p.Currency}
+}
+
 type CompanyPaymentHandler struct {
-	db     *gorm.DB
-	logger *zap.Logger
-	dlocal *utils.DlocalClient
+	db      *gorm.DB
+	logger  *zap.Logger
+	dlocal  *utils.DlocalClient
+	gateway paymentStatusSource
 }
 
 func NewCompanyPaymentHandler(db *gorm.DB, logger *zap.Logger) *CompanyPaymentHandler {
+	client := utils.NewDlocalClient()
 	return &CompanyPaymentHandler{
-		db:     db,
-		logger: logger,
-		dlocal: utils.NewDlocalClient(),
+		db:      db,
+		logger:  logger,
+		dlocal:  client,
+		gateway: client,
 	}
 }
 
@@ -75,6 +88,8 @@ type SubscriptionDetailResponse struct {
 	LastPaymentMonths int        `json:"last_payment_months"`
 	NextPlanCode      string     `json:"next_plan_code"`
 	PlanChangeAt      *time.Time `json:"plan_change_at"`
+	// NextPlanPaid: the pending change was paid for and can't be cancelled.
+	NextPlanPaid bool `json:"next_plan_paid"`
 }
 
 // ── Helpers ──────────────────────────────────────────────────────────────────
@@ -92,10 +107,18 @@ func checkAndApplyPendingPlanChange(db *gorm.DB, logger *zap.Logger, sub *compan
 	sub.PlanCode = newCode
 	sub.NextPlanCode = ""
 	sub.PlanChangeAt = nil
+	sub.NextPlanPaid = false
 	db.Model(company).Update("plan_code", newCode)
-	db.Save(sub)
+	saveSubscription(db, sub)
 	logger.Info("Applied deferred plan change", zap.Uint("subscription_id", sub.ID), zap.String("plan_code", newCode))
 	return true
+}
+
+// saveSubscription saves sub's own columns only. A plain Save with sub.Plan
+// preloaded re-saves the belongs-to association and sets plan_code back from
+// sub.Plan.Code, undoing plan changes (and next_plan_code with them).
+func saveSubscription(db *gorm.DB, sub *company_models.Subscription) error {
+	return db.Omit(clause.Associations).Save(sub).Error
 }
 
 // resolvePriceAndMonths returns the amount and billing months for a plan+months combo.
@@ -157,15 +180,30 @@ func (h *CompanyPaymentHandler) PaySubscription(c *gin.Context) envelope.Respons
 		return envelope.ErrorResponse(http.StatusNotFound, "company.subscription.not_found", core_errors.ErrBackofficeSubscriptionNotFound)
 	}
 
+	// A deferred change whose date has passed becomes the current plan first.
+	if checkAndApplyPendingPlanChange(h.db, h.logger, &sub, &company) {
+		h.db.Preload("Plan.Pricings").First(&sub, sub.ID)
+	}
+
 	var req PaySubscriptionRequest
 	_ = c.ShouldBindJSON(&req)
+
+	// With a paid change pending, the months after PlanChangeAt are already
+	// bought on NextPlanCode. The only thing left to buy is more months of
+	// that plan; any other switch or a current-plan renewal would need two
+	// changes in a row, which the subscription can't hold.
+	if sub.NextPlanPaid && sub.NextPlanCode != "" && (req.PlanCode != sub.NextPlanCode || req.Months <= 0) {
+		return envelope.ErrorResponse(http.StatusConflict, "subscription.plan.change_already_paid", core_errors.ErrSubscriptionPlanChangePaid)
+	}
 
 	isPlanChange := req.PlanCode != "" && req.PlanCode != sub.PlanCode
 
 	targetPlan := sub.Plan
 	if isPlanChange {
+		// Only plans offered for sale (can_renew, as in GetAvailablePlans) can
+		// be switched to; a trial or retired plan can't.
 		var newPlan company_models.Plan
-		if err := h.db.Preload("Pricings").Where("code = ?", req.PlanCode).First(&newPlan).Error; err != nil {
+		if err := h.db.Preload("Pricings").Where("code = ? AND can_renew = ?", req.PlanCode, true).First(&newPlan).Error; err != nil {
 			return envelope.ErrorResponse(http.StatusBadRequest, "subscription.plan.not_found", core_errors.ErrBackofficePlanNotFound)
 		}
 		targetPlan = newPlan
@@ -180,8 +218,9 @@ func (h *CompanyPaymentHandler) PaySubscription(c *gin.Context) envelope.Respons
 			sub.PlanCode = targetPlan.Code
 			sub.NextPlanCode = ""
 			sub.PlanChangeAt = nil
+			sub.NextPlanPaid = false
 			h.db.Model(&company).Update("plan_code", targetPlan.Code)
-			h.db.Save(&sub)
+			saveSubscription(h.db, &sub)
 			h.logger.Info("Free plan switch applied immediately",
 				zap.Uint("subscription_id", sub.ID),
 				zap.String("to", targetPlan.Code))
@@ -196,7 +235,8 @@ func (h *CompanyPaymentHandler) PaySubscription(c *gin.Context) envelope.Respons
 			planChangeAt := sub.ExpiresAt
 			sub.NextPlanCode = targetPlan.Code
 			sub.PlanChangeAt = &planChangeAt
-			h.db.Save(&sub)
+			sub.NextPlanPaid = false // requested, not bought: can be cancelled
+			saveSubscription(h.db, &sub)
 			h.logger.Info("Plan downgrade deferred",
 				zap.Uint("subscription_id", sub.ID),
 				zap.String("from", sub.PlanCode),
@@ -207,8 +247,11 @@ func (h *CompanyPaymentHandler) PaySubscription(c *gin.Context) envelope.Respons
 			}, "company.payment.switch.deferred")
 		}
 
-		if targetPlan.Price > sub.Plan.Price && sub.Plan.Price > 0 {
-			// More expensive plan — charge pro-rated difference (only when current plan is also paid)
+		if targetPlan.Price > sub.Plan.Price && sub.Plan.Price > 0 && isActive {
+			// More expensive plan — charge pro-rated difference (only when the
+			// current plan is paid and still running). An expired subscription
+			// has nothing to prorate: it falls through to a full paid renewal on
+			// the target plan, never a free switch.
 			daysLeft := time.Until(sub.ExpiresAt).Hours() / 24
 			if daysLeft < 0 {
 				daysLeft = 0
@@ -219,8 +262,9 @@ func (h *CompanyPaymentHandler) PaySubscription(c *gin.Context) envelope.Respons
 				sub.PlanCode = targetPlan.Code
 				sub.NextPlanCode = ""
 				sub.PlanChangeAt = nil
+				sub.NextPlanPaid = false
 				h.db.Model(&company).Update("plan_code", targetPlan.Code)
-				h.db.Save(&sub)
+				saveSubscription(h.db, &sub)
 				return envelope.SuccessResponse(PaySubscriptionResponse{
 					Free:       true,
 					SwitchType: "immediate",
@@ -246,6 +290,7 @@ func (h *CompanyPaymentHandler) PaySubscription(c *gin.Context) envelope.Respons
 				Where("company_id = ? AND status = ?", company.ID, "pending").
 				Update("status", "cancelled")
 
+			basisExpiresAt := sub.ExpiresAt
 			payment := company_models.SubscriptionPayment{
 				CompanyID:       company.ID,
 				SubscriptionID:  sub.ID,
@@ -257,6 +302,10 @@ func (h *CompanyPaymentHandler) PaySubscription(c *gin.Context) envelope.Respons
 				CheckoutURL:     dlocalResp.URL(),
 				TargetPlanCode:  targetPlan.Code,
 				Months:          0, // 0 = upgrade proration, no period extension
+				// What the amount was priced from: if the subscription changes
+				// before this is paid, SettlePayment sends it to review.
+				BasisPlanCode:  sub.PlanCode,
+				BasisExpiresAt: &basisExpiresAt,
 			}
 			if err := h.db.Create(&payment).Error; err != nil {
 				h.logger.Error("Failed to save upgrade payment", zap.Error(err))
@@ -334,18 +383,37 @@ func (h *CompanyPaymentHandler) ConfirmPayment(c *gin.Context) envelope.Response
 		return envelope.ErrorResponse(http.StatusNotFound, "company.payment.pending.not_found", core_errors.ErrBackofficePaymentNotFound)
 	}
 
-	payment.Status = "paid"
-	if err := h.db.Save(&payment).Error; err != nil {
-		h.logger.Error("Failed to confirm payment", zap.Error(err))
+	// Coming back from checkout proves nothing: ask the gateway whether this
+	// payment was paid. Without a gateway ID there is nothing to verify.
+	if payment.DlocalPaymentID == "" {
+		h.logger.Warn("Confirm payment: pending payment without gateway id", zap.Uint("payment_id", payment.ID))
+		return envelope.ErrorResponse(http.StatusConflict, "company.payment.confirm.not_paid", core_errors.ErrBackofficePaymentNotPaid)
+	}
+	gw, err := h.gateway.GetPayment(payment.DlocalPaymentID)
+	if err != nil {
+		h.logger.Error("Confirm payment: gateway lookup failed", zap.Uint("payment_id", payment.ID), zap.Error(err))
+		return envelope.ErrorResponse(http.StatusBadGateway, "company.payment.confirm.gateway_error", core_errors.ErrBackofficePaymentGateway)
+	}
+	// The payment row was found within this tenant's company; settling reads
+	// it and its subscription/company by ID, which is system-level work.
+	// SettlePayment requires the gateway's order, amount and currency to match.
+	outcome, err := company_services.SettlePayment(tenantdb.System(h.db), h.logger, payment.ID, gatewayPayment(gw))
+	if err != nil {
+		h.logger.Error("Failed to confirm payment", zap.Uint("payment_id", payment.ID), zap.Error(err))
 		return envelope.ErrorResponse(http.StatusInternalServerError, "company.payment.confirm.error", core_errors.ErrBackofficePaymentCreateFailed)
 	}
 
-	var sub company_models.Subscription
-	if err := h.db.Preload("Plan").First(&sub, payment.SubscriptionID).Error; err == nil {
-		company_services.ApplyPaidSubscription(h.db, h.logger, &sub, &company, &payment)
+	switch outcome {
+	case company_services.SettleApplied, company_services.SettleAlreadyPaid:
+		return envelope.SuccessResponse(nil, "company.payment.confirm.success")
+	case company_services.SettleNotPaid:
+		return envelope.ErrorResponse(http.StatusConflict, "company.payment.confirm.not_paid", core_errors.ErrBackofficePaymentNotPaid)
+	case company_services.SettleReview:
+		return envelope.ErrorResponse(http.StatusConflict, "company.payment.confirm.review", core_errors.ErrBackofficePaymentInReview)
+	default:
+		// Still pending at the gateway: the webhook applies it once it is paid.
+		return envelope.SuccessResponse(nil, "company.payment.confirm.pending")
 	}
-
-	return envelope.SuccessResponse(nil, "company.payment.confirm.success")
 }
 
 func (h *CompanyPaymentHandler) GetMySubscription(c *gin.Context) envelope.Response {
@@ -389,6 +457,7 @@ func (h *CompanyPaymentHandler) GetMySubscription(c *gin.Context) envelope.Respo
 		LastPaymentMonths: lastPaymentMonths,
 		NextPlanCode:      sub.NextPlanCode,
 		PlanChangeAt:      sub.PlanChangeAt,
+		NextPlanPaid:      sub.NextPlanPaid,
 	}, "company.subscription.fetch.success")
 }
 
@@ -407,10 +476,15 @@ func (h *CompanyPaymentHandler) CancelPlanChange(c *gin.Context) envelope.Respon
 	if sub.NextPlanCode == "" {
 		return envelope.ErrorResponse(http.StatusBadRequest, "subscription.plan.no_pending_change", core_errors.ErrInvalidRequest)
 	}
+	// Months of the next plan were paid at its (lower) price: cancelling would
+	// leave the dearer current plan running through them.
+	if sub.NextPlanPaid {
+		return envelope.ErrorResponse(http.StatusConflict, "subscription.plan.change_already_paid", core_errors.ErrSubscriptionPlanChangePaid)
+	}
 
 	sub.NextPlanCode = ""
 	sub.PlanChangeAt = nil
-	if err := h.db.Save(&sub).Error; err != nil {
+	if err := saveSubscription(h.db, &sub); err != nil {
 		h.logger.Error("Failed to cancel plan change", zap.Error(err))
 		return envelope.ErrorResponse(http.StatusInternalServerError, "subscription.plan.cancel_change_error", core_errors.ErrInternal)
 	}

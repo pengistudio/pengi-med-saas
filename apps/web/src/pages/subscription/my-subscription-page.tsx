@@ -47,6 +47,8 @@ import {
 	type SubscriptionPaymentRecord,
 } from "@/api/subscription-service";
 import { PageHeader } from "@/components/custom/page-header";
+import usePermission from "@/hooks/use-permission";
+import { PERMISSIONS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
 
 // ─── Privacy Modal ────────────────────────────────────────────────────────────
@@ -194,6 +196,8 @@ function PlanCard({
 	pendingChangePlanCode,
 	onCancelChange,
 	cancellingChange,
+	canManage,
+	pendingChangePaid,
 }: {
 	plan: PlanOption;
 	currentPlanCode: string;
@@ -204,13 +208,22 @@ function PlanCard({
 	pendingChangePlanCode: string;
 	onCancelChange: () => void;
 	cancellingChange: boolean;
+	// Only roles that manage the clinic can pay or change the plan.
+	canManage: boolean;
+	// The pending change was paid for: it can't be cancelled or replaced.
+	pendingChangePaid: boolean;
 }) {
 	const { textGet, formatMoney } = useText();
 	const isCurrent = plan.code === currentPlanCode;
 	const isPendingTarget = plan.code === pendingChangePlanCode;
 	const hasPendingChange = pendingChangePlanCode !== "";
 	const canRenew = isCurrent && daysLeft <= RENEW_WINDOW_DAYS;
-	const showButton = !isCurrent || canRenew;
+	// With a paid change pending, the only purchase left is more months of
+	// the scheduled plan (the API refuses any other).
+	const showButton =
+		canManage &&
+		(!isCurrent || canRenew) &&
+		!(pendingChangePaid && !isPendingTarget);
 
 	const tierDiff = isCurrent ? 0 : plan.tier - currentPlanTier;
 	const isUpgrade = tierDiff > 0;
@@ -339,8 +352,15 @@ function PlanCard({
 					})}
 				</ul>
 
-				{/* Cancel pending change — shown on the current plan when a deferred change is scheduled */}
-				{isCurrent && hasPendingChange && (
+				{/* A paid change can't be cancelled (the API refuses it): say so instead. */}
+				{isCurrent && hasPendingChange && pendingChangePaid && (
+					<p className="text-sm text-muted-foreground">
+						{textGet("subscription.plans.change_paid_hint")}
+					</p>
+				)}
+
+				{/* Cancel pending change — shown on the current plan when a requested (unpaid) deferred change is scheduled */}
+				{canManage && isCurrent && hasPendingChange && !pendingChangePaid && (
 					<Button
 						className="w-full"
 						variant="outline"
@@ -433,6 +453,10 @@ function PlanCard({
 const MySubscriptionPage = () => {
 	const { textGet, formatDate, formatMoney } = useText();
 	const navigate = useNavigate();
+	const { checkPermission } = usePermission();
+	const canManage = checkPermission([
+		PERMISSIONS.SETTINGS.PERMISSION_MANAGE_CLINIC_SETTINGS,
+	]);
 	const [searchParams] = useSearchParams();
 	const paymentSuccess = searchParams.get("status") === "success";
 
@@ -468,8 +492,13 @@ const MySubscriptionPage = () => {
 	React.useEffect(() => {
 		if (!paymentSuccess) return;
 		navigate("/subscription", { replace: true });
+		// Without the permission the payment notification renews it instead.
+		if (!canManage) {
+			fetchData();
+			return;
+		}
 		confirmPayment().then(() => fetchData());
-	}, [paymentSuccess, navigate, fetchData]);
+	}, [paymentSuccess, navigate, fetchData, canManage]);
 
 	const handlePay = async (planCode: string, months: number) => {
 		const key = `${planCode}:${months}`;
@@ -610,8 +639,10 @@ const MySubscriptionPage = () => {
 									onSelect={handlePay}
 									payingKey={payingKey}
 									pendingChangePlanCode={sub.next_plan_code ?? ""}
+									pendingChangePaid={sub.next_plan_paid === true}
 									onCancelChange={handleCancelChange}
 									cancellingChange={cancellingChange}
+									canManage={canManage}
 								/>
 							))}
 					</div>

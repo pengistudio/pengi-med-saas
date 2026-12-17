@@ -1,9 +1,6 @@
 package backoffice_handlers
 
 import (
-	"crypto/hmac"
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -15,7 +12,6 @@ import (
 	"pengi-med-saas/core/utils"
 	company_models "pengi-med-saas/features/companies/models"
 	company_services "pengi-med-saas/features/companies/services"
-	"strings"
 
 	"github.com/gin-gonic/gin"
 	"github.com/google/uuid"
@@ -37,17 +33,27 @@ func resolvePriceFromPricings(plan company_models.Plan, months int) float64 {
 	return plan.Price * float64(months)
 }
 
+// dlocalNotifications verifies and resolves dLocal Go notifications.
+type dlocalNotifications interface {
+	NotificationConfigured() bool
+	VerifyNotificationSignature(authorization string, body []byte) bool
+	GetPayment(paymentID string) (*utils.DlocalPayment, error)
+}
+
 type BackofficePaymentHandler struct {
-	db     *gorm.DB
-	logger *zap.Logger
-	dlocal *utils.DlocalClient
+	db      *gorm.DB
+	logger  *zap.Logger
+	dlocal  *utils.DlocalClient
+	gateway dlocalNotifications
 }
 
 func NewBackofficePaymentHandler(db *gorm.DB, logger *zap.Logger) *BackofficePaymentHandler {
+	client := utils.NewDlocalClient()
 	return &BackofficePaymentHandler{
-		db:     tenantdb.System(db),
-		logger: logger,
-		dlocal: utils.NewDlocalClient(),
+		db:      tenantdb.System(db),
+		logger:  logger,
+		dlocal:  client,
+		gateway: client,
 	}
 }
 
@@ -65,10 +71,12 @@ type GeneratePaymentResult struct {
 	Status         string  `json:"status"`
 }
 
+// DlocalWebhookPayload is a dLocal Go payment notification: only the payment
+// ID (https://docs.dlocalgo.com/integration-api/get-started/notifications.md).
+// Anything else in the body is ignored; the status is read from the gateway.
 type DlocalWebhookPayload struct {
-	ID      string `json:"id"`
-	OrderID string `json:"order_id"`
-	Status  string `json:"status"`
+	PaymentID string `json:"payment_id"`
+	ID        string `json:"id"`
 }
 
 // ── Handlers ─────────────────────────────────────────────────────────────────
@@ -163,14 +171,14 @@ func (h *BackofficePaymentHandler) HandleDlocalWebhook(c *gin.Context) envelope.
 		return envelope.ErrorResponse(http.StatusBadRequest, "backoffice.webhook.body.read.error", core_errors.ErrInvalidRequest)
 	}
 
-	// Verify HMAC-SHA256 signature
-	secret := config.Get().DLocalSecret
-	mac := hmac.New(sha256.New, []byte(secret))
-	mac.Write(body)
-	expected := hex.EncodeToString(mac.Sum(nil))
-	received := c.GetHeader("X-Signature")
-
-	if !hmac.Equal([]byte(expected), []byte(received)) {
+	// Without credentials nothing can be verified: refuse instead of checking
+	// an HMAC keyed with an empty secret (which anyone can compute). A non-200
+	// makes dLocal Go retry, so notifications are processed once configured.
+	if !h.gateway.NotificationConfigured() {
+		h.logger.Error("dlocal webhook received but DLOCAL_API_KEY / DLOCAL_SECRET are not configured")
+		return envelope.ErrorResponse(http.StatusServiceUnavailable, "backoffice.webhook.not_configured", core_errors.ErrBackofficeWebhookNotConfigured)
+	}
+	if !h.gateway.VerifyNotificationSignature(c.GetHeader("Authorization"), body) {
 		h.logger.Warn("Invalid dlocal webhook signature")
 		return envelope.ErrorResponse(http.StatusUnauthorized, "backoffice.webhook.signature.invalid", core_errors.ErrBackofficeWebhookInvalidSig)
 	}
@@ -179,23 +187,39 @@ func (h *BackofficePaymentHandler) HandleDlocalWebhook(c *gin.Context) envelope.
 	if err := json.Unmarshal(body, &payload); err != nil {
 		return envelope.ErrorResponse(http.StatusBadRequest, "backoffice.webhook.payload.invalid", core_errors.ErrInvalidRequest)
 	}
+	paymentID := payload.PaymentID
+	if paymentID == "" {
+		paymentID = payload.ID
+	}
+	if paymentID == "" {
+		return envelope.ErrorResponse(http.StatusBadRequest, "backoffice.webhook.payload.invalid", core_errors.ErrInvalidRequest)
+	}
+
+	// The body only names the payment; its status comes from the gateway.
+	gw, err := h.gateway.GetPayment(paymentID)
+	if err != nil {
+		h.logger.Error("dlocal webhook: gateway lookup failed", zap.String("dlocal_payment_id", paymentID), zap.Error(err))
+		return envelope.ErrorResponse(http.StatusBadGateway, "company.payment.confirm.gateway_error", core_errors.ErrBackofficePaymentGateway)
+	}
 
 	var payment company_models.SubscriptionPayment
-	if err := h.db.Where("order_id = ?", payload.OrderID).First(&payment).Error; err != nil {
+	query := h.db.Where("dlocal_payment_id = ?", paymentID)
+	if gw.OrderID != "" {
+		query = h.db.Where("dlocal_payment_id = ? OR order_id = ?", paymentID, gw.OrderID)
+	}
+	if err := query.First(&payment).Error; err != nil {
 		return envelope.ErrorResponse(http.StatusNotFound, "backoffice.payment.not_found", core_errors.ErrBackofficePaymentNotFound)
 	}
-
-	payment.Status = strings.ToLower(payload.Status)
-	if payload.Status != "" {
-		payment.DlocalPaymentID = payload.ID
+	if payment.DlocalPaymentID == "" {
+		h.db.Model(&payment).Update("dlocal_payment_id", paymentID)
 	}
-	h.db.Save(&payment)
 
-	if payload.Status == "PAID" {
-		var sub company_models.Subscription
-		if err := h.db.Preload("Plan").Preload("Company").First(&sub, payment.SubscriptionID).Error; err == nil {
-			company_services.ApplyPaidSubscription(h.db, h.logger, &sub, &sub.Company, &payment)
-		}
+	// SettlePayment requires the gateway's order, amount and currency to match;
+	// a paid mismatch is recorded as "review" (logged), never applied.
+	gwPayment := company_services.GatewayPayment{Status: gw.Status, OrderID: gw.OrderID, Amount: gw.Amount, Currency: gw.Currency}
+	if _, err := company_services.SettlePayment(h.db, h.logger, payment.ID, gwPayment); err != nil {
+		h.logger.Error("dlocal webhook: failed to settle payment", zap.Uint("payment_id", payment.ID), zap.Error(err))
+		return envelope.ErrorResponse(http.StatusInternalServerError, "error.internal", core_errors.ErrInternal)
 	}
 
 	return envelope.SuccessResponse(nil, "backoffice.payment.webhook.processed")
