@@ -1,10 +1,13 @@
 ---
+import Check from '@lucide/astro/icons/check';
+
 const plans = [
     {
         name: "Consultorio",
         audience: "Para 1 médico",
         monthly: "$35",
         yearly: "$350",
+        savings: "$70",
         setup: "$90",
         setupOptional: true,
         features: [
@@ -21,12 +24,14 @@ const plans = [
     {
         name: "Profesional",
         audience: "Para hasta 3 médicos",
+        recommended: true,
         monthly: "$69",
         yearly: "$690",
+        savings: "$138",
         setup: "$90",
         setupOptional: true,
+        includes: "Todo lo de Consultorio, y además:",
         features: [
-            "Todo lo de Consultorio",
             "3 médicos y 6 usuarios",
             "Caja",
             "Equipo y tablero de tareas",
@@ -39,10 +44,11 @@ const plans = [
         audience: "Para hasta 10 médicos",
         monthly: "$149",
         yearly: "$1.490",
+        savings: "$298",
         setup: "$250",
         setupOptional: false,
+        includes: "Todo lo de Profesional, y además:",
         features: [
-            "Todo lo de Profesional",
             "10 médicos, 15 usuarios y 2 consultorios",
             "Reportes",
             "1.500 mensajes de WhatsApp al mes",
@@ -53,58 +59,100 @@ const plans = [
 ];
 ---
 
-<section id="pricing" class="py-24 lg:py-32">
+<section id="pricing" class="group/pricing py-24 lg:py-32">
     <div class="max-w-7xl mx-auto px-6">
-        <div class="text-center max-w-2xl mx-auto mb-16">
-            <div class="glass inline-flex items-center gap-2 px-4 py-2 rounded-full text-primary text-sm font-semibold mb-6">
-                Precios
-            </div>
-            <h2 class="font-display text-4xl sm:text-5xl font-bold tracking-tight text-text mb-4">
-                Un plan para cada consulta
+        <div class="reveal text-center max-w-2xl mx-auto mb-10">
+            <h2 class="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-text text-balance mb-4">
+                Elige según cuántos médicos atienden
             </h2>
-            <p class="text-lg text-text-muted">
-                Precios en dólares, más IVA. Si pagas el año completo, son 2 meses gratis y no pagas la configuración inicial.
+            <p class="text-lg text-text-muted text-pretty">
+                Precios en dólares, más IVA. Con el pago anual pagas 10 meses y
+                usas 12, sin costo de configuración inicial.
             </p>
         </div>
 
-        <div class="grid grid-cols-1 lg:grid-cols-3 gap-4">
-            {plans.map((plan) => (
-                <div class="glass-card rounded-3xl p-8 flex flex-col">
-                    <h3 class="font-display text-xl font-bold text-text">{plan.name}</h3>
-                    <p class="text-sm text-text-muted mb-6">{plan.audience}</p>
+        <fieldset class="flex justify-center mb-12">
+            <legend class="sr-only">Forma de pago</legend>
+            <div class="inline-flex p-1 rounded-full bg-white border border-border shadow-sm">
+                <label class="cursor-pointer rounded-full px-5 py-2.5 text-sm font-semibold text-text-muted transition-colors has-[:checked]:bg-[#0f3f3c] has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary-dark">
+                    <input type="radio" name="billing" id="billing-monthly" class="sr-only" autocomplete="off" checked />
+                    Mes a mes
+                </label>
+                <label class="group/yearly cursor-pointer flex items-center gap-2 rounded-full pl-5 pr-2 py-1.5 text-sm font-semibold text-text-muted transition-colors has-[:checked]:bg-[#0f3f3c] has-[:checked]:text-white has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-primary-dark">
+                    <input type="radio" name="billing" id="billing-yearly" class="sr-only" autocomplete="off" />
+                    Anual
+                    <span class="rounded-full bg-amber-200 text-amber-950 px-2.5 py-1 text-xs font-bold whitespace-nowrap">2 meses gratis</span>
+                </label>
+            </div>
+        </fieldset>
 
-                    <p class="mb-1">
-                        <span class="font-display text-5xl font-bold text-text">{plan.monthly}</span>
-                        <span class="text-text-muted"> al mes + IVA</span>
+        <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 max-w-md lg:max-w-none mx-auto">
+            {plans.map((plan, i) => (
+                <div style={`--i:${i}`} class:list={[
+                    "reveal relative rounded-3xl p-8 flex flex-col",
+                    plan.recommended
+                        ? "bg-[#0f3f3c] text-white shadow-2xl shadow-[#0f3f3c]/30"
+                        : "bg-white text-text border border-border shadow-lg shadow-black/5",
+                ]}>
+                    {plan.recommended && (
+                        <p class="absolute -top-3 right-6 rounded-full bg-amber-200 text-amber-950 px-3 py-1 text-xs font-bold">Recomendado</p>
+                    )}
+                    <h3 class="font-display text-2xl font-bold">{plan.name}</h3>
+                    <p class:list={["text-sm mb-6", plan.recommended ? "text-teal-100" : "text-text-muted"]}>{plan.audience}</p>
+
+                    <div class:list={["min-h-32", plan.recommended ? "text-teal-100" : "text-text-muted"]}>
+                        <div class="enter group-has-[#billing-yearly:checked]/pricing:hidden">
+                            <p>
+                                <span class:list={["font-display text-6xl font-extrabold tracking-tight tabular-nums", plan.recommended ? "text-white" : "text-text"]}>{plan.monthly}</span>
+                                <span> al mes + IVA</span>
+                            </p>
+                            <p class="text-sm mt-2">
+                                Configuración inicial{plan.setupOptional && " opcional"}: {plan.setup}, una sola vez
+                            </p>
+                        </div>
+                        <div class="enter hidden group-has-[#billing-yearly:checked]/pricing:block">
+                            <p>
+                                <span class:list={["font-display text-6xl font-extrabold tracking-tight tabular-nums", plan.recommended ? "text-white" : "text-text"]}>{plan.yearly}</span>
+                                <span> al año + IVA</span>
+                            </p>
+                            <p class:list={["text-sm font-semibold mt-2", plan.recommended ? "text-amber-200" : "text-primary-dark"]}>
+                                Ahorras {plan.savings} y la configuración inicial es gratis
+                            </p>
+                        </div>
+                    </div>
+
+                    <a
+                        href="#contact"
+                        class:list={[
+                            "inline-flex justify-center px-6 py-3.5 rounded-xl text-sm font-bold transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-primary",
+                            plan.recommended
+                                ? "bg-white text-[#0f3f3c] hover:bg-teal-50"
+                                : "bg-primary-dark text-white hover:bg-[#0d4f4a]",
+                        ]}
+                    >
+                        Solicitar demo
+                    </a>
+
+                    <p class:list={["text-sm font-semibold mt-8 mb-3 pt-6 border-t", plan.recommended ? "border-white/15" : "border-border"]}>
+                        {plan.includes ?? "Incluye:"}
                     </p>
-                    <p class="text-sm text-text-muted">o {plan.yearly} al año + IVA</p>
-                    <p class="text-sm text-text-muted mb-6">Configuración inicial{plan.setupOptional && " opcional"}: {plan.setup}, gratis con el pago anual</p>
-
-                    <ul class="space-y-2 mb-8 flex-1">
+                    <ul class="space-y-2.5">
                         {plan.features.map((feature) => (
-                            <li class="flex gap-2 text-sm text-text-muted leading-relaxed">
-                                <span class="text-primary font-bold" aria-hidden="true">✓</span>
+                            <li class:list={["flex gap-2.5 text-sm leading-relaxed", plan.recommended ? "text-teal-50" : "text-text-muted"]}>
+                                <Check class:list={["w-4 h-4 mt-1 shrink-0", plan.recommended ? "text-teal-300" : "text-primary"]} stroke-width={3} />
                                 {feature}
                             </li>
                         ))}
                     </ul>
-
-                    <a
-                        href="#contact"
-                        class="inline-flex justify-center px-6 py-3 rounded-2xl text-sm font-bold text-primary-foreground bg-primary hover:bg-primary-dark transition-colors"
-                    >
-                        Escríbenos
-                    </a>
                 </div>
             ))}
         </div>
 
-        <div class="mt-4 glass-card rounded-2xl px-8 py-5 text-sm text-text-muted leading-relaxed">
+        <div class="mt-8 text-center text-sm text-text-muted leading-relaxed">
             <p>
-                <strong class="text-text">Adicionales al mes, más IVA:</strong> médico $15, usuario $5 y consultorio $10.
-                Por ejemplo, el plan Clínica con 20 médicos cuesta $299 al mes.
+                <strong class="text-text">¿Necesitas más médicos, usuarios o consultorios?</strong> Cada médico adicional cuesta $15 al mes, cada usuario $5 y cada consultorio $10, más IVA.
             </p>
-            <p class="mt-1">¿Tienes más de 30 médicos? Te preparamos un precio a medida.</p>
+            <p class="mt-1">Por ejemplo, Clínica con 20 médicos cuesta $299 al mes. Para más de 30 médicos, te preparamos un precio a medida.</p>
         </div>
     </div>
 </section>

@@ -1,90 +1,95 @@
 ---
+import Check from '@lucide/astro/icons/check';
+
+// Fotos de Unsplash (licencia Unsplash). Son modelos, no clientes.
 const steps = [
     {
-        number: "01",
         title: "Contáctanos",
         description: "Cuéntanos sobre tu consulta o clínica. Te mostramos Gentoo en una demo y te damos una propuesta a tu medida.",
-        icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M16 7a4 4 0 11-8 0 4 4 0 018 0zM12 14a7 7 0 00-7 7h14a7 7 0 00-7-7z"/></svg>`,
-        color: "oklch(59.929% 0.0998 185.282)",
-        colorBg: "oklch(88% 0.08 185 / 30%)",
+        image: "/paso-contacto.webp",
+        alt: "Doctora conversando por teléfono frente a su computadora",
+        card: "Tu demo",
+        items: ["Te respondemos en menos de 24 horas"],
     },
     {
-        number: "02",
         title: "Configura tu clínica",
-        description: "Agrega tu equipo, horarios, pacientes y firma electrónica. Nuestro equipo te acompaña en el onboarding.",
-        icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M19 21V5a2 2 0 00-2-2H7a2 2 0 00-2 2v16m14 0h2m-2 0h-5m-9 0H3m2 0h5M9 7h1m-1 4h1m4-4h1m-1 4h1m-2 10v-5a1 1 0 011-1h2a1 1 0 011 1v5m-4 0h4"/></svg>`,
-        color: "oklch(62% 0.14 280)",
-        colorBg: "oklch(85% 0.08 280 / 30%)",
+        description: "Agrega tu equipo, horarios, pacientes y firma electrónica. Si prefieres, hacemos la configuración inicial contigo.",
+        image: "/paso-configuracion.webp",
+        alt: "Médico sentado en su escritorio con una computadora portátil",
+        card: "Tu clínica",
+        items: ["Equipo y horarios", "Pacientes", "Firma electrónica"],
     },
     {
-        number: "03",
-        title: "Atiende desde el día 1",
+        title: "Empieza a atender",
         description: "Recibe reservas en línea, atiende con el expediente clínico, cobra en caja y emite facturas SRI desde un solo lugar.",
-        icon: `<svg class="w-6 h-6" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="1.5" d="M9 12l2 2 4-4m6 2a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>`,
-        color: "oklch(65% 0.12 160)",
-        colorBg: "oklch(88% 0.07 160 / 30%)",
+        image: "/paso-atencion.webp",
+        alt: "Doctora atendiendo a un paciente en su consultorio",
+        card: "Consulta de las 10:30",
+        items: ["Atendido", "Factura autorizada"],
     },
 ];
 ---
 
 <section id="how-it-works" class="py-24 lg:py-32">
     <div class="max-w-7xl mx-auto px-6">
-        <div class="text-center max-w-2xl mx-auto mb-16">
-            <div class="glass inline-flex items-center gap-2 px-4 py-2 rounded-full text-primary text-sm font-semibold mb-6">
-                ¿Cómo funciona?
-            </div>
-            <h2 class="font-display text-4xl sm:text-5xl font-bold tracking-tight text-text mb-4">
+        <div class="reveal text-center max-w-2xl mx-auto mb-16 lg:mb-24">
+            <h2 class="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-text text-balance mb-4">
                 Así empiezas con Gentoo
             </h2>
-            <p class="text-lg text-text-muted">
-                Sin instalaciones ni migraciones complicadas. Nuestro equipo te acompaña desde el primer día.
+            <p class="text-lg text-text-muted text-pretty">
+                Sin instalar nada. Tres pasos, desde la primera conversación hasta tu primera cita.
             </p>
         </div>
 
-        <div class="grid lg:grid-cols-3 gap-6 relative">
-            <!-- Connecting line -->
-            <div class="hidden lg:block absolute top-14 left-[calc(16.666%+3rem)] right-[calc(16.666%+3rem)] h-px z-0"
-                style="background: linear-gradient(90deg, oklch(59.929% 0.0998 185.282 / 30%), oklch(62% 0.14 280 / 30%), oklch(65% 0.12 160 / 30%));">
+        <div class="relative">
+            <!-- Línea que se dibuja al bajar -->
+            <div aria-hidden="true" class="hidden lg:block absolute inset-y-0 left-1/2 -translate-x-1/2 w-0.5 bg-border">
+                <div class="draw-spine h-full w-full bg-primary"></div>
             </div>
 
-            {steps.map((step, i) => (
-                <div class="group glass-card rounded-3xl p-8 flex flex-col items-center text-center relative z-10 hover:scale-[1.02] transition-all duration-300 overflow-hidden">
-                    <div class="absolute top-0 right-0 w-40 h-40 rounded-full blur-3xl pointer-events-none opacity-40 group-hover:opacity-70 transition-opacity duration-500"
-                        style={`background: ${step.colorBg};`}>
-                    </div>
-
-                    <div class="relative mb-6">
-                        <div
-                            class="w-16 h-16 rounded-2xl flex items-center justify-center transition-all duration-300 group-hover:scale-110"
-                            style={`background: ${step.colorBg}; color: ${step.color}; border: 1px solid ${step.color}25;`}
-                        >
-                            <Fragment set:html={step.icon} />
-                        </div>
-                        <span
-                            class="absolute -top-2 -right-2 w-6 h-6 rounded-full text-white text-xs font-bold flex items-center justify-center"
-                            style={`background: ${step.color};`}
-                        >
+            <ol class="space-y-24 lg:space-y-40">
+                {steps.map((step, i) => (
+                    <li class="relative grid lg:grid-cols-2 gap-10 lg:gap-28 items-center">
+                        <span aria-hidden="true" class="hidden lg:grid absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 place-items-center w-14 h-14 rounded-full bg-[#0f3f3c] text-white font-display text-xl font-bold ring-8 ring-surface-alt">
                             {i + 1}
                         </span>
-                    </div>
 
-                    <h3 class="font-display text-xl font-bold text-text mb-3">{step.title}</h3>
-                    <p class="text-text-muted leading-relaxed text-sm">{step.description}</p>
-                </div>
-            ))}
-        </div>
+                        <div class:list={["relative", i % 2 === 1 && "lg:order-2"]}>
+                            <div class="relative aspect-[4/3] overflow-clip rounded-[2rem] bg-[#0f3f3c] shadow-2xl shadow-black/15">
+                                <img
+                                    src={step.image}
+                                    alt={step.alt}
+                                    width="1400"
+                                    height="1200"
+                                    loading="lazy"
+                                    decoding="async"
+                                    class="parallax absolute inset-x-0 -top-[14%] w-full h-[128%] max-w-none object-cover"
+                                />
+                            </div>
 
-        <div class="text-center mt-12">
-            <a
-                href="#contact"
-                class="inline-flex items-center gap-2 px-8 py-4 rounded-2xl text-base font-bold text-primary-foreground transition-all duration-300 hover:-translate-y-1"
-                style="background: linear-gradient(135deg, oklch(59.929% 0.0998 185.282), oklch(62% 0.14 280)); box-shadow: 0 8px 24px oklch(59.929% 0.0998 185.282 / 30%);"
-            >
-                Solicitar demo
-                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                    <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 8l4 4m0 0l-4 4m4-4H3"/>
-                </svg>
-            </a>
+                            <div aria-hidden="true" class:list={["float-y absolute -bottom-8 w-60 rounded-2xl bg-white p-4 shadow-2xl shadow-black/20", i % 2 === 1 ? "left-3 lg:-left-8" : "right-3 lg:-right-8"]}>
+                                <p class="font-display font-bold text-sm text-text mb-2">{step.card}</p>
+                                <ul class="space-y-1.5">
+                                    {step.items.map((item) => (
+                                        <li class="flex items-center gap-2 text-xs font-medium text-text-muted">
+                                            <span class="grid place-items-center w-4 h-4 shrink-0 rounded-full bg-emerald-600 text-white">
+                                                <Check class="w-3 h-3" stroke-width={3} />
+                                            </span>
+                                            {item}
+                                        </li>
+                                    ))}
+                                </ul>
+                            </div>
+                        </div>
+
+                        <div class:list={["reveal pt-6 lg:pt-0", i % 2 === 1 && "lg:order-1 lg:text-right"]}>
+                            <p aria-hidden="true" class="lg:hidden grid place-items-center w-11 h-11 mb-4 rounded-full bg-[#0f3f3c] text-white font-display font-bold">{i + 1}</p>
+                            <h3 class="font-display text-3xl sm:text-4xl font-extrabold tracking-tight text-text mb-4">{step.title}</h3>
+                            <p class:list={["text-lg text-text-muted leading-relaxed max-w-md", i % 2 === 1 && "lg:ml-auto"]}>{step.description}</p>
+                        </div>
+                    </li>
+                ))}
+            </ol>
         </div>
     </div>
 </section>

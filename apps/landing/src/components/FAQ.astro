@@ -36,71 +36,27 @@ const faqs = [
 ---
 
 <section id="faq" class="py-24 lg:py-32">
-    <div class="max-w-3xl mx-auto px-6">
-        <div class="text-center mb-16">
-            <div class="glass inline-flex items-center gap-2 px-4 py-2 rounded-full text-primary text-sm font-semibold mb-6">
-                Preguntas frecuentes
-            </div>
-            <h2 class="font-display text-4xl sm:text-5xl font-bold tracking-tight text-text mb-4">
+    <div class="max-w-7xl mx-auto px-6 grid lg:grid-cols-[1fr_1.6fr] gap-10 lg:gap-16 items-start">
+        <div class="reveal">
+            <h2 class="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-text text-balance mb-4">
                 Resolvemos tus dudas
             </h2>
             <p class="text-lg text-text-muted">
                 ¿No encuentras tu respuesta?
-                <a href="#contact" class="text-primary hover:underline font-medium">Escríbenos.</a>
+                <a href="#contact" class="text-primary-dark underline underline-offset-4 font-medium">Escríbenos</a>.
             </p>
         </div>
 
-        <div class="flex flex-col gap-3" id="faq-list">
-            {faqs.map((faq, i) => (
-                <div class="faq-item glass-card rounded-2xl overflow-hidden transition-all duration-200 hover:shadow-lg" data-index={i}>
-                    <button
-                        class="faq-trigger w-full text-left px-6 py-5 flex items-center justify-between gap-4 font-semibold text-text hover:text-primary transition-colors duration-200"
-                        aria-expanded="false"
-                    >
-                        <span class="font-display">{faq.question}</span>
-                        <div class="faq-icon w-7 h-7 rounded-full flex items-center justify-center shrink-0 transition-all duration-300"
-                            style="background: oklch(59.929% 0.0998 185.282 / 10%); color: oklch(59.929% 0.0998 185.282);">
-                            <svg class="w-4 h-4 transition-transform duration-300 faq-chevron" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 4v16m8-8H4"/>
-                            </svg>
-                        </div>
-                    </button>
-                    <div class="faq-content hidden px-6 pb-6">
-                        <p class="text-text-muted leading-relaxed">{faq.answer}</p>
-                    </div>
-                </div>
+        <div class="border-t border-border">
+            {faqs.map((faq) => (
+                <details class="group border-b border-border">
+                    <summary class="flex cursor-pointer list-none items-center justify-between gap-4 py-5 font-display text-lg font-semibold text-text hover:text-primary-dark [&::-webkit-details-marker]:hidden">
+                        {faq.question}
+                        <span aria-hidden="true" class="grid place-items-center w-8 h-8 shrink-0 rounded-full bg-teal-50 text-primary-dark text-xl leading-none transition-transform duration-300 group-open:rotate-45 motion-reduce:transition-none">+</span>
+                    </summary>
+                    <p class="pb-6 pr-12 text-text-muted leading-relaxed">{faq.answer}</p>
+                </details>
             ))}
         </div>
     </div>
 </section>
-
-<script>
-    document.querySelectorAll<HTMLElement>(".faq-trigger").forEach((btn) => {
-        btn.addEventListener("click", () => {
-            const item = btn.closest<HTMLElement>(".faq-item")!;
-            const content = item.querySelector<HTMLElement>(".faq-content")!;
-            const chevron = btn.querySelector<SVGElement>(".faq-chevron")!;
-            const iconWrap = btn.querySelector<HTMLElement>(".faq-icon")!;
-            const isOpen = btn.getAttribute("aria-expanded") === "true";
-
-            document.querySelectorAll<HTMLElement>(".faq-item").forEach((other) => {
-                if (other !== item) {
-                    other.querySelector<HTMLElement>(".faq-content")!.classList.add("hidden");
-                    other.querySelector<HTMLButtonElement>(".faq-trigger")!.setAttribute("aria-expanded", "false");
-                    const otherChevron = other.querySelector<SVGElement>(".faq-chevron")!;
-                    otherChevron.style.transform = "";
-                }
-            });
-
-            if (isOpen) {
-                content.classList.add("hidden");
-                btn.setAttribute("aria-expanded", "false");
-                chevron.style.transform = "";
-            } else {
-                content.classList.remove("hidden");
-                btn.setAttribute("aria-expanded", "true");
-                chevron.style.transform = "rotate(45deg)";
-            }
-        });
-    });
-</script>
