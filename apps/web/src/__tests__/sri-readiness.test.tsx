@@ -76,6 +76,30 @@ describe("SriReadinessBanner", () => {
 		).toBe("/billing/settings");
 	});
 
+	it("shows missing data as pending steps, not as an error", () => {
+		grant(["READ_BILLING"]);
+		render(<SriReadinessBanner readiness={notReady} />);
+		expect(screen.queryByRole("alert")).toBeNull();
+		expect(screen.getByText("*billing.readiness.setup.title*")).toBeDefined();
+	});
+
+	it("keeps a failure of something already loaded as an error", () => {
+		grant(["READ_BILLING"]);
+		render(
+			<SriReadinessBanner
+				readiness={{
+					...notReady,
+					checks: [
+						...notReady.checks,
+						{ code: "signature_not_expired", ok: false, severity: "error" },
+					],
+				}}
+			/>,
+		);
+		expect(screen.getByRole("alert")).toBeDefined();
+		expect(screen.getByText("*billing.readiness.blocked.title*")).toBeDefined();
+	});
+
 	it("asks for the administrator without MANAGE_SRI_SETTINGS", () => {
 		grant(["READ_BILLING", "SEND_SRI_DOCUMENT"]);
 		render(<SriReadinessBanner readiness={notReady} />);

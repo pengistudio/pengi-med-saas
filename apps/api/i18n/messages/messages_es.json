@@ -16677,7 +16677,7 @@
     },
     {
         "key": "billing.readiness.signature_uploaded",
-        "value": "Firma electrónica cargada"
+        "value": "Firma electrónica"
     },
     {
         "key": "billing.readiness.signature_uploaded.fail",
@@ -16774,6 +16774,10 @@
     {
         "key": "billing.readiness.blocked.title",
         "value": "Aún no se pueden emitir comprobantes"
+    },
+    {
+        "key": "billing.readiness.setup.title",
+        "value": "Complete la configuración para emitir comprobantes"
     },
     {
         "key": "billing.readiness.warning.title",

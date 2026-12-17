@@ -16677,7 +16677,7 @@
     },
     {
         "key": "billing.readiness.signature_uploaded",
-        "value": "Electronic signature uploaded"
+        "value": "Electronic signature"
     },
     {
         "key": "billing.readiness.signature_uploaded.fail",
@@ -16774,6 +16774,10 @@
     {
         "key": "billing.readiness.blocked.title",
         "value": "Documents cannot be issued yet"
+    },
+    {
+        "key": "billing.readiness.setup.title",
+        "value": "Complete the setup to issue documents"
     },
     {
         "key": "billing.readiness.warning.title",
