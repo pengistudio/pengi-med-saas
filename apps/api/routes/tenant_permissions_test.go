@@ -8,7 +8,6 @@ import (
 
 	"pengi-med-saas/core/database"
 	"pengi-med-saas/core/tenantfiles"
-	subscription_middleware "pengi-med-saas/features/companies/middleware"
 	company_models "pengi-med-saas/features/companies/models"
 	permission_models "pengi-med-saas/features/permissions/models"
 	tenant_handlers "pengi-med-saas/features/tenants/handlers"
@@ -19,6 +18,7 @@ import (
 
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
+	"gorm.io/gorm"
 )
 
 // tenantSettingsRouter mounts the tenant settings routes for a caller whose
@@ -32,9 +32,17 @@ func tenantSettingsRouter(t *testing.T, permissionIDs []string) *gin.Engine {
 // holds extraPlan (admin-only permissions are in no canonical role).
 func tenantSettingsRouterWithPlan(t *testing.T, permissionIDs []string, extraPlan ...string) *gin.Engine {
 	t.Helper()
+	router, _ := tenantSettingsRouterWithDB(t, permissionIDs, extraPlan...)
+	return router
+}
+
+// tenantSettingsRouterWithDB also returns the database behind the router.
+func tenantSettingsRouterWithDB(t *testing.T, permissionIDs []string, extraPlan ...string) (*gin.Engine, *gorm.DB) {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
 	db := testutils.SetupTestDB(t, &permission_models.Permission{}, &user_models.Role{}, &user_models.Environment{},
-		&tenant_models.Tenant{}, &company_models.Company{})
+		&tenant_models.Tenant{}, &company_models.Company{}, &company_models.Feature{}, &company_models.Plan{},
+		&company_models.Subscription{})
 	now := time.Now().UnixNano()
 	tenant := tenant_models.Tenant{Name: "Clinic", Slug: fmt.Sprintf("tn-perm-%d", now), DisplayToken: fmt.Sprintf("tok-tn-perm-%d", now)}
 	mustCreate(t, db, &tenant)
@@ -44,7 +52,9 @@ func tenantSettingsRouterWithPlan(t *testing.T, permissionIDs []string, extraPla
 		role.Permissions = append(role.Permissions, permission_models.Permission{BaseStringID: database.BaseStringID{ID: id}, Name: id})
 	}
 	mustCreate(t, db, &role)
-	env := user_models.Environment{UserID: 7, CompanyID: 1, RoleID: role.ID}
+	company := company_models.Company{LegalName: "Clinic", TradeName: "Clinic", PlanCode: "PLAN", TenantID: tenant.ID}
+	mustCreate(t, db, &company)
+	env := user_models.Environment{UserID: 7, CompanyID: company.ID, RoleID: role.ID}
 	mustCreate(t, db, &env)
 	plan := map[string]bool{}
 	for _, ids := range role_data.RolePermissionMatrix {
@@ -56,16 +66,29 @@ func tenantSettingsRouterWithPlan(t *testing.T, permissionIDs []string, extraPla
 		plan[id] = true
 	}
 
+	// A real plan and subscription: the routes must load it themselves, as in
+	// production, where the /tenants group doesn't.
+	feature := company_models.Feature{Code: fmt.Sprintf("feature-%d", now), Name: "Feature"}
+	for id := range plan {
+		perm := permission_models.Permission{BaseStringID: database.BaseStringID{ID: id}, Name: id}
+		if err := db.Where(permission_models.Permission{BaseStringID: perm.BaseStringID}).FirstOrCreate(&perm).Error; err != nil {
+			t.Fatalf("create permission %s: %v", id, err)
+		}
+		feature.Permissions = append(feature.Permissions, perm)
+	}
+	mustCreate(t, db, &company_models.Plan{Code: "PLAN", Name: "Plan", Features: []company_models.Feature{feature}})
+	mustCreate(t, db, &company_models.Subscription{Status: "active", PlanCode: "PLAN", CompanyID: company.ID,
+		ExpiresAt: time.Now().Add(24 * time.Hour)})
+
 	router := gin.New()
 	group := router.Group("/tenants", func(c *gin.Context) {
 		c.Set("tenant_id", tenant.ID)
 		c.Set("environment_id", env.ID)
 		c.Set("user_id", int64(env.UserID))
 		c.Set("username", "tester")
-		c.Set(subscription_middleware.ContextKeyAllowedPermissions, plan)
 	})
 	registerTenantSettingsRoutes(group, db, tenant_handlers.NewTenantHandler(db, zap.NewNop(), tenantfiles.Disk(t.TempDir())))
-	return router
+	return router, db
 }
 
 var sriWrites = []struct{ method, path string }{
@@ -114,6 +137,22 @@ func TestTenantRoutes_LogoNotGatedOnPlan(t *testing.T) {
 	// The empty body fails validation; what matters is the permission let it through.
 	if w := serve(router, http.MethodPut, "/tenants/logo", ""); w.Code == http.StatusForbidden {
 		t.Errorf("PUT /tenants/logo = 403, want past the permission check: %s", w.Body.String())
+	}
+}
+
+// Only the SRI routes load the plan: without an active subscription they are
+// rejected, while the clinic's settings keep working.
+func TestTenantRoutes_ExpiredSubscriptionBlocksOnlySri(t *testing.T) {
+	router, db := tenantSettingsRouterWithDB(t, []string{"MANAGE_CLINIC_SETTINGS", "READ_BILLING"})
+	if err := db.Model(&company_models.Subscription{}).Where("1 = 1").
+		Update("expires_at", time.Now().AddDate(-1, 0, 0)).Error; err != nil {
+		t.Fatal(err)
+	}
+	if w := serve(router, http.MethodGet, "/tenants/sri/status", ""); w.Code != http.StatusForbidden {
+		t.Errorf("GET /tenants/sri/status = %d, want 403: %s", w.Code, w.Body.String())
+	}
+	if w := serve(router, http.MethodGet, "/tenants/settings", ""); w.Code != http.StatusOK {
+		t.Errorf("GET /tenants/settings = %d, want 200: %s", w.Code, w.Body.String())
 	}
 }
 
