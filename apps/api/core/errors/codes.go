@@ -75,6 +75,19 @@ var (
 	ErrClinicalExamResultMissing       AppError = NewAppError("E-CLIN-049", "Only exams with results can be marked as reviewed.")
 	ErrClinicalExamOrderPDFError       AppError = NewAppError("E-CLIN-050", "Error generating the exam order PDF.")
 
+	// Clinical data import (patients and past consultations from Excel/CSV)
+	ErrClinicalImportInvalidFile     AppError = NewAppError("E-CLIN-051", "The file could not be read. Upload an .xlsx or .csv file.")
+	ErrClinicalImportTooLarge        AppError = NewAppError("E-CLIN-052", "The file exceeds 5 MB.")
+	ErrClinicalImportTooManyRows     AppError = NewAppError("E-CLIN-053", "The file exceeds 5,000 rows.")
+	ErrClinicalImportEmpty           AppError = NewAppError("E-CLIN-054", "The file has no data rows.")
+	ErrClinicalImportInvalidMapping  AppError = NewAppError("E-CLIN-055", "The column mapping is invalid.")
+	ErrClinicalImportNothingToImport AppError = NewAppError("E-CLIN-056", "No row of the file can be imported.")
+	ErrClinicalImportError           AppError = NewAppError("E-CLIN-057", "Error saving the import.")
+	ErrClinicalImportNotFound        AppError = NewAppError("E-CLIN-058", "Import not found.")
+	ErrClinicalImportUndoBlocked     AppError = NewAppError("E-CLIN-059", "This import can no longer be undone: some of its data was edited or used.")
+	ErrClinicalImportAlreadyUndone   AppError = NewAppError("E-CLIN-060", "This import was already undone.")
+	ErrClinicalImportTooManyColumns  AppError = NewAppError("E-CLIN-061", "The file exceeds 100 columns.")
+
 	// Electronic Signature Errors
 	ErrSignatureInvalidFile    AppError = NewAppError("E-SIGN-001", "Invalid signature file or password.")
 	ErrSignatureExpired        AppError = NewAppError("E-SIGN-002", "The signature certificate is expired.")

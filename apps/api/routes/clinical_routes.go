@@ -122,6 +122,7 @@ func RegisterClinicalRoutes(router *gin.RouterGroup, db *gorm.DB) {
 			examOrderGroup.POST("/:id/review", rp(db, "REVIEW_EXAM_RESULTS"), envelope.Handle(examOrderHandler.ReviewExamResults))
 		}
 
+		registerImportRoutes(clinicalGroup.Group("/imports"), db, clinical_handlers.NewImportHandler(db, logger.Log))
 		registerAppointmentRoutes(clinicalGroup.Group("/appointments"), db, appointmentHandler)
 		registerTriageVitalSignsRoutes(clinicalGroup.Group("/appointments"), db, vitalSignsHandler)
 	}
@@ -144,6 +145,19 @@ func registerTriageVitalSignsRoutes(appointmentGroup *gin.RouterGroup, db *gorm.
 	rp, anyOf := subscription_middleware.RequirePermission, subscription_middleware.RequireAnyPermission
 	appointmentGroup.PUT("/:id/vital-signs", rp(db, "RECORD_VITAL_SIGNS"), envelope.Handle(h.UpsertAppointmentVitalSigns))
 	appointmentGroup.GET("/:id/vital-signs", anyOf(db, "RECORD_VITAL_SIGNS", "READ_MEDICAL_RECORD"), envelope.Handle(h.GetAppointmentVitalSigns))
+}
+
+// registerImportRoutes mounts the import of patients and past consultations
+// from Excel/CSV; every step needs IMPORT_PATIENT_DATA (admin only). The
+// template is a file, so it is not wrapped in envelope.Handle.
+func registerImportRoutes(group *gin.RouterGroup, db *gorm.DB, h *clinical_handlers.ImportHandler) {
+	importData := subscription_middleware.RequirePermission(db, "IMPORT_PATIENT_DATA")
+	group.GET("/template", importData, h.DownloadTemplate)
+	group.POST("/inspect", importData, envelope.Handle(h.Inspect))
+	group.POST("/preview", importData, envelope.Handle(h.Preview))
+	group.POST("", importData, envelope.Handle(h.Confirm))
+	group.GET("", importData, envelope.Handle(h.ListImports))
+	group.DELETE("/:id", importData, envelope.Handle(h.UndoImport))
 }
 
 // registerAppointmentRoutes mounts the agenda and waiting room: reading needs

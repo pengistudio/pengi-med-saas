@@ -56,6 +56,9 @@ const MedicalDocumentsListPage = lazy(
 const MedicalRecords = lazy(
 	() => import("@/pages/clincal/patient/medical-record-list"),
 );
+const ImportDataPage = lazy(
+	() => import("@/pages/clincal/patient/import-data"),
+);
 const Clinical = lazy(() => import("@/pages/clincal/patient/patient-list"));
 const UpdateMedicalRecordPage = lazy(
 	() => import("@/pages/clincal/patient/update-medical-record"),
@@ -203,6 +206,18 @@ const clinicalRoutes: RouteObject = {
 	),
 	children: [
 		{ index: true, element: <Clinical /> },
+		{
+			path: "import",
+			element: (
+				<CheckPermission
+					permissions={[
+						PERMISSIONS.MEDICAL_RECORD.PERMISSION_IMPORT_PATIENT_DATA,
+					]}
+				>
+					<ImportDataPage />
+				</CheckPermission>
+			),
+		},
 		{
 			path: "create",
 			element: (

@@ -150,7 +150,17 @@ var ClinicalPermissions = []permission_models.Permission{
 		Category:     "CLINICAL",
 		Description:  "Record a consultation's vital signs without editing the medical record",
 	},
+	{
+		BaseStringID: database.BaseStringID{ID: ImportPatientDataPermissionID},
+		Name:         "Import Patient Data",
+		Category:     "CLINICAL",
+		Description:  "Import patients and past consultations from Excel or CSV files, and undo an import",
+	},
 }
+
+// ImportPatientDataPermissionID is the permission of /clinical/imports (admin
+// role only).
+const ImportPatientDataPermissionID = "IMPORT_PATIENT_DATA"
 
 // ExamOrderPermissionIDs are the exam order permissions (part of ClinicalPermissions).
 var ExamOrderPermissionIDs = []string{"READ_EXAM_ORDER", "CREATE_EXAM_ORDER", "UPLOAD_EXAM_RESULTS", "REVIEW_EXAM_RESULTS", "MANAGE_EXAM_CATALOG"}

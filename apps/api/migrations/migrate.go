@@ -49,6 +49,7 @@ func RunMigrations(db *gorm.DB) error {
 		user_models.RecoveryCode{},
 		user_models.Passkey{},
 		user_models.WebAuthnChallenge{},
+		clinical_models.ImportBatch{},
 		clinical_models.Patient{},
 		clinical_models.MedicalRecord{},
 		clinical_models.MedicalRecordDraft{},

@@ -40,6 +40,10 @@ type MedicalRecord struct {
 	APF                   string                `json:"apf"`
 	APQX                  string                `json:"apqx"`
 	Allergies             string                `json:"allergies"`
+	// ImportID is the ImportBatch that created the record (a past
+	// consultation brought from a file); nil when written in the app.
+	// Imported records stay out of reports.
+	ImportID *uint `json:"import_id" gorm:"index"`
 	// Deletion is soft, with who and why; a deleted record can be restored.
 	DeletedByID  *uint  `json:"deleted_by_id,omitempty"`
 	DeleteReason string `json:"delete_reason,omitempty"`

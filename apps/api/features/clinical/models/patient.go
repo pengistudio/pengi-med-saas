@@ -45,6 +45,9 @@ type Patient struct {
 	// when the doctor set no date. FollowUpEnabled off = never flagged.
 	FollowUpMonths  *int `json:"follow_up_months"`
 	FollowUpEnabled bool `json:"follow_up_enabled" gorm:"not null;default:true"`
+	// ImportID is the ImportBatch that created the patient; nil when it was
+	// created in the app.
+	ImportID *uint `json:"import_id" gorm:"index"`
 	// Computed by the patient list (GET /patients/follow-up) only; empty
 	// elsewhere. Not columns (so GORM never selects or writes them, joins
 	// included). See handlers/patient-follow-up.go.

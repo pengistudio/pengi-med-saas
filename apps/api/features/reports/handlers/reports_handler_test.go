@@ -373,6 +373,27 @@ func TestClinical_TopDiagnosesAndActivity(t *testing.T) {
 	}
 }
 
+// Consultations imported from a file (import_id set) are past history, not
+// the clinic's activity: they count in no clinical figure.
+func TestClinical_ImportedConsultationsDoNotCount(t *testing.T) {
+	f := setup(t)
+	doc, pat, _ := f.seedTenant(tenantA)
+	batchID := uint(99)
+	f.create(&clinical_models.MedicalRecord{TenantID: tenantA, PatientID: pat.ID, DoctorID: &doc.ID, Date: time.Now(), Diagnoses: datatypes.JSON(`[{"code":"J00","title":"Rinofaringitis"}]`)})
+	f.create(&clinical_models.MedicalRecord{TenantID: tenantA, PatientID: pat.ID, DoctorID: &doc.ID, Date: time.Now(), ImportID: &batchID, Diagnoses: datatypes.JSON(`[{"code":"I10","title":"Hipertensión"}]`)})
+
+	r := decode[reports_dto.ClinicalReport](t, get(tenantA, f.h.Clinical, rangeQuery("")))
+	if r.Totals.Consultations != 1 {
+		t.Errorf("consultations = %d, want 1 (the imported one left out)", r.Totals.Consultations)
+	}
+	if len(r.Top) != 1 || r.Top[0].Code != "J00" {
+		t.Errorf("top = %+v, want only J00", r.Top)
+	}
+	if len(r.ByDoctor) != 1 || r.ByDoctor[0].Consultations != 1 {
+		t.Errorf("by doctor = %+v", r.ByDoctor)
+	}
+}
+
 func TestRevenue_CSVHasBOMAndRows(t *testing.T) {
 	f := setup(t)
 	_, pat, sess := f.seedTenant(tenantA)

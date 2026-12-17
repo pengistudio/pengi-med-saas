@@ -15,9 +15,12 @@ import (
 const topDiagnoses = 20
 
 // recordsQuery is the consultations (medical records) dated in the range.
+// Consultations imported from a file (import_id set) are history brought from
+// elsewhere, not activity of the clinic: they don't count.
 func recordsQuery(db *gorm.DB, f filter) *gorm.DB {
 	q := db.Model(&clinical_models.MedicalRecord{}).
-		Where("medical_records.date >= ? AND medical_records.date < ?", f.start, f.end)
+		Where("medical_records.date >= ? AND medical_records.date < ?", f.start, f.end).
+		Where("medical_records.import_id IS NULL")
 	if f.doctorID != nil {
 		q = q.Where("medical_records.doctor_id = ?", *f.doctorID)
 	}

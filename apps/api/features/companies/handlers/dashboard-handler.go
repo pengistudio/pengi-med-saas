@@ -152,9 +152,10 @@ func (h *DashboardHandler) GetDashboardStats(c *gin.Context) envelope.Response {
 	}
 
 	// 4b. Delta queries (best-effort — don't fail the whole response on error)
+	// Patients imported from a file are not new to the clinic.
 	var newPatientsThisMonth int64
 	db.Model(&clinical_models.Patient{}).
-		Where("created_at >= ?", monthStart).
+		Where("created_at >= ? AND import_id IS NULL", monthStart).
 		Count(&newPatientsThisMonth)
 
 	var prevMonthCompleted int64

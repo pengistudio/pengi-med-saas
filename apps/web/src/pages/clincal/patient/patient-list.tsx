@@ -29,6 +29,7 @@ import {
 	Plus,
 	Stethoscope,
 	Trash,
+	Upload,
 } from "lucide-react";
 import React from "react";
 import { useNavigate } from "react-router";
@@ -188,6 +189,17 @@ const Clinical = () => {
 				description={textGet("clinical.patient.page.description")}
 				actions={
 					<div className="flex flex-wrap gap-2">
+						{checkPermission([
+							PERMISSIONS.MEDICAL_RECORD.PERMISSION_IMPORT_PATIENT_DATA,
+						]) && (
+							<Button
+								variant="outline"
+								onClick={() => navigate("/clinical/import")}
+							>
+								<Upload className="mr-2 h-4 w-4" />
+								<Text uuid="clinical.import.button" />
+							</Button>
+						)}
 						{checkPermission([
 							PERMISSIONS.MEDICAL_RECORD.PERMISSION_CREATE_PATIENT,
 						]) && (
