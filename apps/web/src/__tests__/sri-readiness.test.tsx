@@ -76,6 +76,30 @@ describe("SriReadinessBanner", () => {
 		).toBe("/billing/settings");
 	});
 
+	it("shows missing data as pending steps, not as an error", () => {
+		grant(["READ_BILLING"]);
+		render(<SriReadinessBanner readiness={notReady} />);
+		expect(screen.queryByRole("alert")).toBeNull();
+		expect(screen.getByText("*billing.readiness.setup.title*")).toBeDefined();
+	});
+
+	it("keeps a failure of something already loaded as an error", () => {
+		grant(["READ_BILLING"]);
+		render(
+			<SriReadinessBanner
+				readiness={{
+					...notReady,
+					checks: [
+						...notReady.checks,
+						{ code: "signature_not_expired", ok: false, severity: "error" },
+					],
+				}}
+			/>,
+		);
+		expect(screen.getByRole("alert")).toBeDefined();
+		expect(screen.getByText("*billing.readiness.blocked.title*")).toBeDefined();
+	});
+
 	it("asks for the administrator without MANAGE_SRI_SETTINGS", () => {
 		grant(["READ_BILLING", "SEND_SRI_DOCUMENT"]);
 		render(<SriReadinessBanner readiness={notReady} />);
@@ -83,6 +107,23 @@ describe("SriReadinessBanner", () => {
 		expect(
 			screen.getByText("*billing.readiness.action.ask_admin*"),
 		).toBeDefined();
+	});
+
+	it("points the administrator to the production button", () => {
+		grant(["READ_BILLING", "MANAGE_SRI_SETTINGS", "PROMOTE_SRI_PRODUCTION"]);
+		const { container } = render(<SriReadinessBanner readiness={notReady} />);
+		expect(container.textContent).toContain(
+			"*billing.readiness.environment.test.switch*",
+		);
+		expect(container.textContent).not.toContain("switch.ask_admin");
+	});
+
+	it("sends everyone else, contador included, to their administrator", () => {
+		grant(["READ_BILLING", "MANAGE_SRI_SETTINGS"]);
+		const { container } = render(<SriReadinessBanner readiness={notReady} />);
+		expect(container.textContent).toContain(
+			"*billing.readiness.environment.test.switch.ask_admin*",
+		);
 	});
 
 	it("warns about an expiring signature without blocking", () => {

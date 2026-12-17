@@ -78,6 +78,17 @@ export const RIMPE_LEGENDS = {
 	popular_business: "CONTRIBUYENTE NEGOCIO POPULAR - RÉGIMEN RIMPE",
 } as const;
 
+/**
+ * Moves the clinic from the SRI test environment to production (admin only).
+ * The clinic cannot undo it; the server checks every condition again.
+ */
+export const promoteSriProduction = async (confirmTaxId: string) =>
+	tenantService.post<{ environment: "production" }>(
+		"/tenants/sri/production",
+		{ confirm_tax_id: confirmTaxId },
+		{ notifySuccess: true, notifyError: true },
+	);
+
 export const updateSriInfo = async (payload: UpdateSriInfoPayload) => {
 	return tenantService.put<SriStatus>("/tenants/sri/info", payload, {
 		notifySuccess: true,

@@ -36,5 +36,17 @@ func (h *ReadinessHandler) GetReadiness(c *gin.Context) envelope.Response {
 	if err := h.db.First(&tenant, tenantdb.TenantID(c)).Error; err != nil {
 		return envelope.ErrorResponse(http.StatusNotFound, "error.not_found", core_errors.ErrTenantNotFound)
 	}
-	return envelope.SuccessResponse(tenant_services.Evaluate(tenant, h.files, time.Now()), "billing.readiness.fetch.success")
+	now := time.Now()
+	readiness := tenant_services.Evaluate(tenant, h.files, now)
+	if !tenant_models.IsSriProduction(tenant.SriEnvironment) {
+		// What the clinic administrator still needs to move to production;
+		// POST /tenants/sri/production checks it again.
+		eligibility, err := tenant_services.EvaluateProductionEligibility(tenantdb.For(c, h.db), tenant, now)
+		if err != nil {
+			h.logger.Error("Failed to evaluate the SRI production eligibility", zap.Uint("tenant_id", tenant.ID), zap.Error(err))
+			return envelope.ErrorResponse(http.StatusInternalServerError, "error.internal", core_errors.ErrInternal)
+		}
+		readiness.Production = &eligibility
+	}
+	return envelope.SuccessResponse(readiness, "billing.readiness.fetch.success")
 }

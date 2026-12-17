@@ -1,6 +1,11 @@
 import { parseDateOnly, useText } from "@pengi/shared";
 import { Badge } from "@pengi/ui";
-import { AlertTriangle, FlaskConical, XCircle } from "lucide-react";
+import {
+	AlertTriangle,
+	ClipboardList,
+	FlaskConical,
+	XCircle,
+} from "lucide-react";
 import { Link } from "react-router";
 import type {
 	BillingReadiness,
@@ -13,6 +18,19 @@ import { cn } from "@/lib/utils";
 
 /** Checks whose detail is a date (YYYY-MM-DD) worth showing. */
 const DATE_DETAIL_CODES = ["signature_not_expired", "signature_not_expiring"];
+
+/**
+ * Blocking checks that only mean "not filled in yet". The rest are failures of
+ * something already loaded (expired or unreadable signature, wrong RUC).
+ */
+const SETUP_CODES = [
+	"signature_uploaded",
+	"issuer_ruc",
+	"issuer_corporate_name",
+	"issuer_address",
+	"establishment_code",
+	"emission_point",
+];
 
 function CheckLine({ check }: { check: ReadinessCheck }) {
 	const { textGet, formatDate } = useText();
@@ -69,8 +87,8 @@ export function SriDocumentEnvironmentBadge({
 }
 
 /**
- * What stands between the clinic and issuing a comprobante: the failed
- * blocking checks (red), the warnings (amber, e.g. the signature expires soon)
+ * What stands between the clinic and issuing a comprobante: the data still to
+ * be filled in (neutral), the failed blocking checks (red), the warnings (amber, e.g. the signature expires soon)
  * and the test environment. Points to the SRI settings for whoever may change
  * them, and to the administrator for everyone else. Renders nothing when all
  * is well in production, or while the checklist is unknown.
@@ -98,35 +116,49 @@ export function SriReadinessBanner({
 	const canConfigure = checkPermission([
 		PERMISSIONS.BILLING.PERMISSION_MANAGE_SRI_SETTINGS,
 	]);
+	const canPromote = checkPermission([
+		PERMISSIONS.BILLING.PERMISSION_PROMOTE_SRI_PRODUCTION,
+	]);
 	const blocking = errors.length > 0;
-	const Icon = blocking ? XCircle : AlertTriangle;
+	const pendingSetup =
+		blocking && errors.every((c) => SETUP_CODES.includes(c.code));
+	const failure = blocking && !pendingSetup;
+	const Icon = failure ? XCircle : pendingSetup ? ClipboardList : AlertTriangle;
 
 	return (
 		<div
-			role={blocking ? "alert" : "status"}
+			role={failure ? "alert" : "status"}
 			className={cn(
 				"flex items-start gap-3 rounded-xl border px-4 py-3 text-sm",
-				blocking
+				failure
 					? "border-destructive/30 bg-destructive/5"
-					: "border-amber-500/30 bg-amber-500/10",
+					: pendingSetup
+						? "border-border bg-muted/40"
+						: "border-amber-500/30 bg-amber-500/10",
 				className,
 			)}
 		>
 			<Icon
 				className={cn(
 					"mt-0.5 size-5 shrink-0",
-					blocking ? "text-destructive" : "text-amber-600 dark:text-amber-400",
+					failure
+						? "text-destructive"
+						: pendingSetup
+							? "text-primary"
+							: "text-amber-600 dark:text-amber-400",
 				)}
 			/>
 			<div className="grid min-w-0 gap-2">
 				<div className="flex flex-wrap items-center gap-2">
 					<p className="font-medium">
 						{textGet(
-							blocking
+							failure
 								? "billing.readiness.blocked.title"
-								: warnings.length > 0
-									? "billing.readiness.warning.title"
-									: "billing.readiness.environment.test.title",
+								: pendingSetup
+									? "billing.readiness.setup.title"
+									: warnings.length > 0
+										? "billing.readiness.warning.title"
+										: "billing.readiness.environment.test.title",
 						)}
 					</p>
 					<SriEnvironmentBadge readiness={readiness} />
@@ -148,7 +180,11 @@ export function SriReadinessBanner({
 				{isTest && (
 					<p className="text-muted-foreground">
 						{textGet("billing.readiness.environment.test.desc")}{" "}
-						{textGet("billing.readiness.environment.test.switch")}
+						{textGet(
+							canPromote
+								? "billing.readiness.environment.test.switch"
+								: "billing.readiness.environment.test.switch.ask_admin",
+						)}
 					</p>
 				)}
 				{(errors.length > 0 || warnings.length > 0) &&

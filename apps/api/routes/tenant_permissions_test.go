@@ -25,6 +25,13 @@ import (
 // role holds exactly permissionIDs, on a plan with every canonical permission.
 func tenantSettingsRouter(t *testing.T, permissionIDs []string) *gin.Engine {
 	t.Helper()
+	return tenantSettingsRouterWithPlan(t, permissionIDs)
+}
+
+// tenantSettingsRouterWithPlan is tenantSettingsRouter on a plan that also
+// holds extraPlan (admin-only permissions are in no canonical role).
+func tenantSettingsRouterWithPlan(t *testing.T, permissionIDs []string, extraPlan ...string) *gin.Engine {
+	t.Helper()
 	gin.SetMode(gin.TestMode)
 	db := testutils.SetupTestDB(t, &permission_models.Permission{}, &user_models.Role{}, &user_models.Environment{},
 		&tenant_models.Tenant{}, &company_models.Company{})
@@ -44,6 +51,9 @@ func tenantSettingsRouter(t *testing.T, permissionIDs []string) *gin.Engine {
 		for _, id := range ids {
 			plan[id] = true
 		}
+	}
+	for _, id := range extraPlan {
+		plan[id] = true
 	}
 
 	router := gin.New()
@@ -142,5 +152,33 @@ func TestTenantRoutes_SriStatusNeedsReadBilling(t *testing.T) {
 	router := tenantSettingsRouter(t, role_data.RolePermissionMatrix[role_data.RoleDoctor])
 	if w := serve(router, http.MethodGet, "/tenants/sri/status", ""); w.Code != http.StatusForbidden {
 		t.Errorf("doctor GET /tenants/sri/status = %d, want 403: %s", w.Code, w.Body.String())
+	}
+}
+
+// Moving the clinic to SRI production is admin only: contador manages the
+// SRI settings (MANAGE_SRI_SETTINGS) but must not reach it, nor any other
+// canonical role, even on a plan that includes PROMOTE_SRI_PRODUCTION.
+func TestTenantRoutes_SriProductionNeedsPromoteSriProduction(t *testing.T) {
+	for _, roleName := range []string{role_data.RoleContador, role_data.RoleRecepcionista, role_data.RoleDoctor} {
+		router := tenantSettingsRouterWithPlan(t, role_data.RolePermissionMatrix[roleName], "PROMOTE_SRI_PRODUCTION")
+		if w := serve(router, http.MethodPost, "/tenants/sri/production", "{}"); w.Code != http.StatusForbidden {
+			t.Errorf("%s POST /tenants/sri/production = %d, want 403: %s", roleName, w.Code, w.Body.String())
+		}
+	}
+}
+
+func TestTenantRoutes_AdminReachesSriProduction(t *testing.T) {
+	router := tenantSettingsRouterWithPlan(t, []string{"PROMOTE_SRI_PRODUCTION"}, "PROMOTE_SRI_PRODUCTION")
+	// The tenant has no RUC or signature: the gates refuse it, past the permission check.
+	if w := serve(router, http.MethodPost, "/tenants/sri/production", "{}"); w.Code == http.StatusForbidden {
+		t.Errorf("POST /tenants/sri/production = 403, want past the permission check: %s", w.Body.String())
+	}
+}
+
+// It is a plan permission too: a plan without it (no billing) blocks even admin.
+func TestTenantRoutes_SriProductionGatedOnPlan(t *testing.T) {
+	router := tenantSettingsRouter(t, []string{"PROMOTE_SRI_PRODUCTION"})
+	if w := serve(router, http.MethodPost, "/tenants/sri/production", "{}"); w.Code != http.StatusForbidden {
+		t.Errorf("POST /tenants/sri/production on a plan without it = %d, want 403: %s", w.Code, w.Body.String())
 	}
 }

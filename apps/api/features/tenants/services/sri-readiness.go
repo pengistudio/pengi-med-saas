@@ -70,6 +70,9 @@ type Readiness struct {
 	Ready       bool    `json:"ready"`
 	Environment string  `json:"environment"`
 	Checks      []Check `json:"checks"`
+	// Production: whether the clinic may move itself to production, set by
+	// the readiness endpoint only while the tenant is in test.
+	Production *ProductionEligibility `json:"production,omitempty"`
 }
 
 // SignatureConfigured reports whether the tenant has a P12 and its password

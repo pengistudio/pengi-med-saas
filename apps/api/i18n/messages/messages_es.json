@@ -16677,7 +16677,7 @@
     },
     {
         "key": "billing.readiness.signature_uploaded",
-        "value": "Firma electrónica cargada"
+        "value": "Firma electrónica"
     },
     {
         "key": "billing.readiness.signature_uploaded.fail",
@@ -16774,6 +16774,10 @@
     {
         "key": "billing.readiness.blocked.title",
         "value": "Aún no se pueden emitir comprobantes"
+    },
+    {
+        "key": "billing.readiness.setup.title",
+        "value": "Complete la configuración para emitir comprobantes"
     },
     {
         "key": "billing.readiness.warning.title",
@@ -17109,7 +17113,87 @@
     },
     {
         "key": "billing.readiness.environment.test.switch",
-        "value": "Para emitir comprobantes con validez tributaria, solicite al soporte de Pengi el paso al ambiente de producción."
+        "value": "Para emitir comprobantes con validez tributaria, pase la empresa al ambiente de producción con el botón «Pasar a producción» de la configuración del SRI."
+    },
+    {
+        "key": "billing.readiness.environment.test.switch.ask_admin",
+        "value": "Para emitir comprobantes con validez tributaria, solicite a la administración de la empresa el paso al ambiente de producción."
+    },
+    {
+        "key": "billing.readiness.production.title",
+        "value": "Ambiente de producción"
+    },
+    {
+        "key": "billing.readiness.production.description",
+        "value": "Mientras la empresa está en pruebas, sus comprobantes no tienen validez tributaria. Cuando haya verificado la firma y los datos del emisor con al menos un comprobante autorizado en pruebas, puede pasar la empresa a producción."
+    },
+    {
+        "key": "billing.readiness.production.action",
+        "value": "Pasar a producción"
+    },
+    {
+        "key": "billing.readiness.production.missing.title",
+        "value": "Para pasar a producción, complete lo siguiente:"
+    },
+    {
+        "key": "billing.readiness.production.missing.issuer_ruc",
+        "value": "Registre un RUC válido en los datos de la empresa."
+    },
+    {
+        "key": "billing.readiness.production.missing.signature",
+        "value": "Cargue una firma electrónica vigente."
+    },
+    {
+        "key": "billing.readiness.production.missing.authorized_test_document",
+        "value": "Emita al menos una factura, nota de crédito o nota de débito autorizada por el SRI en el ambiente de pruebas con el RUC actual."
+    },
+    {
+        "key": "billing.readiness.production.dialog.title",
+        "value": "¿Pasar la empresa a producción?"
+    },
+    {
+        "key": "billing.readiness.production.dialog.warning",
+        "value": "Desde ahora, los comprobantes nuevos se enviarán al ambiente de producción del SRI y tendrán validez tributaria. Los borradores creados en pruebas seguirán en pruebas."
+    },
+    {
+        "key": "billing.readiness.production.dialog.irreversible",
+        "value": "La empresa no podrá volver al ambiente de pruebas por su cuenta. Si lo necesita, deberá solicitarlo al soporte de Gentoo."
+    },
+    {
+        "key": "billing.readiness.production.dialog.confirm_label",
+        "value": "Para confirmar, escriba el RUC de la empresa ({ruc})"
+    },
+    {
+        "key": "billing.readiness.production.dialog.confirm_mismatch",
+        "value": "El RUC ingresado no coincide con el de la empresa."
+    },
+    {
+        "key": "billing.readiness.production.success",
+        "value": "La empresa ahora emite en el ambiente de producción del SRI."
+    },
+    {
+        "key": "billing.readiness.production.error.not_eligible",
+        "value": "La empresa aún no cumple las condiciones para pasar a producción."
+    },
+    {
+        "key": "billing.readiness.production.error.confirmation",
+        "value": "El RUC ingresado no coincide con el de la empresa."
+    },
+    {
+        "key": "billing.readiness.production.error.already",
+        "value": "La empresa ya emite en el ambiente de producción del SRI."
+    },
+    {
+        "key": "E-TEN-011",
+        "value": "La empresa aún no cumple las condiciones para pasar al ambiente de producción del SRI."
+    },
+    {
+        "key": "E-TEN-012",
+        "value": "Escriba exactamente el RUC de la empresa para confirmar el paso al ambiente de producción del SRI."
+    },
+    {
+        "key": "E-TEN-013",
+        "value": "La empresa ya emite en el ambiente de producción del SRI."
     },
     {
         "key": "backoffice.company.sri_environment.update.success",

@@ -55,6 +55,10 @@ func registerTenantSettingsRoutes(tenantGroup *gin.RouterGroup, db *gorm.DB, ten
 	tenantGroup.PUT("/logo", subscription_middleware.RequireRolePermission(db, "MANAGE_CLINIC_BRANDING"), envelope.Handle(tenantHandler.UploadLogo))
 	tenantGroup.GET("/logo", tenantHandler.DownloadLogo)
 	tenantGroup.PUT("/sri/info", manageSri, envelope.Handle(tenantHandler.UpdateSriInfo))
+	// Moving the clinic to the SRI production environment gives its documents
+	// tax effect and the clinic cannot undo it: admin only
+	// (PROMOTE_SRI_PRODUCTION, not MANAGE_SRI_SETTINGS, which contador holds).
+	tenantGroup.POST("/sri/production", subscription_middleware.RequirePermission(db, "PROMOTE_SRI_PRODUCTION"), envelope.Handle(tenantHandler.PromoteSriProduction))
 	tenantGroup.GET("/settings", envelope.Handle(tenantHandler.GetUISettings))
 	// The UI settings apply to every user of the clinic (patient table
 	// columns, consultation form, diagnosis system): admin only, any plan.

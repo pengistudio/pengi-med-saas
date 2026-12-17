@@ -8,9 +8,10 @@ import (
 	tenant_models "pengi-med-saas/features/tenants/models"
 )
 
-// A clinic (even its admin, with MANAGE_SRI_SETTINGS) can never move itself to
-// producción: the SRI settings it saves have no ambiente, and one smuggled into
-// the body is ignored. Only the backoffice changes it (ADR 0006).
+// Saving the SRI settings never changes the ambiente: they have no such
+// field, and one smuggled into the body is ignored. Only POST
+// /tenants/sri/production (admin, after its gates) or the backoffice change
+// it (ADR 0006).
 func TestUpdateSriInfo_CannotChangeTheSriEnvironment(t *testing.T) {
 	var body map[string]any
 	if err := json.Unmarshal([]byte(sriInfoBody(t, "", "", false)), &body); err != nil {

@@ -262,7 +262,7 @@ func (h *TenantHandler) GetSriStatus(c *gin.Context) envelope.Response {
 		"has_logo":                   tenantRecord.LogoPath != nil,
 		"sri_establishment_code":     establishment,
 		"sri_emission_point":         emissionPoint,
-		"sri_environment":            tenant_models.NormalizeSriEnvironment(tenantRecord.SriEnvironment), // read-only here: only the backoffice changes it
+		"sri_environment":            tenant_models.NormalizeSriEnvironment(tenantRecord.SriEnvironment), // read-only here: POST /tenants/sri/production or the backoffice changes it
 	}, "tenant.sri.status.fetch.success")
 }
 
