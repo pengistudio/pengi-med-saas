@@ -8,9 +8,55 @@ import HowItWorks from "../components/HowItWorks.astro";
 import Navbar from "../components/Navbar.astro";
 import Layout from "../layouts/main.astro";
 import Pricing from "../components/Pricing.astro";
+import { PLANS } from "../lib/plans";
+
+const site = new URL("/", Astro.site).href;
+const organizationId = `${site}#organization`;
+
+const structuredData = {
+	"@context": "https://schema.org",
+	"@graph": [
+		{
+			"@type": "Organization",
+			"@id": organizationId,
+			name: "Pengi Studio",
+			url: site,
+			logo: new URL("/gentoo.png", Astro.site).href,
+			address: {
+				"@type": "PostalAddress",
+				addressLocality: "Guayaquil",
+				addressCountry: "EC",
+			},
+			sameAs: ["https://www.instagram.com/pengistudio"],
+		},
+		{
+			"@type": "SoftwareApplication",
+			name: "Gentoo",
+			description: "Software médico para consultorios y clínicas en Ecuador.",
+			url: site,
+			applicationCategory: "BusinessApplication",
+			operatingSystem: "Web",
+			publisher: { "@id": organizationId },
+			offers: PLANS.map((plan) => ({
+				"@type": "Offer",
+				name: plan.name,
+				price: plan.monthly,
+				priceCurrency: "USD",
+				priceSpecification: {
+					"@type": "UnitPriceSpecification",
+					price: plan.monthly,
+					priceCurrency: "USD",
+					unitCode: "MON",
+					valueAddedTaxIncluded: false,
+				},
+			})),
+		},
+	],
+};
 ---
 
 <Layout>
+	<script slot="head" is:inline type="application/ld+json" set:html={JSON.stringify(structuredData)} />
 	<Navbar />
 	<main>
 		<Hero />

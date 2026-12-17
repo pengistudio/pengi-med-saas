@@ -1,0 +1,58 @@
+// Single source for the pricing cards and the structured data (JSON-LD).
+// Prices are USD before IVA.
+export const PLANS = [
+	{
+		name: "Consultorio",
+		audience: "Para 1 médico",
+		monthly: 35,
+		yearly: 350,
+		savings: 70,
+		setup: 90,
+		setupOptional: true,
+		features: [
+			"1 médico, 2 usuarios y 1 consultorio",
+			"Pacientes e historia clínica",
+			"Recetas, certificados e informes con firma",
+			"Órdenes de exámenes",
+			"Agenda con Google Calendar y portal del paciente",
+			"Facturación electrónica SRI (beta)",
+			"100 recordatorios de WhatsApp al mes",
+			"2 GB para adjuntos",
+		],
+	},
+	{
+		name: "Profesional",
+		audience: "Para hasta 3 médicos",
+		recommended: true,
+		monthly: 69,
+		yearly: 690,
+		savings: 138,
+		setup: 90,
+		setupOptional: true,
+		includes: "Todo lo de Consultorio, y además:",
+		features: [
+			"3 médicos y 6 usuarios",
+			"Caja",
+			"Equipo y tablero de tareas",
+			"500 mensajes de WhatsApp al mes",
+			"10 GB para adjuntos",
+		],
+	},
+	{
+		name: "Clínica",
+		audience: "Para hasta 10 médicos",
+		monthly: 149,
+		yearly: 1490,
+		savings: 298,
+		setup: 250,
+		setupOptional: false,
+		includes: "Todo lo de Profesional, y además:",
+		features: [
+			"10 médicos, 15 usuarios y 2 consultorios",
+			"Reportes",
+			"1.500 mensajes de WhatsApp al mes",
+			"50 GB para adjuntos",
+			"Migración de datos y capacitación del equipo",
+		],
+	},
+];

@@ -5,11 +5,13 @@ gentoo.pengistudio.com {
 
 app.gentoo.pengistudio.com {
     encode zstd gzip
+    header X-Robots-Tag "noindex, nofollow"
     reverse_proxy web:80
 }
 
 admin.gentoo.pengistudio.com {
     encode zstd gzip
+    header X-Robots-Tag "noindex, nofollow"
     reverse_proxy backoffice:80
 }
 

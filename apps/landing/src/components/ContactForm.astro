@@ -7,13 +7,13 @@ import { WHATSAPP_URL } from "../lib/contact";
     <div class="max-w-7xl mx-auto rounded-[2rem] bg-[#0f3f3c] px-5 py-12 sm:px-12 lg:px-16 lg:py-20 grid lg:grid-cols-2 gap-10 lg:gap-16 items-center">
         <div class="reveal text-white">
             <h2 class="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-balance mb-5">
-                Mira Gentoo con tu consulta en mente
+                Vea Gentoo con su consulta en mente
             </h2>
             <p class="text-lg text-teal-100 leading-relaxed mb-8 max-w-md">
-                Cuéntanos cómo trabajas y te respondemos en menos de 24 horas con una demo y una propuesta a tu medida.
+                Cuéntenos cómo trabaja y le respondemos en menos de 24 horas con una demo y una propuesta a su medida.
             </p>
             <p class="text-sm text-teal-100">
-                ¿Prefieres escribirnos directo?
+                ¿Prefiere escribirnos directamente?
                 <a href={WHATSAPP_URL} target="_blank" rel="noopener noreferrer" class="font-semibold text-white underline underline-offset-4">WhatsApp</a>
             </p>
         </div>
@@ -31,7 +31,7 @@ import { WHATSAPP_URL } from "../lib/contact";
                         required
                         minlength="2"
                         maxlength="100"
-                        placeholder="Dr. Juan Pérez"
+                        placeholder="Nombre y apellido"
                         class="w-full px-4 py-3 rounded-xl border border-border bg-white text-text placeholder:text-text-muted/60 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all"
                     />
                 </div>
@@ -61,7 +61,7 @@ import { WHATSAPP_URL } from "../lib/contact";
                         minlength="10"
                         maxlength="2000"
                         rows="5"
-                        placeholder="Especialidad, número de médicos o consultorios, qué te gustaría resolver..."
+                        placeholder="Especialidad, número de médicos o consultorios, qué le gustaría resolver..."
                         class="w-full px-4 py-3 rounded-xl border border-border bg-white text-text placeholder:text-text-muted/60 text-sm focus:outline-none focus:ring-2 focus:ring-primary/40 transition-all resize-none"
                     ></textarea>
                 </div>
@@ -119,15 +119,15 @@ import { WHATSAPP_URL } from "../lib/contact";
             const data = await res.json();
 
             if (res.ok) {
-                showFeedback("Solicitud enviada. Te respondemos en menos de 24 horas.", false);
+                showFeedback("Solicitud enviada. Le respondemos en menos de 24 horas.", false);
                 form.reset();
             } else if (res.status === 429) {
-                showFeedback("Demasiados mensajes enviados. Intenta de nuevo en una hora.", true);
+                showFeedback("Demasiados mensajes enviados. Intente de nuevo en una hora.", true);
             } else {
-                showFeedback(data.message || "No se pudo enviar el mensaje. Intenta más tarde.", true);
+                showFeedback(data.message || "No se pudo enviar el mensaje. Intente más tarde.", true);
             }
         } catch {
-            showFeedback("No pudimos enviar el mensaje. Revisa tu conexión e inténtalo de nuevo.", true);
+            showFeedback("No pudimos enviar el mensaje. Revise su conexión e inténtelo de nuevo.", true);
         } finally {
             submit.disabled = false;
             submit.textContent = "Solicitar demo";
