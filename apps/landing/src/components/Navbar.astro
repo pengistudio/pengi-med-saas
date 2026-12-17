@@ -27,20 +27,16 @@ const loginUrl = `${appUrl}/login`;
             <div class="flex items-center gap-2">
                 <a
                     href={loginUrl}
-                    class="hidden sm:inline-flex items-center px-4 py-2 rounded-xl text-sm font-medium text-text-muted hover:text-text hover:bg-white/60 transition-all duration-200"
+                    class="hidden sm:inline-flex items-center whitespace-nowrap px-4 py-2 rounded-xl text-sm font-medium text-text-muted hover:text-text hover:bg-white/60 transition-all duration-200"
                 >
                     Iniciar sesión
                 </a>
                 <a
                     href="/#contact"
                     id="nav-cta"
-                    class="hidden sm:inline-flex items-center gap-1.5 px-4 py-2 rounded-xl text-sm font-semibold text-primary-foreground transition-all duration-200 hover:-translate-y-0.5"
-                    style="background: linear-gradient(135deg, oklch(59.929% 0.0998 185.282), oklch(62% 0.14 280)); box-shadow: 0 4px 16px oklch(59.929% 0.0998 185.282 / 30%);"
+                    class="hidden sm:inline-flex items-center whitespace-nowrap px-4 py-2 rounded-xl text-sm font-semibold text-white bg-primary-dark hover:bg-[#0d4f4a] transition-colors"
                 >
                     Solicitar demo
-                    <svg class="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
-                        <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M17 8l4 4m0 0l-4 4m4-4H3"/>
-                    </svg>
                 </a>
                 <button
                     id="mobile-menu-btn"
@@ -65,7 +61,7 @@ const loginUrl = `${appUrl}/login`;
                 <a href="/#contact" class="mobile-link px-4 py-2.5 rounded-xl text-sm font-medium text-text-muted hover:text-text hover:bg-white/60 transition-all">Contacto</a>
                 <div class="h-px bg-border/50 my-1"></div>
                 <a href={loginUrl} class="px-4 py-2.5 rounded-xl text-sm font-medium text-text-muted hover:text-text hover:bg-white/60 transition-all">Iniciar sesión</a>
-                <a href="/#contact" class="mobile-link mt-1 flex justify-center items-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold text-primary-foreground" style="background: linear-gradient(135deg, oklch(59.929% 0.0998 185.282), oklch(62% 0.14 280));">Solicitar demo</a>
+                <a href="/#contact" class="mobile-link mt-1 flex justify-center items-center gap-2 px-4 py-3 rounded-xl text-sm font-semibold text-white bg-primary-dark">Solicitar demo</a>
             </div>
         </div>
     </div>
