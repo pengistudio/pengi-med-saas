@@ -12,6 +12,8 @@ const publicService = createHttpService(noAuthApi);
 
 export interface Patient extends BaseModel {
 	tenant_id: number;
+	/** Set when the patient came from a file import. */
+	import_id?: number | null;
 	document: string;
 	phone: string;
 	/** Agreed to WhatsApp reminders (Meta requires opt-in). */
@@ -385,6 +387,8 @@ export interface PrescriptionItem extends BaseModel {
 
 export interface MedicalRecord extends BaseModel {
 	patient_id: number;
+	/** Set when the consultation came from a file import. */
+	import_id?: number | null;
 	patient?: Patient | null;
 	date: string;
 	appointment_id?: number | null;

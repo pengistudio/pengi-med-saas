@@ -378,6 +378,9 @@ function formatGender(
 			return textGet("clinical.patient_card.gender.male");
 		case "F":
 			return textGet("clinical.patient_card.gender.female");
+		case "":
+		case undefined:
+			return textGet("clinical.patient_card.not_registered");
 		default:
 			return textGet("clinical.patient_card.gender.other");
 	}

@@ -31,6 +31,7 @@ import {
 import type { MedicalRecord } from "@/api/clinical-service";
 import { FormattedDate } from "@/components/custom/formatted";
 import { selectColumn } from "@/components/custom/table/select-column";
+import { ImportedBadge } from "@/components/features/import/imported-badge";
 import usePermission from "@/hooks/use-permission";
 import { PERMISSIONS } from "@/lib/constants";
 
@@ -170,7 +171,12 @@ export const getMedicalRecordColumns = (
 	selectColumn<MedicalRecord>(),
 	{
 		accessorFn: (row) => row.date,
-		cell: ({ row }) => <FormattedDate value={row.original.date} />,
+		cell: ({ row }) => (
+			<span className="inline-flex flex-wrap items-center gap-2">
+				<FormattedDate value={row.original.date} />
+				{row.original.import_id && <ImportedBadge />}
+			</span>
+		),
 		id: "date",
 		header: () => <Text uuid="clinical.medical_record.date" />,
 		meta: { title: "table.column.date", phone: "title" },

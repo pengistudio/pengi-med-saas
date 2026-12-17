@@ -8432,6 +8432,586 @@
         "value": "Error generating the exam order PDF."
     },
     {
+        "key": "E-CLIN-051",
+        "value": "The file could not be read. Upload an .xlsx or .csv file."
+    },
+    {
+        "key": "E-CLIN-052",
+        "value": "The file exceeds the 5 MB size limit."
+    },
+    {
+        "key": "E-CLIN-053",
+        "value": "The file exceeds the 5000-row limit."
+    },
+    {
+        "key": "E-CLIN-054",
+        "value": "The file has no rows with data."
+    },
+    {
+        "key": "E-CLIN-055",
+        "value": "The column mapping is not valid."
+    },
+    {
+        "key": "E-CLIN-056",
+        "value": "No row of the file can be imported."
+    },
+    {
+        "key": "E-CLIN-057",
+        "value": "The import could not be saved. Please try again."
+    },
+    {
+        "key": "E-CLIN-058",
+        "value": "Import not found."
+    },
+    {
+        "key": "E-CLIN-059",
+        "value": "This import can no longer be undone because some of its data was edited or used."
+    },
+    {
+        "key": "E-CLIN-060",
+        "value": "This import was already undone."
+    },
+    {
+        "key": "E-CLIN-061",
+        "value": "The file exceeds the 100-column limit."
+    },
+    {
+        "key": "clinical.import.file.too_many_columns",
+        "value": "The file exceeds the 100-column limit. Remove the columns you do not need to import."
+    },
+    {
+        "key": "clinical.import.file.required",
+        "value": "Attach an .xlsx or .csv file."
+    },
+    {
+        "key": "clinical.import.file.too_large",
+        "value": "The file exceeds the 5 MB size limit."
+    },
+    {
+        "key": "clinical.import.file.unreadable",
+        "value": "The file could not be read. Check that it is a valid .xlsx or .csv file."
+    },
+    {
+        "key": "clinical.import.file.too_many_rows",
+        "value": "The file exceeds the 5000-row limit. Split it into smaller files."
+    },
+    {
+        "key": "clinical.import.file.empty",
+        "value": "The file has no rows with data."
+    },
+    {
+        "key": "clinical.import.kind.invalid",
+        "value": "The import type is not valid."
+    },
+    {
+        "key": "clinical.import.mapping.invalid",
+        "value": "The column mapping is not valid."
+    },
+    {
+        "key": "clinical.import.mapping.required_missing",
+        "value": "Assign a column to every required field."
+    },
+    {
+        "key": "clinical.import.mapping.institution_missing",
+        "value": "Assign the institution column or set a default institution."
+    },
+    {
+        "key": "clinical.import.inspect.success",
+        "value": "File read successfully."
+    },
+    {
+        "key": "clinical.import.preview.success",
+        "value": "Preview generated."
+    },
+    {
+        "key": "clinical.import.nothing_to_import",
+        "value": "No row of the file can be imported."
+    },
+    {
+        "key": "clinical.import.save.error",
+        "value": "The import could not be saved. Please try again."
+    },
+    {
+        "key": "clinical.import.create.success",
+        "value": "Import completed."
+    },
+    {
+        "key": "clinical.import.list.success",
+        "value": "Import history retrieved."
+    },
+    {
+        "key": "clinical.import.not_found",
+        "value": "Import not found."
+    },
+    {
+        "key": "clinical.import.undo.success",
+        "value": "Import undone."
+    },
+    {
+        "key": "clinical.import.undo.error",
+        "value": "The import could not be undone. Please try again."
+    },
+    {
+        "key": "clinical.import.undo.blocked",
+        "value": "This import can no longer be undone because some of its data was edited or used."
+    },
+    {
+        "key": "clinical.import.undo.already_undone",
+        "value": "This import was already undone."
+    },
+    {
+        "key": "clinical.import.template.file_name.patients",
+        "value": "patients_template"
+    },
+    {
+        "key": "clinical.import.template.file_name.records",
+        "value": "consultations_template"
+    },
+    {
+        "key": "clinical.import.field.document",
+        "value": "Document"
+    },
+    {
+        "key": "clinical.import.field.first_name",
+        "value": "First name"
+    },
+    {
+        "key": "clinical.import.field.last_name",
+        "value": "Last name"
+    },
+    {
+        "key": "clinical.import.field.institution",
+        "value": "Institution"
+    },
+    {
+        "key": "clinical.import.field.phone",
+        "value": "Phone"
+    },
+    {
+        "key": "clinical.import.field.email",
+        "value": "Email"
+    },
+    {
+        "key": "clinical.import.field.birth_date",
+        "value": "Birth date"
+    },
+    {
+        "key": "clinical.import.field.gender",
+        "value": "Sex"
+    },
+    {
+        "key": "clinical.import.field.insurance",
+        "value": "Insurance"
+    },
+    {
+        "key": "clinical.import.field.allergies",
+        "value": "Allergies"
+    },
+    {
+        "key": "clinical.import.field.app",
+        "value": "Personal medical history"
+    },
+    {
+        "key": "clinical.import.field.apf",
+        "value": "Family medical history"
+    },
+    {
+        "key": "clinical.import.field.apqx",
+        "value": "Surgical history"
+    },
+    {
+        "key": "clinical.import.field.notes",
+        "value": "Notes"
+    },
+    {
+        "key": "clinical.import.field.date",
+        "value": "Visit date"
+    },
+    {
+        "key": "clinical.import.field.motive",
+        "value": "Reason for visit"
+    },
+    {
+        "key": "clinical.import.field.subjective",
+        "value": "Subjective"
+    },
+    {
+        "key": "clinical.import.field.objective",
+        "value": "Objective"
+    },
+    {
+        "key": "clinical.import.field.diagnosis",
+        "value": "Diagnosis"
+    },
+    {
+        "key": "clinical.import.field.plan",
+        "value": "Treatment"
+    },
+    {
+        "key": "clinical.import.field.prescription",
+        "value": "Prescription"
+    },
+    {
+        "key": "clinical.import.field.observation",
+        "value": "Notes"
+    },
+    {
+        "key": "clinical.import.field.weight",
+        "value": "Weight (kg)"
+    },
+    {
+        "key": "clinical.import.field.height",
+        "value": "Height (cm)"
+    },
+    {
+        "key": "clinical.import.field.blood_pressure",
+        "value": "Blood pressure"
+    },
+    {
+        "key": "clinical.import.field.temperature",
+        "value": "Temperature (°C)"
+    },
+    {
+        "key": "clinical.import.field.heart_rate",
+        "value": "Heart rate"
+    },
+    {
+        "key": "clinical.import.field.o2_saturation",
+        "value": "Oxygen saturation (%)"
+    },
+    {
+        "key": "clinical.import.row.missing.document",
+        "value": "The document (ID card or passport) is missing."
+    },
+    {
+        "key": "clinical.import.row.missing.first_name",
+        "value": "The first name is missing."
+    },
+    {
+        "key": "clinical.import.row.missing.last_name",
+        "value": "The last name is missing."
+    },
+    {
+        "key": "clinical.import.row.missing.institution",
+        "value": "The institution is missing."
+    },
+    {
+        "key": "clinical.import.row.missing.date",
+        "value": "The visit date is missing."
+    },
+    {
+        "key": "clinical.import.row.missing.motive",
+        "value": "The reason for visit is missing."
+    },
+    {
+        "key": "clinical.import.row.duplicate.existing",
+        "value": "Already registered in the clinic; it will be skipped."
+    },
+    {
+        "key": "clinical.import.row.duplicate.in_file",
+        "value": "Repeated in the file; only the first occurrence will be imported."
+    },
+    {
+        "key": "clinical.import.row.patient_not_found",
+        "value": "No patient has this document. Import or register the patient first."
+    },
+    {
+        "key": "clinical.import.row.invalid.date",
+        "value": "The date is not valid. Use the dd/mm/yyyy format."
+    },
+    {
+        "key": "clinical.import.row.invalid.future_date",
+        "value": "The visit date is later than today."
+    },
+    {
+        "key": "clinical.import.row.warning.not_cedula",
+        "value": "The document is not a valid Ecuadorian ID; it will be saved as is (it may be a passport)."
+    },
+    {
+        "key": "clinical.import.row.warning.birth_date",
+        "value": "The birth date is not valid; it will be skipped."
+    },
+    {
+        "key": "clinical.import.row.warning.gender",
+        "value": "The sex is not recognized (use M or F); it will be skipped."
+    },
+    {
+        "key": "clinical.import.row.warning.email",
+        "value": "The email is not valid; it will be skipped."
+    },
+    {
+        "key": "clinical.import.row.warning.vital.weight",
+        "value": "The weight is not valid; it will be skipped."
+    },
+    {
+        "key": "clinical.import.row.warning.vital.height",
+        "value": "The height is not valid; it will be skipped."
+    },
+    {
+        "key": "clinical.import.row.warning.vital.blood_pressure",
+        "value": "The blood pressure is not valid (use the 120/80 format); it will be skipped."
+    },
+    {
+        "key": "clinical.import.row.warning.vital.temperature",
+        "value": "The temperature is not valid; it will be skipped."
+    },
+    {
+        "key": "clinical.import.row.warning.vital.heart_rate",
+        "value": "The heart rate is not valid; it will be skipped."
+    },
+    {
+        "key": "clinical.import.row.warning.vital.o2_saturation",
+        "value": "The oxygen saturation is not valid; it will be skipped."
+    },
+    {
+        "key": "clinical.import.title",
+        "value": "Import data"
+    },
+    {
+        "key": "clinical.import.description",
+        "value": "Bring in patients and past consultations from an Excel or CSV file."
+    },
+    {
+        "key": "clinical.import.button",
+        "value": "Import data"
+    },
+    {
+        "key": "clinical.import.badge",
+        "value": "Imported"
+    },
+    {
+        "key": "clinical.import.back",
+        "value": "Back"
+    },
+    {
+        "key": "clinical.import.back_to_patients",
+        "value": "Back to patients"
+    },
+    {
+        "key": "clinical.import.continue",
+        "value": "Continue"
+    },
+    {
+        "key": "clinical.import.confirm",
+        "value": "Confirm import"
+    },
+    {
+        "key": "clinical.import.step.file",
+        "value": "File"
+    },
+    {
+        "key": "clinical.import.step.mapping",
+        "value": "Columns"
+    },
+    {
+        "key": "clinical.import.step.preview",
+        "value": "Preview"
+    },
+    {
+        "key": "clinical.import.step.result",
+        "value": "Result"
+    },
+    {
+        "key": "clinical.import.kind.label",
+        "value": "Data to import"
+    },
+    {
+        "key": "clinical.import.kind.patients",
+        "value": "Patients"
+    },
+    {
+        "key": "clinical.import.kind.patients.description",
+        "value": "Import patients first."
+    },
+    {
+        "key": "clinical.import.kind.records",
+        "value": "Consultations"
+    },
+    {
+        "key": "clinical.import.kind.records.description",
+        "value": "Consultations are linked by ID document to registered patients."
+    },
+    {
+        "key": "clinical.import.template.download",
+        "value": "Download template"
+    },
+    {
+        "key": "clinical.import.file.label",
+        "value": "Excel or CSV file"
+    },
+    {
+        "key": "clinical.import.file.description",
+        "value": "Choose the type of data and the file. Up to 5 MB and 5000 rows. The template is optional."
+    },
+    {
+        "key": "clinical.import.file.invalid_type",
+        "value": "Choose an .xlsx or .csv file."
+    },
+    {
+        "key": "clinical.import.mapping.description",
+        "value": "Choose which column matches each field. Rows in the file: {total}."
+    },
+    {
+        "key": "clinical.import.mapping.none",
+        "value": "Do not import"
+    },
+    {
+        "key": "clinical.import.mapping.column_number",
+        "value": "Column {number}"
+    },
+    {
+        "key": "clinical.import.mapping.example",
+        "value": "Example: {value}"
+    },
+    {
+        "key": "clinical.import.mapping.unmapped.patients",
+        "value": "Columns without a field are added to the patient notes."
+    },
+    {
+        "key": "clinical.import.mapping.unmapped.records",
+        "value": "Columns without a field are added to the consultation observation."
+    },
+    {
+        "key": "clinical.import.defaults.institution",
+        "value": "Institution for rows that don't specify one"
+    },
+    {
+        "key": "clinical.import.defaults.institution.help",
+        "value": "Used for rows with no institution."
+    },
+    {
+        "key": "clinical.import.defaults.doctor",
+        "value": "Doctor for the consultations (optional)"
+    },
+    {
+        "key": "clinical.import.defaults.no_doctor",
+        "value": "No doctor assigned"
+    },
+    {
+        "key": "clinical.import.preview.description",
+        "value": "Review the result before confirming. Nothing has been saved yet."
+    },
+    {
+        "key": "clinical.import.preview.truncated",
+        "value": "Showing {shown} of {total} rows with remarks."
+    },
+    {
+        "key": "clinical.import.count.total",
+        "value": "Rows"
+    },
+    {
+        "key": "clinical.import.count.valid",
+        "value": "Valid"
+    },
+    {
+        "key": "clinical.import.count.duplicates",
+        "value": "Duplicates"
+    },
+    {
+        "key": "clinical.import.count.errors",
+        "value": "With errors"
+    },
+    {
+        "key": "clinical.import.plan.quota",
+        "value": "Your plan allows {limit} patients. You have {current} and {incoming} will be added."
+    },
+    {
+        "key": "clinical.import.plan.exceeded",
+        "value": "This import exceeds your plan limit: {limit} patients allowed, {current} registered and {incoming} to add. Nothing will be saved."
+    },
+    {
+        "key": "clinical.import.row.number",
+        "value": "Row"
+    },
+    {
+        "key": "clinical.import.row.status",
+        "value": "Status"
+    },
+    {
+        "key": "clinical.import.row.detail",
+        "value": "Details"
+    },
+    {
+        "key": "clinical.import.row.status.error",
+        "value": "Error"
+    },
+    {
+        "key": "clinical.import.row.status.duplicate",
+        "value": "Duplicate"
+    },
+    {
+        "key": "clinical.import.row.status.warning",
+        "value": "Warning"
+    },
+    {
+        "key": "clinical.import.result.summary",
+        "value": "Records imported: {imported}. Rows skipped: {skipped}."
+    },
+    {
+        "key": "clinical.import.result.download_rejected",
+        "value": "Download rejected rows"
+    },
+    {
+        "key": "clinical.import.result.file_name",
+        "value": "rejected-rows.csv"
+    },
+    {
+        "key": "clinical.import.result.new",
+        "value": "Import another file"
+    },
+    {
+        "key": "clinical.import.result.go_patients",
+        "value": "Go to patients"
+    },
+    {
+        "key": "clinical.import.history.title",
+        "value": "Previous imports"
+    },
+    {
+        "key": "clinical.import.history.empty",
+        "value": "There are no imports yet."
+    },
+    {
+        "key": "clinical.import.history.file",
+        "value": "File"
+    },
+    {
+        "key": "clinical.import.history.kind",
+        "value": "Type"
+    },
+    {
+        "key": "clinical.import.history.date",
+        "value": "Date"
+    },
+    {
+        "key": "clinical.import.history.user",
+        "value": "User"
+    },
+    {
+        "key": "clinical.import.history.imported",
+        "value": "Imported"
+    },
+    {
+        "key": "clinical.import.history.skipped",
+        "value": "Skipped"
+    },
+    {
+        "key": "clinical.import.history.undo",
+        "value": "Undo"
+    },
+    {
+        "key": "clinical.import.history.undone",
+        "value": "Undone"
+    },
+    {
+        "key": "clinical.import.undo.title",
+        "value": "Undo this import?"
+    },
+    {
+        "key": "clinical.import.undo.description",
+        "value": "The records created from {file} will be deleted. This is only possible if none has been edited or has consultations, appointments, invoices or attachments."
+    },
+    {
         "key": "clinical.attachment.viewer.next",
         "value": "Next file"
     },

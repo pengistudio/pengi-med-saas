@@ -37,51 +37,56 @@ import { FormDoctorSelect } from "@/components/features/doctors/doctor-select";
 import { MedicalRecordAttachments } from "@/components/features/patient-attachments/medical-record-attachments";
 import { FormCalendar } from "@/components/forms/form-calendar";
 
-const formSchema = z
-	.object({
-		date: z.date({ error: "Campo requerido" }),
-		motive: z
-			.string({ error: "Campo requerido" })
-			.min(1, "Campo requerido")
-			.max(100, "Máximo 100 caracteres"),
-		observation: z.string().optional(),
-		next_appointment_status: z
-			.enum(["scheduled", "pending", "not_required"])
-			.default("scheduled"),
-		next_appointment_date: z.date().optional(),
-		soap_record: z.object({
-			subjective: z
-				.string({ error: "Campo requerido" })
-				.min(1, "Campo requerido"),
-			objective: z
-				.string({ error: "Campo requerido" })
-				.min(1, "Campo requerido"),
-			assessment: z
-				.string({ error: "Campo requerido" })
-				.min(1, "Campo requerido"),
-			plan: z.string({ error: "Campo requerido" }).min(1, "Campo requerido"),
-		}),
-		doctor_id: z.number().nullable().optional(),
-	})
-	.refine(
-		(data) =>
-			data.next_appointment_status !== "scheduled" ||
-			!!data.next_appointment_date,
-		{
-			message: "Campo requerido",
-			path: ["next_appointment_date"],
-		},
-	);
+// An imported consultation keeps what the source file had: SOAP sections may be
+// empty and the motive longer than the form allows, and saving an edit must not
+// force the user to make content up.
+function buildFormSchema(imported: boolean) {
+	const motive = z
+		.string({ error: "Campo requerido" })
+		.min(1, "Campo requerido");
+	const soapText = z
+		.string({ error: "Campo requerido" })
+		.min(imported ? 0 : 1, "Campo requerido");
+
+	return z
+		.object({
+			date: z.date({ error: "Campo requerido" }),
+			motive: imported ? motive : motive.max(100, "Máximo 100 caracteres"),
+			observation: z.string().optional(),
+			// "" is an imported consultation: it has no next-appointment state.
+			next_appointment_status: z.enum([
+				"",
+				"scheduled",
+				"pending",
+				"not_required",
+			]),
+			next_appointment_date: z.date().optional(),
+			soap_record: z.object({
+				subjective: soapText,
+				objective: soapText,
+				assessment: soapText,
+				plan: soapText,
+			}),
+			doctor_id: z.number().nullable().optional(),
+		})
+		.refine(
+			(data) =>
+				data.next_appointment_status !== "scheduled" ||
+				!!data.next_appointment_date,
+			{
+				message: "Campo requerido",
+				path: ["next_appointment_date"],
+			},
+		);
+}
+
+type FormSchema = ReturnType<typeof buildFormSchema>;
 
 function NextAppointmentCard({
 	field,
 	textGet,
 }: {
-	field: UseFormReturn<
-		z.input<typeof formSchema>,
-		unknown,
-		z.infer<typeof formSchema>
-	>;
+	field: UseFormReturn<z.input<FormSchema>, unknown, z.infer<FormSchema>>;
 	textGet: (key: string) => string;
 }) {
 	const status = useWatch({
@@ -144,9 +149,10 @@ function NextAppointmentCard({
 const UpdateMedicalRecordForm = () => {
 	const { id } = useParams<{ id: string }>();
 	const [loading, setLoading] = React.useState(false);
-	const [initialData, setInitialData] = React.useState<z.infer<
-		typeof formSchema
-	> | null>(null);
+	const [initialData, setInitialData] =
+		React.useState<z.infer<FormSchema> | null>(null);
+	const [imported, setImported] = React.useState(false);
+	const formSchema = React.useMemo(() => buildFormSchema(imported), [imported]);
 	const [patientId, setPatientId] = React.useState<number | null>(null);
 	const { textGet } = useText();
 	const navigate = useNavigate();
@@ -162,6 +168,7 @@ const UpdateMedicalRecordForm = () => {
 			}
 			const record = res.data as MedicalRecord;
 			setPatientId(record.patient_id);
+			setImported(!!record.import_id);
 			setInitialData({
 				date: new Date(record.date),
 				doctor_id: record.doctor_id ?? null,
@@ -410,7 +417,7 @@ const UpdateMedicalRecordForm = () => {
 		</Form>
 	);
 
-	async function onSubmit(values: z.infer<typeof formSchema>) {
+	async function onSubmit(values: z.infer<FormSchema>) {
 		if (!id) return;
 		setLoading(true);
 
@@ -420,7 +427,8 @@ const UpdateMedicalRecordForm = () => {
 			date: values.date.toISOString(),
 			motive: values.motive,
 			observation: values.observation || "",
-			next_appointment_status: values.next_appointment_status,
+			// Omitted while nothing is chosen, so the record stays without one.
+			next_appointment_status: values.next_appointment_status || undefined,
 			next_appointment_date:
 				values.next_appointment_status === "scheduled" &&
 				values.next_appointment_date

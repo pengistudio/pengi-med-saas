@@ -34,6 +34,7 @@ import { signPrescription } from "@/api/signature-service";
 import { PageHeader } from "@/components/custom/page-header";
 import { SignDocumentButton } from "@/components/custom/sign-document-button";
 import { ExamOrdersSection } from "@/components/features/exam-orders/exam-orders-section";
+import { ImportedBadge } from "@/components/features/import/imported-badge";
 import PrescriptionDialog from "@/components/features/patient/prescription-dialog";
 import { MedicalRecordAttachments } from "@/components/features/patient-attachments/medical-record-attachments";
 import {
@@ -154,6 +155,7 @@ const ViewMedicalRecord = () => {
 					<CardTitle>
 						<Text uuid="view.medical_record.info.title" />
 					</CardTitle>
+					{medicalRecord.import_id && <ImportedBadge />}
 					<CardDescription>
 						<Text uuid="view.medical_record.info.description" />
 					</CardDescription>
