@@ -96,24 +96,24 @@
 @layer utilities {
 	.glass {
 		background: oklch(100% 0 0 / 65%);
-		backdrop-filter: blur(20px);
 		-webkit-backdrop-filter: blur(20px);
+		backdrop-filter: blur(20px);
 		border: 1px solid oklch(100% 0 0 / 50%);
 		box-shadow: 0 8px 32px oklch(0% 0 0 / 6%), inset 0 1px 0 oklch(100% 0 0 / 80%);
 	}
 
 	.glass-card {
 		background: oklch(100% 0 0 / 70%);
-		backdrop-filter: blur(24px);
 		-webkit-backdrop-filter: blur(24px);
+		backdrop-filter: blur(24px);
 		border: 1px solid oklch(100% 0 0 / 55%);
 		box-shadow: 0 4px 24px oklch(0% 0 0 / 5%), inset 0 1px 0 oklch(100% 0 0 / 90%);
 	}
 
 	.glass-strong {
 		background: oklch(100% 0 0 / 85%);
-		backdrop-filter: blur(32px);
 		-webkit-backdrop-filter: blur(32px);
+		backdrop-filter: blur(32px);
 		border: 1px solid oklch(100% 0 0 / 60%);
 		box-shadow: 0 16px 48px oklch(0% 0 0 / 8%), inset 0 1px 0 oklch(100% 0 0 / 100%);
 	}
@@ -132,8 +132,8 @@
 	.gradient-border {
 		position: relative;
 		background: oklch(100% 0 0 / 70%);
-		backdrop-filter: blur(24px);
 		-webkit-backdrop-filter: blur(24px);
+		backdrop-filter: blur(24px);
 	}
 
 	.gradient-border::before {

@@ -19,6 +19,9 @@ const publicUrl = (/** @type {string} */ devDefault) =>
 export default defineConfig({
 	vite: {
 		plugins: [tailwindcss()],
+		// Without an older Safari in the targets the minifier drops
+		// -webkit-backdrop-filter, which Safari 17 and earlier need.
+		build: { cssTarget: ["chrome111", "edge111", "firefox114", "safari16"] },
 		// The repo root .env is the one env file for every app (see .env.example).
 		envDir: fileURLToPath(new URL("../..", import.meta.url)),
 	},

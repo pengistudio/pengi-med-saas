@@ -127,5 +127,12 @@ El proyecto utiliza **GitHub Actions**. Actualmente está configurado un flujo d
 
 ---
 
+## 🤖 Trabajar con Claude
+
+- En el chat, Claude tutea a Walter (no le habla de "usted").
+- El "usted" aplica solo a los textos de la aplicación.
+
+---
+
 ## 📄 Licencia
 Privado / Propietario.
