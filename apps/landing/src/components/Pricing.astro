@@ -6,6 +6,7 @@ const plans = [
         monthly: "$35",
         yearly: "$350",
         setup: "$90",
+        setupOptional: true,
         features: [
             "1 médico, 2 usuarios y 1 consultorio",
             "Pacientes e historia clínica",
@@ -23,6 +24,7 @@ const plans = [
         monthly: "$69",
         yearly: "$690",
         setup: "$90",
+        setupOptional: true,
         features: [
             "Todo lo de Consultorio",
             "3 médicos y 6 usuarios",
@@ -38,6 +40,7 @@ const plans = [
         monthly: "$149",
         yearly: "$1.490",
         setup: "$250",
+        setupOptional: false,
         features: [
             "Todo lo de Profesional",
             "10 médicos, 15 usuarios y 2 consultorios",
@@ -75,7 +78,7 @@ const plans = [
                         <span class="text-text-muted"> al mes + IVA</span>
                     </p>
                     <p class="text-sm text-text-muted">o {plan.yearly} al año + IVA</p>
-                    <p class="text-sm text-text-muted mb-6">Configuración inicial: {plan.setup}, gratis con el pago anual</p>
+                    <p class="text-sm text-text-muted mb-6">Configuración inicial{plan.setupOptional && " opcional"}: {plan.setup}, gratis con el pago anual</p>
 
                     <ul class="space-y-2 mb-8 flex-1">
                         {plan.features.map((feature) => (
