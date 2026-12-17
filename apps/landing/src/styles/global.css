@@ -1,8 +1,9 @@
 @import "tailwindcss";
 
 @theme inline {
-	--font-display: "Manrope", system-ui, sans-serif;
-	--font-sans: "DM Sans", system-ui, -apple-system, sans-serif;
+	/* Defined by <Font> in the layout (see `fonts` in astro.config.mjs). */
+	--font-display: var(--font-manrope);
+	--font-sans: var(--font-dm-sans);
 
 	--color-primary: oklch(59.929% 0.0998 185.282);
 	--color-primary-light: oklch(72% 0.1 183);
@@ -155,6 +156,11 @@
 	from { opacity: 0; translate: 0 18px; }
 }
 
+/* Solo desplaza: el H1 es el LCP y no puede partir invisible */
+@keyframes slide-in {
+	from { translate: 0 18px; }
+}
+
 @keyframes grow-y {
 	from { scale: 1 0; }
 }
@@ -175,6 +181,10 @@
 	.enter {
 		animation: enter 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
 		animation-delay: calc(var(--d, 0) * 1s);
+	}
+
+	.enter-slide {
+		animation: slide-in 0.7s cubic-bezier(0.16, 1, 0.3, 1) both;
 	}
 
 	/* Al hacer scroll; --i escalona elementos de una misma fila */

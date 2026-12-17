@@ -126,10 +126,11 @@ const SettingsPage = () => {
 	const { successToast, errorToast } = useToast();
 
 	React.useEffect(() => {
+		if (!canManageSettings) return;
 		getGoogleIntegrationStatus().then((res) => {
 			if (res.success && res.data) setGoogleStatus(res.data);
 		});
-	}, []);
+	}, [canManageSettings]);
 
 	React.useEffect(() => {
 		const googleParam = searchParams.get("google");
@@ -368,69 +369,72 @@ const SettingsPage = () => {
 
 			<AdminLinks />
 
-			<SettingsSection title={<Text uuid="settings.integrations.title" />}>
-				<div className="grid gap-4">
-					<div className="flex flex-wrap items-start justify-between gap-4">
-						<div className="grid gap-1">
-							<p className="text-sm font-medium">
-								<Text uuid="settings.integrations.google.title" />
-							</p>
-							<p className="text-sm text-muted-foreground">
-								<Text uuid="settings.integrations.google.description" />
-							</p>
-							<StatusPill active={!!googleStatus?.connected}>
-								{googleStatus?.connected ? (
-									<Text uuid="settings.integrations.google.connected" />
-								) : (
-									<Text uuid="settings.integrations.google.disconnected" />
-								)}
-							</StatusPill>
+			{/* The Google Calendar link is clinic-wide: same permission as the API. */}
+			{canManageSettings && (
+				<SettingsSection title={<Text uuid="settings.integrations.title" />}>
+					<div className="grid gap-4">
+						<div className="flex flex-wrap items-start justify-between gap-4">
+							<div className="grid gap-1">
+								<p className="text-sm font-medium">
+									<Text uuid="settings.integrations.google.title" />
+								</p>
+								<p className="text-sm text-muted-foreground">
+									<Text uuid="settings.integrations.google.description" />
+								</p>
+								<StatusPill active={!!googleStatus?.connected}>
+									{googleStatus?.connected ? (
+										<Text uuid="settings.integrations.google.connected" />
+									) : (
+										<Text uuid="settings.integrations.google.disconnected" />
+									)}
+								</StatusPill>
+							</div>
+
+							{googleStatus?.connected ? (
+								<Button
+									variant="outline"
+									size="sm"
+									disabled={googleLoading}
+									onClick={handleDisconnectGoogle}
+								>
+									<Text uuid="settings.integrations.google.disconnect" />
+								</Button>
+							) : (
+								<Button
+									size="sm"
+									disabled={googleLoading}
+									onClick={handleConnectGoogle}
+								>
+									<Text uuid="settings.integrations.google.connect" />
+								</Button>
+							)}
 						</div>
 
-						{googleStatus?.connected ? (
-							<Button
-								variant="outline"
-								size="sm"
-								disabled={googleLoading}
-								onClick={handleDisconnectGoogle}
-							>
-								<Text uuid="settings.integrations.google.disconnect" />
-							</Button>
-						) : (
-							<Button
-								size="sm"
-								disabled={googleLoading}
-								onClick={handleConnectGoogle}
-							>
-								<Text uuid="settings.integrations.google.connect" />
-							</Button>
+						{/* Steps: only while not connected */}
+						{!googleStatus?.connected && (
+							<div className="grid gap-3 rounded-lg bg-muted/50 p-4">
+								<p className="text-sm font-medium">
+									<Text uuid="settings.integrations.google.tutorial.title" />
+								</p>
+								<ol className="grid gap-2">
+									{[1, 2, 3].map((step) => (
+										<li key={step} className="flex gap-3 text-sm">
+											<span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
+												{step}
+											</span>
+											<span className="text-muted-foreground">
+												<Text
+													uuid={`settings.integrations.google.tutorial.step${step}`}
+												/>
+											</span>
+										</li>
+									))}
+								</ol>
+							</div>
 						)}
 					</div>
-
-					{/* Steps: only while not connected */}
-					{!googleStatus?.connected && (
-						<div className="grid gap-3 rounded-lg bg-muted/50 p-4">
-							<p className="text-sm font-medium">
-								<Text uuid="settings.integrations.google.tutorial.title" />
-							</p>
-							<ol className="grid gap-2">
-								{[1, 2, 3].map((step) => (
-									<li key={step} className="flex gap-3 text-sm">
-										<span className="mt-0.5 flex size-5 shrink-0 items-center justify-center rounded-full bg-primary/10 text-xs font-semibold text-primary">
-											{step}
-										</span>
-										<span className="text-muted-foreground">
-											<Text
-												uuid={`settings.integrations.google.tutorial.step${step}`}
-											/>
-										</span>
-									</li>
-								))}
-							</ol>
-						</div>
-					)}
-				</div>
-			</SettingsSection>
+				</SettingsSection>
+			)}
 
 			{canManageSettings && (
 				<SettingsSection title={<Text uuid="tasks.title" />}>

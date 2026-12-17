@@ -1,73 +1,20 @@
 ---
 import Check from '@lucide/astro/icons/check';
+import { PLANS } from '../lib/plans';
 
-const plans = [
-    {
-        name: "Consultorio",
-        audience: "Para 1 médico",
-        monthly: "$35",
-        yearly: "$350",
-        savings: "$70",
-        setup: "$90",
-        setupOptional: true,
-        features: [
-            "1 médico, 2 usuarios y 1 consultorio",
-            "Pacientes e historia clínica",
-            "Recetas, certificados e informes con firma",
-            "Órdenes de exámenes",
-            "Agenda con Google Calendar y portal del paciente",
-            "Facturación electrónica SRI (beta)",
-            "100 recordatorios de WhatsApp al mes",
-            "2 GB para adjuntos",
-        ],
-    },
-    {
-        name: "Profesional",
-        audience: "Para hasta 3 médicos",
-        recommended: true,
-        monthly: "$69",
-        yearly: "$690",
-        savings: "$138",
-        setup: "$90",
-        setupOptional: true,
-        includes: "Todo lo de Consultorio, y además:",
-        features: [
-            "3 médicos y 6 usuarios",
-            "Caja",
-            "Equipo y tablero de tareas",
-            "500 mensajes de WhatsApp al mes",
-            "10 GB para adjuntos",
-        ],
-    },
-    {
-        name: "Clínica",
-        audience: "Para hasta 10 médicos",
-        monthly: "$149",
-        yearly: "$1.490",
-        savings: "$298",
-        setup: "$250",
-        setupOptional: false,
-        includes: "Todo lo de Profesional, y además:",
-        features: [
-            "10 médicos, 15 usuarios y 2 consultorios",
-            "Reportes",
-            "1.500 mensajes de WhatsApp al mes",
-            "50 GB para adjuntos",
-            "Migración de datos y capacitación del equipo",
-        ],
-    },
-];
+// "$1.490": thousands separated with a dot, as the page always showed them.
+const usd = (value: number) => `$${String(value).replace(/\B(?=(\d{3})+$)/g, ".")}`;
 ---
 
 <section id="pricing" class="group/pricing py-24 lg:py-32">
     <div class="max-w-7xl mx-auto px-6">
         <div class="reveal text-center max-w-2xl mx-auto mb-10">
             <h2 class="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-text text-balance mb-4">
-                Elige según cuántos médicos atienden
+                Elija según cuántos médicos atienden
             </h2>
             <p class="text-lg text-text-muted text-pretty">
-                Precios en dólares, más IVA. Con el pago anual pagas 10 meses y
-                usas 12, sin costo de configuración inicial.
+                Precios en dólares, más IVA. Con el pago anual paga 10 meses y
+                usa 12, sin costo de configuración inicial.
             </p>
         </div>
 
@@ -87,7 +34,7 @@ const plans = [
         </fieldset>
 
         <div class="grid grid-cols-1 lg:grid-cols-3 gap-5 max-w-md lg:max-w-none mx-auto">
-            {plans.map((plan, i) => (
+            {PLANS.map((plan, i) => (
                 <div style={`--i:${i}`} class:list={[
                     "reveal relative rounded-3xl p-8 flex flex-col",
                     plan.recommended
@@ -103,20 +50,20 @@ const plans = [
                     <div class:list={["min-h-32", plan.recommended ? "text-teal-100" : "text-text-muted"]}>
                         <div class="enter group-has-[#billing-yearly:checked]/pricing:hidden">
                             <p>
-                                <span class:list={["font-display text-6xl font-extrabold tracking-tight tabular-nums", plan.recommended ? "text-white" : "text-text"]}>{plan.monthly}</span>
+                                <span class:list={["font-display text-6xl font-extrabold tracking-tight tabular-nums", plan.recommended ? "text-white" : "text-text"]}>{usd(plan.monthly)}</span>
                                 <span> al mes + IVA</span>
                             </p>
                             <p class="text-sm mt-2">
-                                Configuración inicial{plan.setupOptional && " opcional"}: {plan.setup}, una sola vez
+                                Configuración inicial{plan.setupOptional && " opcional"}: {usd(plan.setup)}, una sola vez
                             </p>
                         </div>
                         <div class="enter hidden group-has-[#billing-yearly:checked]/pricing:block">
                             <p>
-                                <span class:list={["font-display text-6xl font-extrabold tracking-tight tabular-nums", plan.recommended ? "text-white" : "text-text"]}>{plan.yearly}</span>
+                                <span class:list={["font-display text-6xl font-extrabold tracking-tight tabular-nums", plan.recommended ? "text-white" : "text-text"]}>{usd(plan.yearly)}</span>
                                 <span> al año + IVA</span>
                             </p>
                             <p class:list={["text-sm font-semibold mt-2", plan.recommended ? "text-amber-200" : "text-primary-dark"]}>
-                                Ahorras {plan.savings} y la configuración inicial es gratis
+                                Ahorre {usd(plan.savings)} y la configuración inicial es gratis
                             </p>
                         </div>
                     </div>
@@ -150,9 +97,9 @@ const plans = [
 
         <div class="mt-8 text-center text-sm text-text-muted leading-relaxed">
             <p>
-                <strong class="text-text">¿Necesitas más médicos, usuarios o consultorios?</strong> Cada médico adicional cuesta $15 al mes, cada usuario $5 y cada consultorio $10, más IVA.
+                <strong class="text-text">¿Necesita más médicos, usuarios o consultorios?</strong> Cada médico adicional cuesta $15 al mes, cada usuario $5 y cada consultorio $10, más IVA.
             </p>
-            <p class="mt-1">Por ejemplo, Clínica con 20 médicos cuesta $299 al mes. Para más de 30 médicos, te preparamos un precio a medida.</p>
+            <p class="mt-1">Por ejemplo, Clínica con 20 médicos cuesta $299 al mes. Para más de 30 médicos, le preparamos un precio a medida.</p>
         </div>
     </div>
 </section>

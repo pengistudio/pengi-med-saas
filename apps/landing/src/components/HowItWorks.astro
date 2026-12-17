@@ -1,28 +1,32 @@
 ---
 import Check from '@lucide/astro/icons/check';
+import { Image } from 'astro:assets';
+import contacto from '../assets/paso-contacto.webp';
+import configuracion from '../assets/paso-configuracion.webp';
+import atencion from '../assets/paso-atencion.webp';
 
 // Fotos de Unsplash (licencia Unsplash). Son modelos, no clientes.
 const steps = [
     {
-        title: "Contáctanos",
-        description: "Cuéntanos sobre tu consulta o clínica. Te mostramos Gentoo en una demo y te damos una propuesta a tu medida.",
-        image: "/paso-contacto.webp",
+        title: "Contáctenos",
+        description: "Cuéntenos sobre su consulta o clínica. Le mostramos Gentoo en una demo y le damos una propuesta a su medida.",
+        image: contacto,
         alt: "Doctora conversando por teléfono frente a su computadora",
-        card: "Tu demo",
-        items: ["Te respondemos en menos de 24 horas"],
+        card: "Su demo",
+        items: ["Le respondemos en menos de 24 horas"],
     },
     {
-        title: "Configura tu clínica",
-        description: "Agrega tu equipo, horarios, pacientes y firma electrónica. Si prefieres, hacemos la configuración inicial contigo.",
-        image: "/paso-configuracion.webp",
+        title: "Configure su clínica",
+        description: "Agregue su equipo, horarios, pacientes y firma electrónica. Si lo prefiere, hacemos la configuración inicial con usted.",
+        image: configuracion,
         alt: "Médico sentado en su escritorio con una computadora portátil",
-        card: "Tu clínica",
+        card: "Su clínica",
         items: ["Equipo y horarios", "Pacientes", "Firma electrónica"],
     },
     {
-        title: "Empieza a atender",
-        description: "Recibe reservas en línea, atiende con el expediente clínico, cobra en caja y emite facturas SRI desde un solo lugar.",
-        image: "/paso-atencion.webp",
+        title: "Empiece a atender",
+        description: "Reciba reservas en línea, atienda con el expediente clínico, cobre en caja y emita facturas SRI desde un solo lugar.",
+        image: atencion,
         alt: "Doctora atendiendo a un paciente en su consultorio",
         card: "Consulta de las 10:30",
         items: ["Atendido", "Factura autorizada"],
@@ -34,10 +38,10 @@ const steps = [
     <div class="max-w-7xl mx-auto px-6">
         <div class="reveal text-center max-w-2xl mx-auto mb-16 lg:mb-24">
             <h2 class="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-text text-balance mb-4">
-                Así empiezas con Gentoo
+                Así empieza con Gentoo
             </h2>
             <p class="text-lg text-text-muted text-pretty">
-                Sin instalar nada. Tres pasos, desde la primera conversación hasta tu primera cita.
+                Sin instalar nada. Tres pasos, desde la primera conversación hasta su primera cita.
             </p>
         </div>
 
@@ -56,11 +60,11 @@ const steps = [
 
                         <div class:list={["relative", i % 2 === 1 && "lg:order-2"]}>
                             <div class="relative aspect-[4/3] overflow-clip rounded-[2rem] bg-[#0f3f3c] shadow-2xl shadow-black/15">
-                                <img
+                                <Image
                                     src={step.image}
                                     alt={step.alt}
-                                    width="1400"
-                                    height="1200"
+                                    widths={[480, 800, 1100, 1400]}
+                                    sizes="(min-width: 1024px) 36rem, 100vw"
                                     loading="lazy"
                                     decoding="async"
                                     class="parallax absolute inset-x-0 -top-[14%] w-full h-[128%] max-w-none object-cover"

@@ -5548,6 +5548,22 @@
         "value": "Pago confirmado. Su suscripción se renovó."
     },
     {
+        "key": "company.payment.confirm.pending",
+        "value": "Su pago aún está en proceso. La suscripción se renovará automáticamente cuando se acredite."
+    },
+    {
+        "key": "company.payment.confirm.not_paid",
+        "value": "La pasarela de pagos no registra este pago como pagado. Si se realizó el cobro, comuníquese con soporte."
+    },
+    {
+        "key": "company.payment.confirm.gateway_error",
+        "value": "No se pudo verificar el pago con la pasarela de pagos. Intente nuevamente en unos minutos."
+    },
+    {
+        "key": "backoffice.webhook.not_configured",
+        "value": "Las notificaciones de pago no están configuradas."
+    },
+    {
         "key": "company.subscription.fetch.success",
         "value": "Suscripción obtenida correctamente"
     },
@@ -5586,6 +5602,18 @@
     {
         "key": "subscription.plan.no_pending_change",
         "value": "No hay un cambio de plan pendiente"
+    },
+    {
+        "key": "subscription.plan.change_already_paid",
+        "value": "El cambio de plan programado ya fue pagado, por lo que no se puede cancelar ni reemplazar. Puede renovar más meses del plan programado."
+    },
+    {
+        "key": "E-BO-022",
+        "value": "El cambio de plan programado ya fue pagado y no se puede cancelar ni reemplazar."
+    },
+    {
+        "key": "subscription.plans.change_paid_hint",
+        "value": "Este cambio ya fue pagado y se aplicará en la fecha indicada."
     },
     {
         "key": "subscription.plan.cancel_change_error",
@@ -17682,6 +17710,30 @@
     {
         "key": "E-BO-017",
         "value": "La empresa no tiene un RUC válido, por lo que no puede emitir en el ambiente de producción del SRI."
+    },
+    {
+        "key": "E-BO-018",
+        "value": "La pasarela de pagos no registra este pago como pagado."
+    },
+    {
+        "key": "E-BO-019",
+        "value": "No se pudo verificar el pago con la pasarela de pagos."
+    },
+    {
+        "key": "E-BO-020",
+        "value": "Las notificaciones de pago no están configuradas."
+    },
+    {
+        "key": "E-BO-021",
+        "value": "El pago fue recibido y está en revisión."
+    },
+    {
+        "key": "company.payment.confirm.review",
+        "value": "Recibimos su pago, pero requiere una revisión antes de aplicarse a su suscripción. Nuestro equipo se comunicará con usted."
+    },
+    {
+        "key": "subscription.payment.status.review",
+        "value": "En revisión"
     },
     {
         "key": "billing.note.error.environment_mismatch",

@@ -2,7 +2,12 @@ package google_calendar
 
 import (
 	"bytes"
+	"crypto/hmac"
+	"crypto/rand"
+	"crypto/sha256"
+	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"io"
 	"net/http"
@@ -233,12 +238,81 @@ func IsExpired(expiry *time.Time) bool {
 	return expiry.Before(time.Now().Add(5 * time.Minute))
 }
 
-// EncodeState encodes a tenant slug into a simple state string.
-func EncodeState(tenantSlug string) string {
-	return strings.ReplaceAll(tenantSlug, " ", "_")
+// StateTTL is how long a Google OAuth state stays valid after auth-url.
+const StateTTL = 10 * time.Minute
+
+// stateDomain separates this HMAC from any other use of the same key.
+const stateDomain = "google-oauth-state.v1|"
+
+// OAuthState is what the OAuth state carries through Google and back: who
+// asked to connect (the Environment = user + role in the clinic), for which
+// tenant, until when.
+type OAuthState struct {
+	TenantID      uint   `json:"t"`
+	EnvironmentID uint   `json:"e"`
+	UserID        uint   `json:"u"`
+	ExpiresAt     int64  `json:"x"`
+	Nonce         string `json:"n"`
 }
 
-// DecodeState decodes the state back to a tenant slug.
-func DecodeState(state string) string {
-	return strings.ReplaceAll(state, "_", " ")
+var (
+	ErrStateMalformed = errors.New("google oauth state: malformed")
+	ErrStateSignature = errors.New("google oauth state: bad signature")
+	ErrStateExpired   = errors.New("google oauth state: expired")
+)
+
+// SignState builds the OAuth state: base64url(JSON) "." base64url(HMAC-SHA256).
+// key is a server secret (AUTH_KEY); the state can't be forged or pointed at
+// another tenant without it, and it expires after StateTTL.
+func SignState(key []byte, tenantID, environmentID, userID uint, now time.Time) (string, error) {
+	nonce := make([]byte, 16)
+	if _, err := rand.Read(nonce); err != nil {
+		return "", err
+	}
+	payload, err := json.Marshal(OAuthState{
+		TenantID:      tenantID,
+		EnvironmentID: environmentID,
+		UserID:        userID,
+		ExpiresAt:     now.Add(StateTTL).Unix(),
+		Nonce:         base64.RawURLEncoding.EncodeToString(nonce),
+	})
+	if err != nil {
+		return "", err
+	}
+	body := base64.RawURLEncoding.EncodeToString(payload)
+	return body + "." + base64.RawURLEncoding.EncodeToString(stateMAC(key, body)), nil
+}
+
+// VerifyState checks the signature and expiry of a state made by SignState.
+func VerifyState(key []byte, state string, now time.Time) (OAuthState, error) {
+	body, sig, ok := strings.Cut(state, ".")
+	if !ok || body == "" || sig == "" {
+		return OAuthState{}, ErrStateMalformed
+	}
+	gotMAC, err := base64.RawURLEncoding.DecodeString(sig)
+	if err != nil {
+		return OAuthState{}, ErrStateMalformed
+	}
+	if len(key) == 0 || !hmac.Equal(gotMAC, stateMAC(key, body)) {
+		return OAuthState{}, ErrStateSignature
+	}
+	payload, err := base64.RawURLEncoding.DecodeString(body)
+	if err != nil {
+		return OAuthState{}, ErrStateMalformed
+	}
+	var st OAuthState
+	if err := json.Unmarshal(payload, &st); err != nil || st.TenantID == 0 || st.EnvironmentID == 0 {
+		return OAuthState{}, ErrStateMalformed
+	}
+	if now.Unix() > st.ExpiresAt {
+		return OAuthState{}, ErrStateExpired
+	}
+	return st, nil
+}
+
+func stateMAC(key []byte, body string) []byte {
+	mac := hmac.New(sha256.New, key)
+	mac.Write([]byte(stateDomain))
+	mac.Write([]byte(body))
+	return mac.Sum(nil)
 }

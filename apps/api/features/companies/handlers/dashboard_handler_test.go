@@ -7,22 +7,99 @@ import (
 	"pengi-med-saas/core/tenantdb"
 	billing_models "pengi-med-saas/features/billing/models"
 	clinical_models "pengi-med-saas/features/clinical/models"
-	company_models "pengi-med-saas/features/companies/models"
 	kanban_models "pengi-med-saas/features/kanban/models"
 	"pengi-med-saas/testutils"
 
 	"go.uber.org/zap"
+	"gorm.io/gorm"
 )
 
 // A tenant id unlikely to hold data in a shared local test database.
 const dashboardTestTenant uint = 9301
 
-func TestGetDashboardStats_TodayAndNeedsAttention(t *testing.T) {
-	db := testutils.SetupTestDB(t,
+func dashboardTestDB(t *testing.T) *gorm.DB {
+	models := append([]any{
 		&clinical_models.Patient{}, &clinical_models.Appointment{}, &clinical_models.MedicalRecordDraft{},
 		&billing_models.Invoice{}, &kanban_models.Task{},
-		&company_models.Company{}, &company_models.Plan{}, &company_models.Subscription{}, &company_models.SubscriptionPayment{},
-	)
+	}, accessModels...)
+	return testutils.SetupTestDB(t, models...)
+}
+
+// seedDashboardData creates, for tenant, one critical patient with an
+// appointment today and a draft by userID, a failed invoice and an open task.
+func seedDashboardData(t *testing.T, db *gorm.DB, tenant uint, userID uint) {
+	t.Helper()
+	tdb := tenantdb.ForTenant(db, tenant)
+	ana := clinical_models.Patient{FirstName: "Ana", LastName: "Mora", Critical: true}
+	for _, v := range []any{&ana} {
+		if err := tdb.Create(v).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+	for _, v := range []any{
+		&clinical_models.Appointment{PatientID: ana.ID, Title: "Control", Date: time.Now(), StartTime: "08:00", EndTime: "08:30", Status: "scheduled"},
+		&clinical_models.MedicalRecordDraft{UserID: userID, PatientID: ana.ID},
+		&billing_models.Invoice{Status: "failed"},
+		&kanban_models.Task{Title: "Llamar", Status: "todo"},
+	} {
+		if err := tdb.Create(v).Error; err != nil {
+			t.Fatal(err)
+		}
+	}
+}
+
+// A role sees only the sections its own permissions (and the plan) open: a
+// receptionist gets patients, the agenda and billing, but not clinical
+// drafts; tasks are not in this role.
+func TestGetDashboardStats_SectionsFollowRolePermissions(t *testing.T) {
+	db := dashboardTestDB(t)
+	const tenant, me uint = 9302, 51
+	seedDashboardData(t, db, tenant, me)
+	all := []string{"READ_PATIENT", "READ_MEDICAL_RECORD", "READ_APPOINTMENT", "READ_BILLING", "READ_KANBAN"}
+	fx := newAccessFixture(t, db, tenant, me, all, []string{"READ_PATIENT", "READ_APPOINTMENT", "READ_BILLING"}, time.Now().AddDate(0, 1, 0))
+
+	c, _ := testutils.NewGinContext(tenant, int64(me))
+	fx.signIn(c, me)
+	stats := NewDashboardHandler(db, zap.NewNop()).GetDashboardStats(c).Data.(DashboardStats)
+
+	if stats.TotalPatients != 1 || len(stats.CriticalPatientList) != 1 || len(stats.TodayAgenda) != 1 || stats.FailedInvoices != 1 {
+		t.Errorf("allowed sections missing: patients=%d critical=%+v agenda=%+v failed=%d", stats.TotalPatients, stats.CriticalPatientList, stats.TodayAgenda, stats.FailedInvoices)
+	}
+	if stats.PendingDraftsCount != 0 || len(stats.PendingDrafts) != 0 {
+		t.Errorf("drafts leaked: %d %+v", stats.PendingDraftsCount, stats.PendingDrafts)
+	}
+	if stats.OpenTasksCount != 0 || len(stats.OpenTasks) != 0 {
+		t.Errorf("tasks leaked: %d %+v", stats.OpenTasksCount, stats.OpenTasks)
+	}
+}
+
+// With the subscription expired (past the grace period) the dashboard still
+// answers, so the app can send the user to pay, but with no clinic data.
+func TestGetDashboardStats_ExpiredSubscriptionOnlyReturnsSubscription(t *testing.T) {
+	db := dashboardTestDB(t)
+	const tenant, me uint = 9303, 52
+	seedDashboardData(t, db, tenant, me)
+	all := []string{"READ_PATIENT", "READ_MEDICAL_RECORD", "READ_APPOINTMENT", "READ_BILLING", "READ_KANBAN"}
+	fx := newAccessFixture(t, db, tenant, me, all, all, time.Now().AddDate(0, 0, -30))
+
+	c, _ := testutils.NewGinContext(tenant, int64(me))
+	fx.signIn(c, me)
+	res := NewDashboardHandler(db, zap.NewNop()).GetDashboardStats(c)
+	stats, ok := res.Data.(DashboardStats)
+	if !ok {
+		t.Fatalf("unexpected response: %+v", res)
+	}
+	if stats.TotalPatients != 0 || len(stats.TodayAgenda) != 0 || len(stats.CriticalPatientList) != 0 ||
+		len(stats.PendingDrafts) != 0 || stats.FailedInvoices != 0 || len(stats.OpenTasks) != 0 {
+		t.Errorf("expired subscription leaked data: %+v", stats)
+	}
+	if stats.Subscription == nil || stats.Subscription.PlanCode != fx.sub.PlanCode {
+		t.Errorf("subscription block = %+v, want the expired plan so the app can offer renewal", stats.Subscription)
+	}
+}
+
+func TestGetDashboardStats_TodayAndNeedsAttention(t *testing.T) {
+	db := dashboardTestDB(t)
 	tdb := tenantdb.ForTenant(db, dashboardTestTenant)
 	mustCreate := func(v any) {
 		t.Helper()
@@ -56,9 +133,11 @@ func TestGetDashboardStats_TodayAndNeedsAttention(t *testing.T) {
 	mustCreate(&kanban_models.Task{Title: "Hecha", Status: "done"})
 	mustCreate(&kanban_models.Task{Title: "Archivada", Status: "todo", ArchivedAt: &archived})
 
+	all := []string{"READ_PATIENT", "READ_MEDICAL_RECORD", "READ_APPOINTMENT", "READ_BILLING", "READ_KANBAN"}
+	fx := newAccessFixture(t, db, dashboardTestTenant, me, all, all, today.AddDate(0, 1, 0))
+
 	c, _ := testutils.NewGinContext(dashboardTestTenant, me)
-	c.Set("user_id", int64(me))
-	c.Set("username", "doctora")
+	fx.signIn(c, me)
 
 	res := NewDashboardHandler(db, zap.NewNop()).GetDashboardStats(c)
 	stats, ok := res.Data.(DashboardStats)

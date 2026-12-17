@@ -14,6 +14,11 @@ type Subscription struct {
 	ExpiresAt    time.Time  `gorm:"not null" json:"expires_at"`
 	NextPlanCode string     `gorm:"default:''" json:"next_plan_code"`
 	PlanChangeAt *time.Time `json:"plan_change_at"`
+	// NextPlanPaid: the pending change was bought (months of NextPlanCode
+	// paid and added to ExpiresAt), not just requested. A paid change can't
+	// be cancelled, or the clinic would keep the dearer plan for months paid
+	// at the cheaper price.
+	NextPlanPaid bool `gorm:"not null;default:false" json:"next_plan_paid"`
 	CompanyID    uint
 	Company      Company `gorm:"foreignKey:CompanyID" json:"company"`
 }

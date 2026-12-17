@@ -1,5 +1,7 @@
 ---
 import { PUBLIC_APP_URL as appUrl } from "astro:env/client";
+import { Image } from "astro:assets";
+import logo from "../assets/gentoo.png";
 const loginUrl = `${appUrl}/login`;
 ---
 
@@ -11,9 +13,13 @@ const loginUrl = `${appUrl}/login`;
         <div class="rounded-2xl px-5 py-3 flex items-center justify-between" style="background: oklch(100% 0 0 / 40%); backdrop-filter: blur(20px); -webkit-backdrop-filter: blur(20px); border: 1px solid oklch(100% 0 0 / 35%); box-shadow: 0 4px 24px oklch(0% 0 0 / 5%), inset 0 1px 0 oklch(100% 0 0 / 60%);">
             <div class="flex-1 flex">
                 <a href="/" class="flex items-center gap-2.5 group" id="logo-link">
-                    <img
-                        src="/gentoo.png"
+                    <Image
+                        src={logo}
                         alt="Gentoo"
+                        width={32}
+                        height={32}
+                        densities={[1, 2]}
+                        loading="eager"
                         class="w-8 h-8 transition-transform duration-300 group-hover:scale-110"
                     />
                     <span class="font-display text-lg font-bold tracking-tight text-text">Gentoo</span>

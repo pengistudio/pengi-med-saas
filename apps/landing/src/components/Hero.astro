@@ -2,6 +2,8 @@
 import Check from '@lucide/astro/icons/check';
 import FileSignature from '@lucide/astro/icons/file-pen-line';
 import Globe from '@lucide/astro/icons/globe';
+import { Image } from 'astro:assets';
+import logo from '../assets/gentoo.png';
 
 // Datos de ejemplo de la vista ilustrativa: ninguno es de un paciente real.
 const appointments = [
@@ -20,8 +22,9 @@ const qr = [
     <div class="max-w-7xl mx-auto px-6">
         <div class="grid grid-cols-1 lg:grid-cols-[minmax(0,5fr)_minmax(0,6fr)] gap-12 lg:gap-14 items-center">
             <div class="flex flex-col gap-6">
-                <h1 class="enter font-display text-[2.6rem] sm:text-6xl lg:text-[3.6rem] xl:text-[4rem] font-extrabold leading-[1.06] tracking-[-0.03em] text-text text-balance">
-                    Tu consulta completa, de la cita a la factura
+                <h1 class="enter-slide font-display text-[2.6rem] sm:text-6xl lg:text-[3.6rem] xl:text-[4rem] font-extrabold leading-[1.06] tracking-[-0.03em] text-text text-balance">
+                    <span class="block text-base font-bold tracking-normal text-primary-dark mb-3">Software médico para Ecuador</span>
+                    Su consulta completa, de la cita a la factura
                 </h1>
 
                 <p style="--d:0.08" class="enter text-lg text-text-muted max-w-xl leading-relaxed text-pretty">
@@ -62,7 +65,7 @@ const qr = [
                     <div class="rounded-2xl bg-white shadow-2xl shadow-black/30 overflow-hidden">
                         <div class="flex items-center justify-between gap-3 px-3 sm:px-5 py-4 border-b border-border">
                             <div class="flex items-center gap-2.5">
-                                <img src="/gentoo.png" alt="" class="w-7 h-7" width="28" height="28" />
+                                <Image src={logo} alt="" class="w-7 h-7" width={28} height={28} densities={[1, 2]} loading="eager" />
                                 <p class="font-display font-bold text-text">Agenda</p>
                             </div>
                             <p class="text-sm text-text-muted">Hoy</p>

@@ -23,13 +23,19 @@ func RegisterCompanyRoutes(router *gin.RouterGroup, db *gorm.DB) {
 		tenant_middleware.TenantMiddleware(db),
 	)
 	{
+		// Every member gets the dashboard; the handler only fills the sections
+		// the caller's role and the active plan allow (patient names included).
 		authedGroup.GET("/dashboard/stats", envelope.Handle(dashboardHandler.GetDashboardStats))
 		authedGroup.GET("/subscriptions/plans", envelope.Handle(companyPaymentHandler.GetAvailablePlans))
-		authedGroup.POST("/subscriptions/pay", envelope.Handle(companyPaymentHandler.PaySubscription))
-		authedGroup.POST("/subscriptions/confirm-payment", envelope.Handle(companyPaymentHandler.ConfirmPayment))
 		authedGroup.GET("/subscriptions/me", envelope.Handle(companyPaymentHandler.GetMySubscription))
 		authedGroup.GET("/subscriptions/payments", envelope.Handle(companyPaymentHandler.GetSubscriptionPayments))
-		authedGroup.DELETE("/subscriptions/plan-change", envelope.Handle(companyPaymentHandler.CancelPlanChange))
+
+		// Changing what the clinic pays for is administration: role only
+		// (no plan gate), so an expired clinic can still renew.
+		manageSub := subscription_middleware.RequireRolePermission(db, "MANAGE_CLINIC_SETTINGS")
+		authedGroup.POST("/subscriptions/pay", manageSub, envelope.Handle(companyPaymentHandler.PaySubscription))
+		authedGroup.POST("/subscriptions/confirm-payment", manageSub, envelope.Handle(companyPaymentHandler.ConfirmPayment))
+		authedGroup.DELETE("/subscriptions/plan-change", manageSub, envelope.Handle(companyPaymentHandler.CancelPlanChange))
 	}
 
 	// Auth only — user creates a brand-new, independent company. Must NOT

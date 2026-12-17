@@ -23,6 +23,8 @@ export interface SubscriptionDetail {
 	last_payment_months: number;
 	next_plan_code: string;
 	plan_change_at: string | null;
+	// The pending change was paid for: it can't be cancelled or replaced.
+	next_plan_paid?: boolean;
 }
 
 export interface SubscriptionPaymentRecord {

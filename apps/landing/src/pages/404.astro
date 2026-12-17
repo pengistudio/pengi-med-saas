@@ -1,0 +1,25 @@
+---
+import Footer from "../components/Footer.astro";
+import Navbar from "../components/Navbar.astro";
+import Layout from "../layouts/main.astro";
+---
+
+<Layout title="Página no encontrada | Gentoo" noindex>
+	<Navbar />
+	<main class="max-w-3xl mx-auto px-6 pt-40 pb-24 text-center">
+		<p class="text-sm font-semibold text-primary-dark mb-3">Error 404</p>
+		<h1 class="font-display text-4xl sm:text-5xl font-extrabold tracking-tight text-text text-balance mb-4">
+			Página no encontrada
+		</h1>
+		<p class="text-lg text-text-muted mb-8">
+			La dirección que abrió no existe o cambió de lugar.
+		</p>
+		<a
+			href="/"
+			class="inline-flex items-center justify-center px-7 py-4 rounded-xl text-base font-bold text-white bg-primary-dark hover:bg-[#0d4f4a] transition-colors"
+		>
+			Ir al inicio
+		</a>
+	</main>
+	<Footer />
+</Layout>

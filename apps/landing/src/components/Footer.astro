@@ -1,4 +1,6 @@
 ---
+import { Image } from "astro:assets";
+import logo from "../assets/gentoo.png";
 import { WHATSAPP_URL, WHATSAPP_DISPLAY } from "../lib/contact";
 const currentYear = new Date().getFullYear();
 ---
@@ -10,7 +12,7 @@ const currentYear = new Date().getFullYear();
                 <!-- Brand -->
                 <div class="lg:col-span-2">
                     <a href="/" class="flex items-center gap-2.5 mb-4">
-                        <img src="/gentoo.png" alt="Gentoo" class="w-8 h-8" />
+                        <Image src={logo} alt="Gentoo" class="w-8 h-8" width={32} height={32} densities={[1, 2]} />
                         <span class="font-display text-lg font-bold text-text">Gentoo</span>
                     </a>
                     <p class="text-sm text-text-muted max-w-xs leading-relaxed">
@@ -43,7 +45,7 @@ const currentYear = new Date().getFullYear();
 
                 <!-- Product -->
                 <div>
-                    <h4 class="font-display text-xs font-bold text-text uppercase tracking-wider mb-4">Producto</h4>
+                    <h3 class="font-display text-xs font-bold text-text uppercase tracking-wider mb-4">Producto</h3>
                     <ul class="flex flex-col gap-3">
                         <li><a href="/#features" class="text-sm text-text-muted hover:text-primary transition-colors duration-200">Funcionalidades</a></li>
                         <li><a href="/#pricing" class="text-sm text-text-muted hover:text-primary transition-colors duration-200">Precios</a></li>
@@ -52,11 +54,11 @@ const currentYear = new Date().getFullYear();
 
                 <!-- Company -->
                 <div>
-                    <h4 class="font-display text-xs font-bold text-text uppercase tracking-wider mb-4">Empresa</h4>
+                    <h3 class="font-display text-xs font-bold text-text uppercase tracking-wider mb-4">Empresa</h3>
                     <ul class="flex flex-col gap-3">
                         <li><a href="/#contact" class="text-sm text-text-muted hover:text-primary transition-colors duration-200">Contacto</a></li>
-                        <li><a href="/terms-of-service" class="text-sm text-text-muted hover:text-primary transition-colors duration-200">Términos y condiciones</a></li>
-                        <li><a href="/privacy-policy" class="text-sm text-text-muted hover:text-primary transition-colors duration-200">Política de privacidad</a></li>
+                        <li><a href="/terms-of-service/" class="text-sm text-text-muted hover:text-primary transition-colors duration-200">Términos y condiciones</a></li>
+                        <li><a href="/privacy-policy/" class="text-sm text-text-muted hover:text-primary transition-colors duration-200">Política de privacidad</a></li>
                     </ul>
                 </div>
             </div>
