@@ -15,7 +15,7 @@ Rules:
 - Redirect long output to a file in `/tmp` and search it (`grep -nE 'FAIL|Error|panic|✘'`, `tail`), instead of printing it whole.
 - Read a source file only to confirm the failing line, using `offset`/`limit`.
 
-Report format (keep it under ~20 lines):
+Report format (only what is needed to locate and fix each failure):
 - **Status:** PASS (with counts: suites/tests) or FAIL.
 - **Failures** (only if FAIL), one per item: `path:line` — test or step name — primary error message — expected vs got, if present.
 - **Noise skipped:** one line, if there were flaky retries, warnings or unrelated errors worth knowing about.

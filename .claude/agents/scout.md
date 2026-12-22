@@ -14,7 +14,7 @@ How to work:
 - Bash is for read-only commands only (`git grep`, `git log`, `ls`, `rg`). Never modify files, install packages, or run builds/tests.
 - Stop as soon as the question is answered. Do not explore beyond what the brief asks.
 
-Report format (keep it under ~30 lines):
+Report format (only what answers the brief):
 - **Answer:** one or two sentences.
 - **Locations:** `path:line` — what is there (one line each).
 - **Not found / unsure:** what you searched for and didn't find, if anything.

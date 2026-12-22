@@ -41,8 +41,3 @@ pnpm --filter @pengi/shared typecheck && pnpm --filter @pengi/shared test:run
 `npx @biomejs/biome check packages/shared` si lo tocaste. Tests con Vitest +
 Testing Library; e2e con Playwright en `apps/web/e2e/` (`just tests-e2e`,
 stack arriba) para flujos críticos.
-
-## Navegador
-
-`/doctor` (skill `react-doctor`, en `apps/web` y `apps/backoffice`) antes de
-cerrar el trabajo frontend.

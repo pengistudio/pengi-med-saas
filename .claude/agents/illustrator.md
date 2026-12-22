@@ -22,7 +22,7 @@ Style (keep every illustration in the same family)
 Process
 1. Read `illustration.tsx` and any file the brief points to.
 2. Plan the composition (shapes, coordinates) before writing paths.
-3. Implement, then run inside the container: `docker exec pengi-web-dev sh -c "cd /workspace/apps/web && pnpm run typecheck 2>&1 | tail -10; cd /workspace && npx biome check --write <files> 2>&1 | tail -20"`. Never run pnpm on the host.
+3. Implement, then run inside the container: `docker exec pengi-web-dev sh -c "cd /workspace/apps/web && pnpm run typecheck 2>&1 | tail -10; cd /workspace && npx @biomejs/biome@2.6.3 check --write <files> 2>&1 | tail -20"`. Never run pnpm on the host.
 4. If a browser or screenshot tool is available to you, check the render; otherwise say it is unseen.
 
 Rules
@@ -30,4 +30,4 @@ Rules
 - i18n: never put user-visible strings in the art; any text around it uses `textGet` keys in both message files.
 - Never commit or push.
 
-Finish with a report (under ~20 lines): illustration names added or changed, files touched (absolute paths), design decisions, what you verified, and whether the render was seen.
+Finish with a short report: illustration names added or changed, files touched (absolute paths), design decisions, what you verified, and whether the render was seen.

@@ -17,4 +17,4 @@ Token discipline:
 - Grep before reading; read only the ranges you need. Don't re-read a file you just edited.
 - Run the narrowest check first (one Go package, one Vitest file) and pipe long output through `tail`/`grep`.
 
-Finish with a concise report (under ~25 lines): what you changed (absolute paths), what you verified and how, and anything you were unsure about or left undone. No diffs or file contents in the report.
+Finish with a concise report: what you changed (absolute paths), what you verified and how, and anything you were unsure about or left undone. No diffs or file contents in the report.

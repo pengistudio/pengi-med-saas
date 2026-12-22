@@ -17,10 +17,10 @@ go build ./...                    # Build
 go vet ./...                      # Static analysis
 ```
 
-### Frontend (`apps/web` — React)
+### Frontend (`apps/web` — React; inside `pengi-web-dev`, never on the host)
 ```bash
 cd apps/web
-pnpm run dev                      # Dev server (port 5173)
+pnpm run dev                      # Dev server (port 5173 in the container, 3000 on the host)
 pnpm run build                    # Production build (tsc + vite)
 pnpm run typecheck                # tsc (the pre-commit hook runs this)
 pnpm run test:run                 # Vitest
@@ -35,7 +35,7 @@ just tests-portal                  # Vitest for apps/portal
 just tests-e2e                     # Playwright (apps/web/e2e), stack must be up
 ```
 
-CI (`.github/workflows/ci-biome.yml`) also runs `go vet`/`go test`/`go build` and typecheck + tests for `apps/backoffice` and `packages/shared`.
+CI (`.github/workflows/ci-biome.yml`) runs Biome, `check-env`, `go vet`/`go test`/`go build`, typecheck + tests for `apps/web`, `apps/backoffice`, `apps/portal` and `packages/shared`, and the `sri-xml-signer` tests.
 
 ### Code quality (root — applies to all TS/JS)
 ```bash
@@ -89,7 +89,7 @@ are done inline because every spawn starts cold and re-reads context (more token
 |---|---|---|
 | `scout` | Haiku, effort medium, read-only, max 8 turns | Locating code: files, symbols, call sites, i18n keys. Returns `path:line`. Prefer it over the built-in `Explore` (no output contract, longer reports); use `Explore` only for broad sweeps across many naming conventions. |
 | `worker` | Sonnet, effort medium | Fully specified work: scoped edits, mechanical changes, tests, running checks. |
-| `engineer` | Opus, effort medium | Long or hard work: features end to end, multi-file refactors, debugging, tenant/SRI/signature/migration code. |
+| `engineer` | Opus, effort medium | Long or hard work: features whose design is still open, multi-file refactors, debugging, tenant/SRI/signature/migration code. |
 | `verifier` | Sonnet, effort medium, read-only | Checks a change against acceptance criteria; returns PASS/FAIL + issues. |
 | `researcher` | Haiku, effort medium, web + read-only, max 10 turns | Quick web lookups (official docs, SRI specs, Meta API, library versions). Returns facts with source URLs; flags unconfirmed or conflicting sources. Research worth keeping → `research` / `deep-research` skills. |
 | `runner` | Haiku, effort medium, Bash + Read, no edits, max 5 turns | Commands with long output: full test suites, e2e, CI logs (`gh run view --log-failed`), `docker compose logs`. Returns PASS or failures with `path:line`. |
@@ -112,8 +112,12 @@ apps/
   api/              # Go backend
   web/              # React SaaS frontend
   backoffice/       # React admin panel
+  portal/           # React patient portal
   landing/          # Astro landing page
   sri-xml-signer/   # Node.js SRI XML signing microservice
+packages/
+  ui/               # @pengi/ui
+  shared/           # @pengi/shared
 biome.json          # Formatter + linter for all TS/JS apps
 Justfile            # Dev shortcuts
 ```
@@ -259,7 +263,7 @@ Electronic signature of medical documents (report, certificate, prescription): e
 
 ### Shared packages
 
-`packages/ui` (`@pengi/ui`) holds visual components, including the sidebar nav. `packages/shared` (`@pengi/shared`) holds the non-visual code both apps use: `createHttpService` (the envelope client) and the i18n messages (`useText`, `useMessages`, language context). Each app calls `initShared({ client: noAuthApi })` in `main.tsx`. Only code **both** apps use goes there — see its README.
+`packages/ui` (`@pengi/ui`) holds visual components, including the sidebar nav. `packages/shared` (`@pengi/shared`) holds the non-visual code the apps share: `createHttpService` (the envelope client) and the i18n messages (`useText`, `useMessages`, language context). Each app calls `initShared` in `main.tsx` (web and backoffice with `noAuthApi`, portal with `rootApi`). Only code **both** apps use goes there — see its README.
 
 ### API service layer
 
@@ -363,7 +367,7 @@ Navigation items are managed in `src/config/nav-config.ts`. Top-level items can 
 
 Backend: every variable the API reads is a field of `core/config.Config` (type + default). Read them with `config.Get().X`, never `os.Getenv`; a new variable = a new field there + the root `.env.example`. `config.Load()` runs first in `cmd/main.go` and the API refuses to start if a required one is missing or doesn't parse. Only committed code migrations and `core/secretbox` (keys by name) still call `os.Getenv`.
 
-One env file for local dev: the root `.env` (template `.env.example`). Compose passes it to the api, and web/backoffice/landing load it via `envDir`; each frontend reads its variables only through `src/lib/env.ts` (web, backoffice) or `astro:env` (landing). Production: `deploy/.env.prod` for the API, build args for the frontends. Key vars:
+One env file for local dev: the root `.env` (template `.env.example`). Compose passes it to the api, and web/backoffice/portal/landing load it via `envDir`; each frontend reads its variables only through `src/lib/env.ts` (web, backoffice, portal) or `astro:env` (landing). Production: `deploy/.env.prod` for the API, build args for the frontends. Key vars:
 - `DB_HOST`, `DB_PORT`, `DB_NAME`, `DB_USER`, `DB_PASSWORD`
 - `AUTH_KEY` — JWT signing secret
 - `SRI_SIGNER_SERVICE_URL` — Points to `sri-xml-signer` service
@@ -372,7 +376,7 @@ One env file for local dev: the root `.env` (template `.env.example`). Compose p
 - `GIN_MODE` — `development` or `release`
 - `APP_URL` — public URL of the web app (required in release)
 
-Frontend names: `VITE_API_URL` / `VITE_APP_URL` (web, backoffice) and `PUBLIC_API_URL` / `PUBLIC_APP_URL` (landing). Dev defaults live only in `env.ts` / `astro.config.mjs`; a production build without them fails.
+Frontend names: `VITE_API_URL` / `VITE_APP_URL` (web, backoffice), `VITE_API_URL` (portal) and `PUBLIC_API_URL` / `PUBLIC_APP_URL` (landing). Dev defaults live only in `env.ts` / `astro.config.mjs`; a production build without them fails.
 
 `just check-env` (`scripts/check-env.mjs`, also in CI and the pre-commit hook) fails when a variable is read but not documented in `.env.example` (and, for the API, `deploy/.env.prod.example`), when a template lists one no app reads, or when code calls `os.Getenv` / `import.meta.env.X` outside the config modules. Adding a variable = its reader (`config.go`, `env.ts`, `astro.config.mjs`) + both templates.
 

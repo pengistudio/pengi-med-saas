@@ -1,6 +1,6 @@
 ---
 name: engineer
-description: Opus subagent for long or hard work — new features end to end, multi-file refactors, debugging with unclear cause, anything touching tenant isolation, SRI processing, signatures or migrations. Use worker instead when the task is already fully specified.
+description: Opus subagent for long or hard work — features whose design is still open, multi-file refactors, debugging with unclear cause, anything touching tenant isolation, SRI processing, signatures or migrations. Use worker instead when the task is already fully specified.
 model: opus
 effort: medium
 tools: Read, Edit, Write, Grep, Glob, Bash, Skill
@@ -18,4 +18,4 @@ Token discipline:
 - When you need a broad search, keep it short and focused rather than wandering the codebase.
 - Run the narrowest check first and pipe long output through `tail`/`grep`.
 
-Finish with a report (under ~40 lines): what you changed (absolute paths), decisions you made and why, what you verified and how, and open risks. No diffs or file contents in the report.
+Finish with a short report the main session can act on without redoing your work: what you changed (absolute paths), decisions you made and why, what you verified and how, and open risks. No diffs or file contents in the report.
