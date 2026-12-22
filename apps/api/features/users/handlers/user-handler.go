@@ -102,6 +102,9 @@ func (h *UserHandler) Login(c *gin.Context) envelope.Response {
 		return envelope.ErrorResponse(http.StatusForbidden, "auth.login.email_not_verified", core_errors.ErrAuthEmailNotVerified)
 	}
 
+	// Antes del reto 2FA: su token queda atado al hash guardado.
+	h.rehashPassword(&foundUser, user.Password)
+
 	// 2.6) Con 2FA, la contraseña sola no abre sesión: ni tokens ni cookie de
 	// refresh hasta que pase el segundo factor (POST /auth/login/2fa).
 	if foundUser.TwoFactorEnabled {
@@ -718,6 +721,32 @@ func storeNewPassword(db *gorm.DB, userID uint, hashed string) error {
 	}
 	auth_middleware.ForgetUser(userID)
 	return err
+}
+
+// rehashPassword stores password, just verified for user, again when its hash
+// has an outdated bcrypt cost. The password is the same, so password_changed_at
+// stays and no session ends. It writes only while the verified hash is still the
+// stored one, so it never undoes a concurrent password change. Best-effort: on
+// failure the old hash keeps working and the next login retries.
+func (h *UserHandler) rehashPassword(user *user_models.User, password string) {
+	if !auth.NeedsRehash(user.Password) {
+		return
+	}
+	hashed, err := auth.HashPassword(password)
+	if err != nil {
+		h.logger.Warn("Failed to rehash password", zap.Uint("user_id", user.ID), zap.Error(err))
+		return
+	}
+	res := h.db.Model(&user_models.User{}).
+		Where("id = ? AND password = ?", user.ID, user.Password).
+		UpdateColumn("password", hashed)
+	if res.Error != nil {
+		h.logger.Warn("Failed to store rehashed password", zap.Uint("user_id", user.ID), zap.Error(res.Error))
+		return
+	}
+	if res.RowsAffected == 1 {
+		user.Password = hashed
+	}
 }
 
 // sendPasswordResetEmail is replaced in tests.
