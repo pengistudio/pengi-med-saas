@@ -24,6 +24,7 @@ export { AppTextBridge } from "./i18n/app-text-bridge";
 export { parseDateOnly, toDateOnlyString } from "./i18n/date-only";
 export { LanguageProvider, useLanguage } from "./i18n/language-context";
 export { useMessageStore } from "./i18n/message-store";
+export { MessagesGate } from "./i18n/messages-gate";
 export {
 	getMessages,
 	type MessageMap,

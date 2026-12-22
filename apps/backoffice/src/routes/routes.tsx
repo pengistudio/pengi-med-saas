@@ -1,6 +1,7 @@
 import { lazy } from "react";
 import { createBrowserRouter } from "react-router";
 import { RequireSession, session } from "@/lib/session";
+import Login from "@/pages/login/login-page";
 import { DashboardLayout } from "@/sections/template/dashboard-template";
 
 const AIPage = lazy(() => import("@/pages/ai/ai-page"));
@@ -19,7 +20,6 @@ const CreateFeature = lazy(() => import("@/pages/features/create-feature"));
 const EditFeature = lazy(() => import("@/pages/features/edit-feature"));
 const FeatureList = lazy(() => import("@/pages/features/feature-list"));
 const Home = lazy(() => import("@/pages/home/home"));
-const Login = lazy(() => import("@/pages/login/login-page"));
 const CreatePlan = lazy(() => import("@/pages/plans/create-plan"));
 const EditPlan = lazy(() => import("@/pages/plans/edit-plan"));
 const PlanList = lazy(() => import("@/pages/plans/plan-list"));
