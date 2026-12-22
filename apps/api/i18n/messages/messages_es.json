@@ -640,12 +640,24 @@
         "value": "Nueva consulta"
     },
     {
-        "key": "clinical.patient.generate_report",
-        "value": "Generar informe médico"
+        "key": "clinical.patient.view_consultations",
+        "value": "Ver consultas"
     },
     {
-        "key": "clinical.patient.generate_certificate",
-        "value": "Generar certificado médico"
+        "key": "clinical.patient.generate_document",
+        "value": "Generar documento"
+    },
+    {
+        "key": "clinical.generate_document.description",
+        "value": "Elija el documento que desea generar para este paciente."
+    },
+    {
+        "key": "clinical.generate_document.report.description",
+        "value": "Reúne el historial de consultas del paciente, con sus diagnósticos, recetas y un plan general."
+    },
+    {
+        "key": "clinical.generate_document.certificate.description",
+        "value": "Certifica el diagnóstico del paciente e indica, si corresponde, los días de reposo."
     },
     {
         "key": "clinical.medical_report.create.success",
@@ -1258,10 +1270,6 @@
     {
         "key": "clinical.patient_card.gender.other",
         "value": "Otro"
-    },
-    {
-        "key": "clinical.medical_record.actions",
-        "value": "Más acciones"
     },
     {
         "key": "clinical.medical_record.new_consultation",
@@ -10813,7 +10821,11 @@
     },
     {
         "key": "whatsapp.patient.write",
-        "value": "Escribir por WhatsApp"
+        "value": "Escribir desde la bandeja"
+    },
+    {
+        "key": "whatsapp.patient.open_external",
+        "value": "Abrir en WhatsApp"
     },
     {
         "key": "settings.whatsapp.log.kind.template",

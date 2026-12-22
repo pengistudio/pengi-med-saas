@@ -17,10 +17,16 @@ interface FollowUpSummaryProps {
 	patient: Patient;
 	/** Called after the follow-up is saved, with the updated patient. */
 	onSaved: (patient: Patient) => void;
+	/** Other actions on the patient's status, before the edit button. */
+	actions?: React.ReactNode;
 }
 
 /** Follow-up frequency, state, estimated next visit and the edit button. */
-export function FollowUpSummary({ patient, onSaved }: FollowUpSummaryProps) {
+export function FollowUpSummary({
+	patient,
+	onSaved,
+	actions,
+}: FollowUpSummaryProps) {
 	const { textGet } = useText();
 	const { checkPermission } = usePermission();
 	const [open, setOpen] = React.useState(false);
@@ -66,27 +72,29 @@ export function FollowUpSummary({ patient, onSaved }: FollowUpSummaryProps) {
 					<FormattedDate value={dueDate} style="long" />
 				</span>
 			)}
-			{checkPermission([
-				PERMISSIONS.MEDICAL_RECORD.PERMISSION_UPDATE_PATIENT,
-			]) && (
-				<>
-					<Button
-						type="button"
-						size="sm"
-						variant="outline"
-						className="ml-auto"
-						onClick={() => setOpen(true)}
-					>
-						<Text uuid="clinical.patient.follow_up.edit" />
-					</Button>
-					<FollowUpDialog
-						open={open}
-						onOpenChange={setOpen}
-						patient={patient}
-						onSaved={onSaved}
-					/>
-				</>
-			)}
+			<div className="ml-auto flex flex-wrap items-center gap-2">
+				{actions}
+				{checkPermission([
+					PERMISSIONS.MEDICAL_RECORD.PERMISSION_UPDATE_PATIENT,
+				]) && (
+					<>
+						<Button
+							type="button"
+							size="sm"
+							variant="outline"
+							onClick={() => setOpen(true)}
+						>
+							<Text uuid="clinical.patient.follow_up.edit" />
+						</Button>
+						<FollowUpDialog
+							open={open}
+							onOpenChange={setOpen}
+							patient={patient}
+							onSaved={onSaved}
+						/>
+					</>
+				)}
+			</div>
 		</div>
 	);
 }

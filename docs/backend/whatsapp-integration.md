@@ -432,8 +432,9 @@ que se actualiza cada 15 s. Requiere `USE_WHATSAPP_INBOX`.
   **"Enviar plantilla"** (sección 8.1) y el backend rechaza el texto libre con 409
   (`E-WA-017`).
 - **Envíos**: la tabla de mensajes salientes, con filtros por estado y tipo.
-- **Escribir por WhatsApp**: botón en la ficha del paciente. Abre la
-  conversación o el diálogo "Nuevo mensaje" con el paciente ya elegido.
+- **WhatsApp > Escribir desde la bandeja**: menú en la ficha del paciente. Abre
+  la conversación o el diálogo "Nuevo mensaje" con el paciente ya elegido. La
+  otra opción, **Abrir en WhatsApp**, abre el chat fuera de la app (wa.me).
 - **Actualización**: hilo cada 5 s, lista cada 15 s. Se pausa con la pestaña
   oculta.
 - **Adjuntos**: en la v1 solo se muestran como "[Imagen]", "[Audio]" y similares.
