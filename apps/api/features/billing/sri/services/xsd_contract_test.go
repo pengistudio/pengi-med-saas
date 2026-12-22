@@ -50,7 +50,13 @@ func validateXSD(t *testing.T, xmlStr string, schema string) (output string, ok 
 	if err := os.WriteFile(file, []byte(xmlStr), 0o600); err != nil {
 		t.Fatalf("write xml: %v", err)
 	}
-	out, err := exec.Command(xmllint, "--noout", "--schema", filepath.Join(xsdDir, schema), file).CombinedOutput()
+	// Go's test cache only tracks files the test itself touches, not the ones
+	// xmllint reads: without this, a changed XSD could reuse a cached pass.
+	schemaPath := filepath.Join(xsdDir, schema)
+	if _, err := os.Stat(schemaPath); err != nil {
+		t.Fatalf("stat schema: %v", err)
+	}
+	out, err := exec.Command(xmllint, "--noout", "--schema", schemaPath, file).CombinedOutput()
 	if err != nil {
 		var exitErr *exec.ExitError
 		if !errors.As(err, &exitErr) {
