@@ -7,22 +7,22 @@ import {
 	DialogFooter,
 	DialogHeader,
 	DialogTitle,
-	Form,
-	FormCombobox,
-	FormInput,
+	Spinner,
 } from "@pengi/ui";
-import { Loader2, Stethoscope } from "lucide-react";
+import { Stethoscope } from "lucide-react";
 import React from "react";
-import { z } from "zod";
 import { createMyDoctor, SPECIALTY_OTHER } from "@/api/doctors-service";
 import usePermission from "@/hooks/use-permission";
 import { PERMISSIONS } from "@/lib/constants";
-import {
-	useDoctorStatus,
-	useDoctorStore,
-	useSpecialties,
-} from "@/store/doctors-store";
+import { useDoctorStatus, useDoctorStore } from "@/store/doctors-store";
 import { selectEnvironment, useSessionStore } from "@/store/session-store";
+import type { DoctorOnboardingValues } from "./doctor-onboarding-form";
+
+// This dialog is mounted on every page and rarely opens: the form code loads
+// only when it is shown.
+const DoctorOnboardingForm = React.lazy(
+	() => import("./doctor-onboarding-form"),
+);
 
 const dismissKey = (environmentId: number) =>
 	`doctor-onboarding-dismissed:${environmentId}`;
@@ -42,22 +42,6 @@ function dismiss(environmentId: number) {
 		// Storage blocked: the question comes back next load.
 	}
 }
-
-const schema = z
-	.object({
-		full_name: z.string().trim().min(1, "doctors.form.error.required"),
-		specialty: z.string().min(1, "doctors.form.error.required"),
-		specialty_other: z.string().optional(),
-		professional_registry: z.string().optional(),
-	})
-	.refine(
-		(data) =>
-			data.specialty !== SPECIALTY_OTHER || !!data.specialty_other?.trim(),
-		{
-			message: "doctors.form.error.specialty_other",
-			path: ["specialty_other"],
-		},
-	);
 
 /**
  * First-login question "Do you attend patients?": offered to a user who can
@@ -111,7 +95,7 @@ export function DoctorOnboardingDialog({
 		setClosed(true);
 	}
 
-	async function handleSubmit(values: z.infer<typeof schema>) {
+	async function handleSubmit(values: DoctorOnboardingValues) {
 		setSaving(true);
 		const res = await createMyDoctor({
 			full_name: values.full_name.trim(),
@@ -155,88 +139,16 @@ export function DoctorOnboardingDialog({
 						</Button>
 					</DialogFooter>
 				) : (
-					<OnboardingForm
-						defaultName={environment?.name ?? ""}
-						saving={saving}
-						onSubmit={handleSubmit}
-						onBack={() => setStep("ask")}
-					/>
+					<React.Suspense fallback={<Spinner />}>
+						<DoctorOnboardingForm
+							defaultName={environment?.name ?? ""}
+							saving={saving}
+							onSubmit={handleSubmit}
+							onBack={() => setStep("ask")}
+						/>
+					</React.Suspense>
 				)}
 			</DialogContent>
 		</Dialog>
-	);
-}
-
-function OnboardingForm({
-	defaultName,
-	saving,
-	onSubmit,
-	onBack,
-}: {
-	defaultName: string;
-	saving: boolean;
-	onSubmit: (values: z.infer<typeof schema>) => void;
-	onBack: () => void;
-}) {
-	const { textGet } = useText();
-	const specialties = useSpecialties();
-	return (
-		<Form
-			schema={schema}
-			onSubmit={onSubmit}
-			defaultValues={{
-				full_name: defaultName,
-				specialty: "",
-				specialty_other: "",
-				professional_registry: "",
-			}}
-		>
-			{(field) => (
-				<div className="space-y-4">
-					<FormInput
-						field={field}
-						name="full_name"
-						label={textGet("doctors.form.full_name")}
-						placeholder={textGet("doctors.form.full_name.placeholder")}
-					/>
-					<FormCombobox
-						field={field}
-						name="specialty"
-						label={textGet("doctors.form.specialty")}
-						placeholder={textGet("doctors.form.specialty.placeholder")}
-						options={specialties.map((s) => ({
-							value: s.code,
-							label: textGet(s.label_key),
-						}))}
-					/>
-					{field.watch("specialty") === SPECIALTY_OTHER && (
-						<FormInput
-							field={field}
-							name="specialty_other"
-							label={textGet("doctors.form.specialty_other")}
-							placeholder={textGet("doctors.form.specialty_other.placeholder")}
-						/>
-					)}
-					<FormInput
-						field={field}
-						name="professional_registry"
-						label={textGet("doctors.form.professional_registry")}
-						placeholder={textGet(
-							"doctors.form.professional_registry.placeholder",
-						)}
-						isOptional
-					/>
-					<DialogFooter>
-						<Button type="button" variant="outline" onClick={onBack}>
-							{textGet("doctors.onboarding.back")}
-						</Button>
-						<Button type="submit" disabled={saving}>
-							{saving && <Loader2 className="mr-2 h-4 w-4 animate-spin" />}
-							{textGet("doctors.onboarding.create")}
-						</Button>
-					</DialogFooter>
-				</div>
-			)}
-		</Form>
 	);
 }

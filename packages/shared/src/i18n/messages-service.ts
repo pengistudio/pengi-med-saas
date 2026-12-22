@@ -40,6 +40,8 @@ export async function getMessages(
 	const request = (ifNoneMatch?: string) =>
 		client.get<{ data?: unknown }>("/i18n/messages", {
 			params: { lang },
+			// The app waits for the first load (MessagesGate): never hang.
+			timeout: 10_000,
 			headers: ifNoneMatch ? { "If-None-Match": ifNoneMatch } : undefined,
 			// Because If-None-Match is set by hand, the browser hands the 304
 			// through instead of answering from its HTTP cache: accept it.
