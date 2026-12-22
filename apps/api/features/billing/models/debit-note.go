@@ -36,7 +36,7 @@ type DebitNote struct {
 
 type DebitNoteMotive struct {
 	gorm.Model
-	DebitNoteID       uint    `json:"debit_note_id"`
+	DebitNoteID       uint    `gorm:"index:idx_debit_note_motives_debit_note_id" json:"debit_note_id"`
 	Reason            string  `json:"reason"` // Ej: "Interés por mora"
 	Value             float64 `json:"value"`
 	TaxCode           string  `json:"tax_code"`

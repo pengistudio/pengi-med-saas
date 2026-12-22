@@ -13,7 +13,7 @@ import (
 type MedicalCertificate struct {
 	gorm.Model
 	TenantID      uint                  `json:"tenant_id"`
-	PatientID     uint                  `json:"patient_id"`
+	PatientID     uint                  `json:"patient_id" gorm:"index:idx_medical_certificates_patient_id"`
 	Patient       *Patient              `json:"patient,omitempty" gorm:"foreignKey:PatientID"`
 	Diagnosis     string                `json:"diagnosis"`
 	Observations  string                `json:"observations"`

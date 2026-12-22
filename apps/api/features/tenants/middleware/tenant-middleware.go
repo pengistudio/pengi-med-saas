@@ -4,9 +4,7 @@ import (
 	"net/http"
 	"pengi-med-saas/core/envelope"
 	core_errors "pengi-med-saas/core/errors"
-	tenant_models "pengi-med-saas/features/tenants/models"
 	auth_middleware "pengi-med-saas/features/users/middleware"
-	user_models "pengi-med-saas/features/users/models"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
@@ -21,29 +19,21 @@ func TenantMiddleware(db *gorm.DB) gin.HandlerFunc {
 			return
 		}
 
-		var tenant tenant_models.Tenant
-		if err := db.Where("slug = ?", slug).First(&tenant).Error; err != nil {
+		// An unknown slug is a 404 even without a user, so the lookup runs
+		// first and the user is checked after it.
+		userID, _, authenticated := auth_middleware.GetUserFromContext(c)
+		tenant, err := findMembership(db, slug, userID)
+		if err != nil {
 			envelope.Abort(c, envelope.ErrorResponse(http.StatusNotFound, "error.not_found", core_errors.ErrTenantNotFound))
 			return
 		}
-
-		// The slug comes from a client header: only trust it for users who hold
-		// a role (Environment) in the tenant's company.
-		userID, _, ok := auth_middleware.GetUserFromContext(c)
-		if !ok {
+		if !authenticated {
 			envelope.Abort(c, envelope.ErrorResponse(http.StatusUnauthorized, "error.unauthorized", core_errors.ErrAuthInvalidRequest))
 			return
 		}
-		var membership struct {
-			EnvironmentID uint
-			CompanyID     uint
-		}
-		err := db.Model(&user_models.Environment{}).
-			Select("environments.id AS environment_id, environments.company_id AS company_id").
-			Joins("JOIN companies ON companies.id = environments.company_id AND companies.deleted_at IS NULL").
-			Where("companies.tenant_id = ? AND environments.user_id = ?", tenant.ID, userID).
-			Take(&membership).Error
-		if err != nil {
+		// The slug comes from a client header: only trust it for users who hold
+		// a role (Environment) in the tenant's company.
+		if tenant.EnvironmentID == nil || tenant.CompanyID == nil {
 			envelope.Abort(c, envelope.ErrorResponse(http.StatusForbidden, "tenant.error.forbidden", core_errors.ErrTenantForbidden))
 			return
 		}
@@ -65,8 +55,8 @@ func TenantMiddleware(db *gorm.DB) gin.HandlerFunc {
 		}
 
 		c.Set("tenant_id", tenant.ID)
-		c.Set("company_id", membership.CompanyID)
-		c.Set("environment_id", membership.EnvironmentID)
+		c.Set("company_id", *tenant.CompanyID)
+		c.Set("environment_id", *tenant.EnvironmentID)
 		c.Next()
 	}
 }

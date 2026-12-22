@@ -11,8 +11,8 @@ const CreditNoteDocumentCode = "04"
 
 type CreditNote struct {
 	gorm.Model
-	TenantID          uint             `gorm:"index" json:"tenant_id"` // Multi-tenant
-	InvoiceID         uint             `json:"invoice_id"`             // Factura que se corrige/anula
+	TenantID          uint             `gorm:"index" json:"tenant_id"`                              // Multi-tenant
+	InvoiceID         uint             `gorm:"index:idx_credit_notes_invoice_id" json:"invoice_id"` // Factura que se corrige/anula
 	Invoice           Invoice          `gorm:"foreignKey:InvoiceID" json:"invoice"`
 	AccessKey         *string          `gorm:"size:49" json:"access_key"`
 	AuthorizedAt      *time.Time       `json:"authorized_at"` // fechaAutorizacion del SRI; el número de autorización es el mismo AccessKey
@@ -38,7 +38,7 @@ type CreditNote struct {
 type CreditNoteItem struct {
 	gorm.Model
 	ProductID        uint    `json:"product_id"`
-	CreditNoteID     uint    `json:"credit_note_id"`
+	CreditNoteID     uint    `gorm:"index:idx_credit_note_items_credit_note_id" json:"credit_note_id"`
 	Description      string  `json:"description"`
 	Quantity         float64 `json:"quantity"`
 	UnitPrice        float64 `json:"unit_price"`

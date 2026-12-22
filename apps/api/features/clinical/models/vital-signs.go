@@ -7,7 +7,7 @@ import "gorm.io/gorm"
 // record from that appointment links the same row to it (MedicalRecordID).
 type VitalSigns struct {
 	gorm.Model
-	MedicalRecordID *uint    `json:"medical_record_id"`
+	MedicalRecordID *uint    `json:"medical_record_id" gorm:"index:idx_vital_signs_medical_record_id"`
 	AppointmentID   *uint    `json:"appointment_id" gorm:"index"`
 	Weight          *float64 `json:"weight"`         // kg
 	Height          *float64 `json:"height"`         // cm

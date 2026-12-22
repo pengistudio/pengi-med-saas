@@ -26,7 +26,7 @@ type Invoice struct {
 	EmissionType string                   `json:"emission_type"` // "1" Emisión normal (offline)
 	Sequential   string                   `json:"sequential"`    // "000000001"
 	IssueDate    time.Time                `json:"issue_date"`
-	PatientID    *uint                    `json:"patient_id"` // FK a Patient — nil = Consumidor Final (sin paciente)
+	PatientID    *uint                    `gorm:"index:idx_invoices_patient_id" json:"patient_id"` // FK a Patient — nil = Consumidor Final (sin paciente)
 	Patient      *clinical_models.Patient `gorm:"foreignKey:PatientID" json:"patient"`
 	// CustomerID is the third-party buyer (Customer), when it is not the
 	// patient. nil: the buyer is the patient, or Consumidor Final.
@@ -98,7 +98,7 @@ const (
 type InvoiceItem struct {
 	gorm.Model
 	ProductID   uint    `json:"product_id"`
-	InvoiceID   uint    `json:"invoice_id"`
+	InvoiceID   uint    `gorm:"index:idx_invoice_items_invoice_id" json:"invoice_id"`
 	Description string  `json:"description"`
 	Quantity    float64 `json:"quantity"`   // whole units (the DTO takes an integer)
 	UnitPrice   float64 `json:"unit_price"` // up to 6 decimals, emitted as is (precioUnitario)

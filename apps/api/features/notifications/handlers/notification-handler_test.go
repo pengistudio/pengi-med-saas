@@ -219,3 +219,41 @@ func TestDeleteReadNotifications_KeepsUnread(t *testing.T) {
 		t.Fatalf("expected only the unread notification to remain, got %d", len(remaining))
 	}
 }
+
+// total follows the filter and unread_count doesn't; with unread=true they are
+// the same number, counted once.
+func TestListNotifications_Totals(t *testing.T) {
+	db := testutils.SetupTestDB(t, &notifications_models.Notification{})
+	seedNotification(t, db, 1, 1, 1)
+	seedNotification(t, db, 1, 1, 2)
+	read := seedNotification(t, db, 1, 1, 3)
+	if err := notifications_service.MarkAsRead(db, 1, 1, read.ID); err != nil {
+		t.Fatalf("mark read failed: %v", err)
+	}
+	seedNotification(t, db, 1, 2, 4)
+	seedNotification(t, db, 2, 1, 5)
+
+	queries := 0
+	if err := db.Callback().Query().After("gorm:query").Register("test:count_queries", func(*gorm.DB) { queries++ }); err != nil {
+		t.Fatal(err)
+	}
+
+	for _, tt := range []struct {
+		query                  string
+		total, unread, queries int
+	}{
+		{"?unread=true&limit=1", 2, 2, 2},
+		{"?limit=1", 3, 2, 3},
+	} {
+		queries = 0
+		c := newAuthedContext(1, 1)
+		c.Request = httptest.NewRequest("GET", "/notifications"+tt.query, nil)
+		data := NewNotificationHandler(db, zap.NewNop()).ListNotifications(c).Data.(notifications_dto.ListNotificationsResponse)
+		if data.Total != tt.total || data.UnreadCount != tt.unread || len(data.Items) != 1 {
+			t.Errorf("%s: total=%d unread=%d items=%d, want %d, %d, 1", tt.query, data.Total, data.UnreadCount, len(data.Items), tt.total, tt.unread)
+		}
+		if queries != tt.queries {
+			t.Errorf("%s: %d queries, want %d", tt.query, queries, tt.queries)
+		}
+	}
+}

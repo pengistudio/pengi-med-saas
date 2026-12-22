@@ -16,13 +16,16 @@ type DiagnosisItem struct {
 
 type MedicalRecord struct {
 	gorm.Model
-	TenantID              uint                  `json:"tenant_id"`
-	Date                  time.Time             `json:"date"`
-	Motive                string                `json:"motive"`
-	Observation           string                `json:"observation"`
-	PatientID             uint                  `json:"patient_id"`
+	TenantID    uint      `json:"tenant_id" gorm:"index:idx_medical_records_tenant_date,priority:1,where:deleted_at IS NULL"`
+	Date        time.Time `json:"date" gorm:"index:idx_medical_records_tenant_date,priority:2;index:idx_medical_records_patient_latest,priority:2,sort:desc"`
+	Motive      string    `json:"motive"`
+	Observation string    `json:"observation"`
+	// idx_medical_records_patient_latest is (patient_id, date DESC, id DESC): the
+	// patient's latest record (latestRecordIDSQL). id is in gorm.Model and can't
+	// be tagged, so it is added here as an expression.
+	PatientID             uint                  `json:"patient_id" gorm:"index:idx_medical_records_patient_latest,priority:1,where:deleted_at IS NULL;index:idx_medical_records_patient_latest,priority:3,expression:id,sort:desc"`
 	Patient               *Patient              `json:"patient,omitempty" gorm:"foreignKey:PatientID"`
-	AppointmentID         *uint                 `json:"appointment_id,omitempty"`
+	AppointmentID         *uint                 `json:"appointment_id,omitempty" gorm:"index:idx_medical_records_appointment_id"`
 	Appointment           *Appointment          `json:"appointment,omitempty" gorm:"foreignKey:AppointmentID"`
 	DoctorID              *uint                 `json:"doctor_id" gorm:"index"` // who attended
 	Doctor                *doctor_models.Doctor `json:"doctor,omitempty" gorm:"foreignKey:DoctorID"`

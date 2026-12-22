@@ -18,8 +18,8 @@ type Subscription struct {
 	// paid and added to ExpiresAt), not just requested. A paid change can't
 	// be cancelled, or the clinic would keep the dearer plan for months paid
 	// at the cheaper price.
-	NextPlanPaid bool `gorm:"not null;default:false" json:"next_plan_paid"`
-	CompanyID    uint
+	NextPlanPaid bool    `gorm:"not null;default:false" json:"next_plan_paid"`
+	CompanyID    uint    `gorm:"index:idx_subscriptions_company_id"`
 	Company      Company `gorm:"foreignKey:CompanyID" json:"company"`
 }
 
