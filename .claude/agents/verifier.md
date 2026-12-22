@@ -21,3 +21,4 @@ Report format (only what the main session needs to accept the work or send it ba
 - **Verdict:** PASS or FAIL
 - **Checks:** command → result (one line each)
 - **Issues** (only if FAIL): `path:line` — what is wrong — what to change. Ordered by severity. Only real defects against the criteria or project rules; no style nits.
+- **Not verified** (whatever the verdict; omit if nothing): criteria, files or checks you didn't read or run, and what you assumed. State as fact only what your tool results show.

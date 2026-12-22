@@ -57,6 +57,33 @@ docker compose -f docker-compose.dev.yaml up -d db rabbitmq gotenberg sri-xml-si
 
 ---
 
+## Working style
+
+The rules in this file hold for the whole conversation, including small requests
+and late turns. Set one aside only when the user explicitly says to.
+
+Make the smallest change that fully does what the user asked. If they only ask a
+question, answer it without changing anything. If you think another change or a
+message to someone else would help, suggest it instead of doing it.
+
+Main session: before you start, tell the user in a sentence or two what you plan
+to do. While you work, give the user a short update alongside your next tool call
+whenever you start a major new part of the work, change your plan, or launch
+something slow.
+
+Main session: when you report on your work, mention every change you made and
+anything important that failed, that you assumed, or that you didn't read or
+test. Only state as fact what your tool results show. Leave out routine steps.
+
+## Compact instructions
+
+Keep every file path, directory, and file name mentioned so far verbatim, along
+with what was done or decided for each. Keep any details the user shared. Also
+record what you searched for, opened, ran, skipped or changed that the user
+might later ask about, including results that came to nothing.
+
+---
+
 ## Documentation & Skills
 
 **Complete implementation guides** are in `docs/skills/`:
