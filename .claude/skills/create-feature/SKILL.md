@@ -131,8 +131,8 @@ Un registro que el usuario querrá volver a ver, imprimir o reenviar vive en
 una **página + listado**. Un `Dialog` es para ediciones rápidas de uno o dos
 campos.
 
-**Criterio de cierre:** `pnpm run typecheck` pasa en `apps/web`, y cada string
-visible pasa por `textGet`.
+**Criterio de cierre:** `pnpm run typecheck` pasa en `apps/web` (dentro de
+`pengi-web-dev`, nunca en el host), y cada string visible pasa por `textGet`.
 
 ## 5. Rutas y navegación (web)
 
@@ -164,11 +164,11 @@ el endpoint nuevo responde 200 en el navegador, no 403.
 ## 7. Tests y verificación
 
 Sigue [`references/verificacion.md`](references/verificacion.md). CI corre
-todo esto, pero el pre-commit solo corre Biome y el typecheck de web y
-backoffice:
+todo esto, pero el pre-commit solo corre Biome, `check-env` y el typecheck de
+web, backoffice y portal:
 
 - Backend: `go vet`, `go test` y `go build`.
-- Frontend: typecheck y `test:run` en web, backoffice y `@pengi/shared`.
+- Frontend: typecheck y `test:run` en web, backoffice, portal y `@pengi/shared`.
 
 **Criterio de cierre:** al menos un `*_test.go` nuevo cubre el handler
 principal, incluido el aislamiento entre tenants si el modelo tiene
@@ -177,12 +177,11 @@ principal, incluido el aislamiento entre tenants si el modelo tiene
 ## 8. Smoke test en navegador
 
 - Recorre cada pantalla nueva con un usuario admin y con uno sin permiso.
-- Si agregaste keys i18n, antes de juzgar corre en la consola del navegador
-  `localStorage.removeItem("messages")` y recarga.
-- Corre `/doctor` (skill `react-doctor`) sobre el frontend.
+- Si agregaste keys i18n, recarga antes de juzgar: el navegador revalida el
+  catálogo en cada carga.
 
 **Criterio de cierre:** ninguna pantalla muestra un `*key*` literal, la consola
-no tiene errores, no hay 403 de plan, y `/doctor` no reporta issues nuevos.
+no tiene errores y no hay 403 de plan.
 
 ## Definition of Done
 
@@ -197,5 +196,5 @@ no tiene errores, no hay 403 de plan, y `/doctor` no reporta issues nuevos.
 - [ ] routes.tsx (grupo en `routes`, CheckPermission) + nav-config.ts (5)
 - [ ] Permisos asociados al Feature del plan; flag de nav si aplica (6)
 - [ ] Tests nuevos; vet/test/build + typecheck/test:run de los paquetes tocados (7)
-- [ ] Smoke test en navegador sin *key*, sin 403 de plan; /doctor limpio (8)
+- [ ] Smoke test en navegador sin *key*, sin 403 de plan (8)
 ```

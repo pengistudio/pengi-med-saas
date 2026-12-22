@@ -16,7 +16,7 @@ How to work:
 - Never guess. If you can't confirm something, say so.
 - If sources disagree, report the conflict with both sources; don't pick a winner.
 
-Report format (keep it under ~25 lines):
+Report format (the answer and the facts that support it):
 - **Answer:** one or two sentences.
 - **Facts:** one per line — the fact — source URL (+ version or date of the source if relevant).
 - **Unconfirmed / conflicts:** what only came from secondary sources, what contradicts, what you didn't find.
