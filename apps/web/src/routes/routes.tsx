@@ -44,6 +44,9 @@ const CreatePatientPage = lazy(
 const EditPatientPage = lazy(
 	() => import("@/pages/clincal/patient/edit-patient"),
 );
+const GenerateDocumentPage = lazy(
+	() => import("@/pages/clincal/patient/generate-document"),
+);
 const GenerateMedicalReportPage = lazy(
 	() => import("@/pages/clincal/patient/generate-medical-report"),
 );
@@ -313,6 +316,11 @@ const clinicalRoutes: RouteObject = {
 		{
 			path: "medical-documents",
 			element: <MedicalDocumentsListPage />,
+		},
+		{
+			// Needs either create permission, so the page itself checks them.
+			path: "medical-documents/create",
+			element: <GenerateDocumentPage />,
 		},
 		{
 			path: "appointments",

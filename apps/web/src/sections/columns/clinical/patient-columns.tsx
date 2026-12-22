@@ -18,7 +18,6 @@ import {
 } from "@pengi/ui";
 import {
 	Eye,
-	FileCheck,
 	FileText,
 	FolderOpen,
 	HelpCircle,
@@ -96,28 +95,30 @@ export function PatientNameCell({ patient: p }: { patient: Patient }) {
 					)}
 				</Tooltip>
 			</TooltipProvider>
-			<span className="font-medium truncate">{fullName}</span>
-			{followUp && (
-				<TooltipProvider>
-					<Tooltip>
-						<TooltipTrigger
-							data-testid="follow-up-badge"
-							className={cn(
-								"inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium",
-								FOLLOW_UP_BADGE,
-							)}
-						>
-							<Repeat className="h-3 w-3" />
-							{textGet("clinical.patient.follow_up.label")}
-						</TooltipTrigger>
-						<TooltipContent side="top">
-							{textGet(tooltipKey, {
-								date: formatDate(p.follow_up_due_date, "long"),
-							})}
-						</TooltipContent>
-					</Tooltip>
-				</TooltipProvider>
-			)}
+			<div className="flex min-w-0 items-center gap-x-3 gap-y-1 max-md:flex-wrap">
+				<span className="font-medium truncate">{fullName}</span>
+				{followUp && (
+					<TooltipProvider>
+						<Tooltip>
+							<TooltipTrigger
+								data-testid="follow-up-badge"
+								className={cn(
+									"inline-flex shrink-0 items-center gap-1 rounded-md border px-1.5 py-0.5 text-[10px] font-medium",
+									FOLLOW_UP_BADGE,
+								)}
+							>
+								<Repeat className="h-3 w-3" />
+								{textGet("clinical.patient.follow_up.label")}
+							</TooltipTrigger>
+							<TooltipContent side="top">
+								{textGet(tooltipKey, {
+									date: formatDate(p.follow_up_due_date, "long"),
+								})}
+							</TooltipContent>
+						</Tooltip>
+					</TooltipProvider>
+				)}
+			</div>
 		</div>
 	);
 }
@@ -220,6 +221,7 @@ export function NextAppointmentCell({ patient }: { patient: Patient }) {
 
 function RenderActions({ row }: DataTableCellContext<Patient, unknown>) {
 	const navigate = useNavigate();
+	const { textGet } = useText();
 	const setPatient = usePatientStore(selectSetPatient);
 	const params = new URLSearchParams({
 		patient_id: String(row.original.ID),
@@ -235,6 +237,21 @@ function RenderActions({ row }: DataTableCellContext<Patient, unknown>) {
 				patient={row.original}
 				onSaved={refreshPatientList}
 			/>
+			{checkPermission([
+				PERMISSIONS.MEDICAL_RECORD.PERMISSION_CREATE_MEDICAL_RECORD,
+			]) && (
+				<Button
+					variant="ghost"
+					size="icon"
+					aria-label={textGet("clinical.medical_record.new")}
+					title={textGet("clinical.medical_record.new")}
+					onClick={() =>
+						navigate(`/clinical/medical-records/create?${params.toString()}`)
+					}
+				>
+					<Plus className="h-4 w-4" />
+				</Button>
+			)}
 			<DropdownMenu>
 				<DropdownMenuTrigger
 					render={
@@ -246,25 +263,11 @@ function RenderActions({ row }: DataTableCellContext<Patient, unknown>) {
 						</Button>
 					}
 				/>
-				<DropdownMenuContent align="end" className="w-48">
+				<DropdownMenuContent align="end" className="w-60">
 					<DropdownMenuGroup>
 						<DropdownMenuLabel>
 							<Text uuid="table.actions" />
 						</DropdownMenuLabel>
-						{checkPermission([
-							PERMISSIONS.MEDICAL_RECORD.PERMISSION_CREATE_PATIENT,
-						]) && (
-							<DropdownMenuItem
-								onClick={() => {
-									navigate(
-										`/clinical/medical-records/create?${params.toString()}`,
-									);
-								}}
-							>
-								<Plus className="w-4 h-4 mr-2" />
-								<Text uuid="clinical.medical_record.new" />
-							</DropdownMenuItem>
-						)}
 						<DropdownMenuItem
 							onClick={() => {
 								setPatient(row.original);
@@ -272,7 +275,7 @@ function RenderActions({ row }: DataTableCellContext<Patient, unknown>) {
 							}}
 						>
 							<Eye className="w-4 h-4 mr-2" />
-							<Text uuid="clinical.medical_record.view" />
+							<Text uuid="clinical.patient.view_consultations" />
 						</DropdownMenuItem>
 						{checkPermission([
 							PERMISSIONS.MEDICAL_RECORD.PERMISSION_UPDATE_PATIENT,
@@ -286,32 +289,22 @@ function RenderActions({ row }: DataTableCellContext<Patient, unknown>) {
 								<Text uuid="clinical.patient.edit" />
 							</DropdownMenuItem>
 						)}
-						{checkPermission([
+						{(checkPermission([
 							PERMISSIONS.MEDICAL_RECORD.PERMISSION_CREATE_MEDICAL_REPORT,
-						]) && (
+						]) ||
+							checkPermission([
+								PERMISSIONS.MEDICAL_RECORD
+									.PERMISSION_CREATE_MEDICAL_CERTIFICATE,
+							])) && (
 							<DropdownMenuItem
 								onClick={() =>
 									navigate(
-										`/clinical/medical-reports/create?${params.toString()}`,
+										`/clinical/medical-documents/create?${params.toString()}`,
 									)
 								}
 							>
 								<FileText className="w-4 h-4 mr-2" />
-								<Text uuid="clinical.patient.generate_report" />
-							</DropdownMenuItem>
-						)}
-						{checkPermission([
-							PERMISSIONS.MEDICAL_RECORD.PERMISSION_CREATE_MEDICAL_CERTIFICATE,
-						]) && (
-							<DropdownMenuItem
-								onClick={() =>
-									navigate(
-										`/clinical/medical-certificates/create?${params.toString()}`,
-									)
-								}
-							>
-								<FileCheck className="w-4 h-4 mr-2" />
-								<Text uuid="clinical.patient.generate_certificate" />
+								<Text uuid="clinical.patient.generate_document" />
 							</DropdownMenuItem>
 						)}
 						<DropdownMenuItem
@@ -368,19 +361,6 @@ export const patientColumns: DataTableColumnDef<Patient>[] = [
 		header: () => <Text uuid="clinical.patient.document" />,
 		meta: { title: "table.column.document", phone: "subtitle" },
 		size: 130,
-	},
-	{
-		accessorKey: "phone",
-		header: () => <Text uuid="clinical.patient.phone" />,
-		meta: { title: "table.column.phone" },
-		cell: ({ row }) => {
-			return row.original.phone ? (
-				<span>{row.original.phone}</span>
-			) : (
-				<span className="text-muted-foreground">—</span>
-			);
-		},
-		size: 120,
 	},
 	{
 		accessorKey: "diagnosis",
@@ -491,7 +471,7 @@ export const patientColumns: DataTableColumnDef<Patient>[] = [
 	{
 		cell: (props) => <RenderActions {...props} />,
 		id: "actions",
-		size: 50,
+		size: 90,
 	},
 ];
 

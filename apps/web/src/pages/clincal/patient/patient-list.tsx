@@ -79,13 +79,18 @@ function parseSortValue(v: SortValue): {
 const Clinical = () => {
 	const [loading, setLoading] = React.useState(true);
 	const [patients, setPatients] = React.useState<Patient[]>([]);
-	const [page, setPage] = React.useState(1);
 	const [totalPages, setTotalPages] = React.useState(1);
 	const [_, setTotal] = React.useState(0);
-	const [search, setSearch] = React.useState("");
-	const [searchInput, setSearchInput] = React.useState("");
-	const { patientSortValue: sortValue, setPatientSortValue: setSortValue } =
-		useClinicalListStore();
+	// In the store, so going back to the list finds it as it was left.
+	const {
+		patientSortValue: sortValue,
+		setPatientSortValue: setSortValue,
+		patientSearch: search,
+		setPatientSearch: setSearch,
+		patientPage: page,
+		setPatientPage: setPage,
+	} = useClinicalListStore();
+	const [searchInput, setSearchInput] = React.useState(search);
 
 	const { rows } = useRowStore();
 	// The consent change waiting for confirmation: true = mark, false = clear.
@@ -119,11 +124,14 @@ const Clinical = () => {
 					setPatients(res.data.items);
 					setTotal(res.data.total);
 					setTotalPages(res.data.total_pages);
+					// The remembered page may no longer exist: go to the last one.
+					if (p > 1 && p > res.data.total_pages)
+						setPage(Math.max(1, res.data.total_pages));
 				}
 				setLoading(false);
 			});
 		},
-		[],
+		[setPage],
 	);
 
 	// Show the spinner as soon as the query changes (adjust state during render).
@@ -144,12 +152,14 @@ const Clinical = () => {
 
 	// Debounce search input
 	React.useEffect(() => {
+		// Nothing typed (e.g. on return to the list): keep the remembered page.
+		if (searchInput === search) return;
 		const timer = setTimeout(() => {
 			setPage(1);
 			setSearch(searchInput);
 		}, 400);
 		return () => clearTimeout(timer);
-	}, [searchInput]);
+	}, [searchInput, search, setPage, setSearch]);
 
 	const sortSelect = (
 		<div className="flex items-center gap-1.5">

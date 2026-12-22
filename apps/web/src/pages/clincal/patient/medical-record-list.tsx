@@ -7,11 +7,6 @@ import {
 	DialogDescription,
 	DialogHeader,
 	DialogTitle,
-	DropdownMenu,
-	DropdownMenuContent,
-	DropdownMenuItem,
-	DropdownMenuSeparator,
-	DropdownMenuTrigger,
 	EmptyState,
 	Text,
 	useToast,
@@ -23,8 +18,6 @@ import {
 	CircleAlert,
 	Files,
 	IdCard,
-	MessageCircle,
-	MoreHorizontal,
 	Pencil,
 	Pill,
 	Plus,
@@ -230,11 +223,10 @@ const MedicalRecords = () => {
 						}
 						actions={
 							<>
-								<Button variant="outline" onClick={handleContactWhatsApp}>
-									<MessageCircle />
-									<Text uuid="clinical.medical_record.contact_ws" />
-								</Button>
-								<OpenChatButton patient={patient} />
+								<OpenChatButton
+									patient={patient}
+									onOpenExternal={handleContactWhatsApp}
+								/>
 								{checkPermission([
 									PERMISSIONS.MEDICAL_RECORD.PERMISSION_UPDATE_PATIENT,
 								]) && (
@@ -243,47 +235,6 @@ const MedicalRecords = () => {
 										<Text uuid="clinical.medical_record.edit_patient" />
 									</Button>
 								)}
-								<DropdownMenu>
-									<DropdownMenuTrigger
-										render={
-											<Button
-												variant="outline"
-												size="icon"
-												aria-label={textGet("clinical.medical_record.actions")}
-												title={textGet("clinical.medical_record.actions")}
-											>
-												<MoreHorizontal />
-											</Button>
-										}
-									/>
-									<DropdownMenuContent align="end" className="w-56">
-										<DropdownMenuItem
-											disabled={!latestPrescription}
-											onClick={() => {
-												setSelectedRecord(null);
-												setShowPrescription(true);
-											}}
-										>
-											<Pill />
-											<Text uuid="clinical.medical_record.view_prescriptions" />
-										</DropdownMenuItem>
-										<DropdownMenuSeparator />
-										{patient.critical ? (
-											<DropdownMenuItem onClick={handleCriticalRevert}>
-												<CircleAlert />
-												<Text uuid="clinical.medical_record.unmark_critical" />
-											</DropdownMenuItem>
-										) : (
-											<DropdownMenuItem
-												variant="destructive"
-												onClick={handleCritical}
-											>
-												<TriangleAlert />
-												<Text uuid="clinical.medical_record.mark_critical" />
-											</DropdownMenuItem>
-										)}
-									</DropdownMenuContent>
-								</DropdownMenu>
 								{checkPermission([
 									PERMISSIONS.MEDICAL_RECORD.PERMISSION_CREATE_MEDICAL_RECORD,
 								]) && (
@@ -298,6 +249,23 @@ const MedicalRecords = () => {
 					<FollowUpSummary
 						patient={patient}
 						onSaved={(updated) => setPatient(updated)}
+						actions={
+							<Button
+								type="button"
+								size="sm"
+								variant="outline"
+								onClick={
+									patient.critical ? handleCriticalRevert : handleCritical
+								}
+							>
+								<CircleAlert />
+								{patient.critical ? (
+									<Text uuid="clinical.medical_record.unmark_critical" />
+								) : (
+									<Text uuid="clinical.medical_record.mark_critical" />
+								)}
+							</Button>
+						}
 					/>
 				</div>
 			)}
@@ -321,27 +289,44 @@ const MedicalRecords = () => {
 								}
 							/>
 						</h2>
-						{canDelete && (
-							<Button
-								type="button"
-								size="sm"
-								variant="ghost"
-								className="text-muted-foreground"
-								onClick={() => {
-									setDeletedLoading(!showDeleted);
-									setShowDeleted((v) => !v);
-								}}
-							>
-								{showDeleted ? <Files /> : <ArchiveRestore />}
-								<Text
-									uuid={
-										showDeleted
-											? "clinical.medical_record.deleted.hide"
-											: "clinical.medical_record.deleted.show"
-									}
-								/>
-							</Button>
-						)}
+						<div className="flex flex-wrap items-center justify-end gap-1">
+							{latestPrescription && !showDeleted && (
+								<Button
+									type="button"
+									size="sm"
+									variant="ghost"
+									className="text-muted-foreground"
+									onClick={() => {
+										setSelectedRecord(null);
+										setShowPrescription(true);
+									}}
+								>
+									<Pill />
+									<Text uuid="clinical.medical_record.view_prescriptions" />
+								</Button>
+							)}
+							{canDelete && (
+								<Button
+									type="button"
+									size="sm"
+									variant="ghost"
+									className="text-muted-foreground"
+									onClick={() => {
+										setDeletedLoading(!showDeleted);
+										setShowDeleted((v) => !v);
+									}}
+								>
+									{showDeleted ? <Files /> : <ArchiveRestore />}
+									<Text
+										uuid={
+											showDeleted
+												? "clinical.medical_record.deleted.hide"
+												: "clinical.medical_record.deleted.show"
+										}
+									/>
+								</Button>
+							)}
+						</div>
 					</div>
 					{showDeleted ? (
 						<DataTable

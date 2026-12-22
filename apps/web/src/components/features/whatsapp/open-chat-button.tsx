@@ -1,5 +1,17 @@
-import { Button, Text } from "@pengi/ui";
-import { MessagesSquare } from "lucide-react";
+import {
+	Button,
+	DropdownMenu,
+	DropdownMenuContent,
+	DropdownMenuItem,
+	DropdownMenuTrigger,
+	Text,
+} from "@pengi/ui";
+import {
+	ChevronDown,
+	ExternalLink,
+	MessageCircle,
+	MessagesSquare,
+} from "lucide-react";
 import React from "react";
 import { useNavigate } from "react-router";
 import type { Patient } from "@/api/clinical-service";
@@ -11,12 +23,23 @@ import {
 	TemplateMessageDialog,
 } from "@/sections/whatsapp/template-message-dialog";
 
+interface OpenChatButtonProps {
+	patient: Patient;
+	/** Opens the patient's chat in WhatsApp itself (wa.me), outside the app. */
+	onOpenExternal: () => void;
+}
+
 /**
- * "Escribir por WhatsApp" on the patient's page. With a conversation in the
- * inbox (linked to the patient, or with their phone) it opens it; without one
- * it opens "Nuevo mensaje" with the patient already chosen.
+ * "WhatsApp" on the patient's page. Whoever can use the inbox chooses between
+ * it and WhatsApp itself; for everyone else it goes straight to WhatsApp.
+ * With a conversation in the inbox (linked to the patient, or with their
+ * phone) the inbox option opens it; without one it opens "Nuevo mensaje" with
+ * the patient already chosen.
  */
-export function OpenChatButton({ patient }: { patient: Patient }) {
+export function OpenChatButton({
+	patient,
+	onOpenExternal,
+}: OpenChatButtonProps) {
 	const navigate = useNavigate();
 	const { checkPermission } = usePermission();
 	const canUseInbox = checkPermission([
@@ -33,7 +56,7 @@ export function OpenChatButton({ patient }: { patient: Patient }) {
 	React.useEffect(() => {
 		if (!canUseInbox || !phone) return;
 		let cancelled = false;
-		// Silent: a plan without the inbox just hides the button.
+		// Silent: if the lookup fails, the option starts a new message.
 		getWhatsAppConversations({ search: phone, limit: 5 }).then((res) => {
 			if (cancelled) return;
 			const items = res.success ? (res.data.items ?? []) : [];
@@ -46,25 +69,50 @@ export function OpenChatButton({ patient }: { patient: Patient }) {
 		};
 	}, [canUseInbox, phone, patientId]);
 
+	if (!canUseInbox || !phone) {
+		return (
+			<Button variant="outline" onClick={onOpenExternal}>
+				<MessageCircle />
+				<Text uuid="clinical.medical_record.contact_ws" />
+			</Button>
+		);
+	}
+
 	// Ignore a lookup made for another patient; wait for this one's.
 	const lookup = found?.patientId === patientId ? found : null;
-	if (!canUseInbox || !phone || !lookup) return null;
-	const conversationId = lookup.conversationId;
+	const conversationId = lookup?.conversationId;
 
 	return (
 		<>
-			<Button
-				variant="outline"
-				onClick={() =>
-					conversationId
-						? navigate(`/whatsapp?c=${conversationId}`)
-						: setDialogOpen(true)
-				}
-			>
-				<MessagesSquare />
-				<Text uuid="whatsapp.patient.write" />
-			</Button>
-			{!conversationId && (
+			<DropdownMenu>
+				<DropdownMenuTrigger
+					render={
+						<Button variant="outline">
+							<MessageCircle />
+							<Text uuid="clinical.medical_record.contact_ws" />
+							<ChevronDown className="text-muted-foreground" />
+						</Button>
+					}
+				/>
+				<DropdownMenuContent align="end" className="w-60">
+					<DropdownMenuItem
+						disabled={!lookup}
+						onClick={() =>
+							conversationId
+								? navigate(`/whatsapp?c=${conversationId}`)
+								: setDialogOpen(true)
+						}
+					>
+						<MessagesSquare />
+						<Text uuid="whatsapp.patient.write" />
+					</DropdownMenuItem>
+					<DropdownMenuItem onClick={onOpenExternal}>
+						<ExternalLink />
+						<Text uuid="whatsapp.patient.open_external" />
+					</DropdownMenuItem>
+				</DropdownMenuContent>
+			</DropdownMenu>
+			{lookup && !conversationId && (
 				<TemplateMessageDialog
 					open={dialogOpen}
 					onOpenChange={setDialogOpen}
