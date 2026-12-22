@@ -103,6 +103,12 @@ jobs:
       - name: Verificar Compilación
         run: go build -v ./...
 
+      # Igual que en deploy.yml (sin CGO): deja compilado en la caché lo que el
+      # deploy de este mismo commit va a necesitar.
+      - name: Compilar como en producción
+        if: github.ref == 'refs/heads/main'
+        run: CGO_ENABLED=0 go build -o /dev/null cmd/main.go
+
       - name: Guardar caché de Go
         if: github.ref == 'refs/heads/main' || steps.go-cache.outputs.cache-matched-key == ''
         uses: actions/cache/save@v6

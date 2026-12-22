@@ -17,8 +17,8 @@ env:
   ORG: pengistudio
 
 jobs:
-  build-and-push:
-    name: Build & push images
+  build-api:
+    name: Build & push API
     runs-on: ubuntu-latest
     # Solo push a main: `branches` filtra por la rama origen, así que un PR desde
     # la rama `main` de un fork también dispararía este workflow
@@ -26,6 +26,82 @@ jobs:
     permissions:
       contents: read
       packages: write
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v7
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+
+      - name: Setup Go
+        id: setup-go
+        uses: actions/setup-go@v7
+        with:
+          go-version: "1.27.3"
+          cache: false
+
+      # La que guardó el CI de este mismo commit (ci-biome.yml)
+      - name: Restaurar caché de Go
+        uses: actions/cache/restore@v6
+        with:
+          path: |
+            ~/.cache/go-build
+            ~/go/pkg/mod
+          key: go-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ github.event.workflow_run.head_sha }}
+          restore-keys: go-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-
+
+      # Dentro de Docker se compilaría desde cero. Sin CGO, como en la imagen
+      # alpine del Dockerfile
+      - name: Compilar API
+        working-directory: apps/api
+        run: |
+          mkdir -p "$RUNNER_TEMP/api/app/i18n"
+          CGO_ENABLED=0 go build -o "$RUNNER_TEMP/api/app/main" cmd/main.go
+          cp -R i18n/messages "$RUNNER_TEMP/api/app/i18n/"
+
+      - name: Login to GitHub Container Registry
+        uses: docker/login-action@v4
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Set up Docker Buildx
+        uses: docker/setup-buildx-action@v4
+
+      # `build-contexts` reemplaza la etapa `builder` de Dockerfile.prod por lo ya
+      # compilado
+      - name: Build & push
+        uses: docker/build-push-action@v7
+        with:
+          context: apps/api
+          file: apps/api/Dockerfile.prod
+          build-contexts: |
+            builder=${{ runner.temp }}/api
+          push: true
+          tags: |
+            ghcr.io/${{ env.ORG }}/pengi-api:latest
+            ghcr.io/${{ env.ORG }}/pengi-api:${{ github.event.workflow_run.head_sha }}
+          cache-from: type=gha,scope=api
+          cache-to: type=gha,mode=max,scope=api
+
+  build-images:
+    name: Build & push ${{ matrix.name }}
+    runs-on: ubuntu-latest
+    # Solo push a main: `branches` filtra por la rama origen, así que un PR desde
+    # la rama `main` de un fork también dispararía este workflow
+    if: ${{ github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'push' }}
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        include:
+          - { name: web, context: . }
+          - { name: backoffice, context: . }
+          - { name: portal, context: . }
+          - { name: landing, context: apps/landing }
+          - { name: sri-xml-signer, context: apps/sri-xml-signer }
 
     steps:
       - name: Checkout
@@ -43,93 +119,29 @@ jobs:
       - name: Set up Docker Buildx
         uses: docker/setup-buildx-action@v4
 
-      - name: Build & push API
+      # Cada Dockerfile usa solo los build-args que declara con ARG
+      - name: Build & push
         uses: docker/build-push-action@v7
         with:
-          context: apps/api
-          file: apps/api/Dockerfile.prod
+          context: ${{ matrix.context }}
+          file: apps/${{ matrix.name }}/Dockerfile
           push: true
           tags: |
-            ghcr.io/${{ env.ORG }}/pengi-api:latest
-            ghcr.io/${{ env.ORG }}/pengi-api:${{ github.event.workflow_run.head_sha }}
-          cache-from: type=gha,scope=api
-          cache-to: type=gha,mode=max,scope=api
-
-      - name: Build & push Web
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: apps/web/Dockerfile
-          push: true
-          tags: |
-            ghcr.io/${{ env.ORG }}/pengi-web:latest
-            ghcr.io/${{ env.ORG }}/pengi-web:${{ github.event.workflow_run.head_sha }}
-          build-args: |
-            VITE_API_URL=${{ secrets.VITE_API_URL }}
-          cache-from: type=gha,scope=web
-          cache-to: type=gha,mode=max,scope=web
-
-      - name: Build & push Backoffice
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: apps/backoffice/Dockerfile
-          push: true
-          tags: |
-            ghcr.io/${{ env.ORG }}/pengi-backoffice:latest
-            ghcr.io/${{ env.ORG }}/pengi-backoffice:${{ github.event.workflow_run.head_sha }}
+            ghcr.io/${{ env.ORG }}/pengi-${{ matrix.name }}:latest
+            ghcr.io/${{ env.ORG }}/pengi-${{ matrix.name }}:${{ github.event.workflow_run.head_sha }}
           build-args: |
             VITE_API_URL=${{ secrets.VITE_API_URL }}
             VITE_APP_URL=${{ secrets.VITE_WEB_APP_URL }}
-          cache-from: type=gha,scope=backoffice
-          cache-to: type=gha,mode=max,scope=backoffice
-
-      - name: Build & push Portal
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: apps/portal/Dockerfile
-          push: true
-          tags: |
-            ghcr.io/${{ env.ORG }}/pengi-portal:latest
-            ghcr.io/${{ env.ORG }}/pengi-portal:${{ github.event.workflow_run.head_sha }}
-          build-args: |
-            VITE_API_URL=${{ secrets.VITE_API_URL }}
             VITE_TURNSTILE_SITE_KEY=${{ secrets.VITE_TURNSTILE_SITE_KEY }}
-          cache-from: type=gha,scope=portal
-          cache-to: type=gha,mode=max,scope=portal
-
-      - name: Build & push Landing
-        uses: docker/build-push-action@v7
-        with:
-          context: apps/landing
-          file: apps/landing/Dockerfile
-          push: true
-          tags: |
-            ghcr.io/${{ env.ORG }}/pengi-landing:latest
-            ghcr.io/${{ env.ORG }}/pengi-landing:${{ github.event.workflow_run.head_sha }}
-          build-args: |
             PUBLIC_APP_URL=${{ secrets.PUBLIC_APP_URL }}
             PUBLIC_API_URL=${{ secrets.VITE_API_URL }}
-          cache-from: type=gha,scope=landing
-          cache-to: type=gha,mode=max,scope=landing
-
-      - name: Build & push SRI XML Signer
-        uses: docker/build-push-action@v7
-        with:
-          context: apps/sri-xml-signer
-          file: apps/sri-xml-signer/Dockerfile
-          push: true
-          tags: |
-            ghcr.io/${{ env.ORG }}/pengi-sri-xml-signer:latest
-            ghcr.io/${{ env.ORG }}/pengi-sri-xml-signer:${{ github.event.workflow_run.head_sha }}
-          cache-from: type=gha,scope=sri-xml-signer
-          cache-to: type=gha,mode=max,scope=sri-xml-signer
+          cache-from: type=gha,scope=${{ matrix.name }}
+          cache-to: type=gha,mode=max,scope=${{ matrix.name }}
 
   deploy:
     name: Deploy to Droplet
     runs-on: ubuntu-latest
-    needs: build-and-push
+    needs: [build-api, build-images]
 
     steps:
       - name: SSH & deploy
