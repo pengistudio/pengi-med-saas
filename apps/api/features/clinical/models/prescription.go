@@ -10,7 +10,7 @@ type Prescription struct {
 	gorm.Model
 	Content         string                `json:"content"`
 	Indications     string                `json:"indications"`
-	MedicalRecordID uint                  `json:"medical_record_id"`
+	MedicalRecordID uint                  `json:"medical_record_id" gorm:"index:idx_prescriptions_medical_record_id"`
 	Items           []PrescriptionItem    `json:"items" gorm:"foreignKey:PrescriptionID;constraint:OnDelete:CASCADE;"`
 	DoctorID        *uint                 `json:"doctor_id" gorm:"index"` // set from the record, never from the client
 	Doctor          *doctor_models.Doctor `json:"doctor,omitempty" gorm:"foreignKey:DoctorID"`
@@ -19,7 +19,7 @@ type Prescription struct {
 
 type PrescriptionItem struct {
 	gorm.Model
-	PrescriptionID uint   `json:"prescription_id"`
+	PrescriptionID uint   `json:"prescription_id" gorm:"index:idx_prescription_items_prescription_id"`
 	Medication     string `json:"medication"` // e.g. "Amoxicilina 500mg"
 	Dose           string `json:"dose"`       // e.g. "1 tableta"
 	Frequency      string `json:"frequency"`  // e.g. "cada 8 horas"

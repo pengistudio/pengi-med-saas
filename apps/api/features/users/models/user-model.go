@@ -56,11 +56,11 @@ func (RecoveryCode) TableName() string { return "user_recovery_codes" }
 
 type Environment struct {
 	gorm.Model
-	UserID    uint   `json:"user_id"`
+	UserID    uint   `json:"user_id" gorm:"index:idx_environments_user_company,priority:1"`
 	Name      string `json:"name"`
 	RoleID    uint
 	Role      Role `json:"role"`
-	CompanyID uint `json:"company_id"`
+	CompanyID uint `json:"company_id" gorm:"index:idx_environments_user_company,priority:2;index:idx_environments_company_id"`
 }
 
 type Role struct {

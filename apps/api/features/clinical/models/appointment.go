@@ -29,10 +29,10 @@ func IsClosedStatus(status string) bool {
 
 type Appointment struct {
 	gorm.Model
-	TenantID      uint                  `json:"tenant_id"`
-	PatientID     uint                  `json:"patient_id"`
+	TenantID      uint                  `json:"tenant_id" gorm:"index:idx_appointments_tenant_date,priority:1,where:deleted_at IS NULL"`
+	PatientID     uint                  `json:"patient_id" gorm:"index:idx_appointments_patient_date,priority:1,where:deleted_at IS NULL"`
 	Title         string                `json:"title"`
-	Date          time.Time             `json:"date"`
+	Date          time.Time             `json:"date" gorm:"index:idx_appointments_tenant_date,priority:2;index:idx_appointments_patient_date,priority:2"`
 	StartTime     string                `json:"start_time"`
 	EndTime       string                `json:"end_time"`
 	Location      string                `json:"location,omitempty"`

@@ -10,8 +10,8 @@ import (
 
 type Patient struct {
 	gorm.Model
-	TenantID uint   `json:"tenant_id"`
-	Document string `json:"document"`
+	TenantID uint   `json:"tenant_id" gorm:"index:idx_patients_tenant_document,priority:1,where:deleted_at IS NULL"`
+	Document string `json:"document" gorm:"index:idx_patients_tenant_document,priority:2"`
 	Phone    string `json:"phone"`
 	// WhatsAppOptIn: the patient agreed to receive WhatsApp reminders (Meta
 	// requires opt-in). Reminders only go to patients with it set; replying

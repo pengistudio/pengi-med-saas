@@ -1,17 +1,14 @@
 package subscription_middleware
 
 import (
+	"errors"
 	"net/http"
-	"pengi-med-saas/core/tenantdb"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/gorm"
 
 	"pengi-med-saas/core/envelope"
 	core_errors "pengi-med-saas/core/errors"
-	company_models "pengi-med-saas/features/companies/models"
-	company_services "pengi-med-saas/features/companies/services"
-	user_models "pengi-med-saas/features/users/models"
 )
 
 const ContextKeyAllowedPermissions = "allowed_permissions"
@@ -27,31 +24,15 @@ func SubscriptionMiddleware(db *gorm.DB) gin.HandlerFunc {
 			return
 		}
 
-		// 1. Find company by tenant_id
-		var company company_models.Company
-		if err := tenantdb.For(c, db).First(&company).Error; err != nil {
+		allowed, err := subscriptionPermissions(c, db)
+		if errors.Is(err, errNoCompany) {
 			envelope.Abort(c, envelope.ErrorResponse(http.StatusForbidden, "company.not_found", core_errors.ErrCompanyNotFound))
 			return
 		}
-
-		// 2. Find active subscription within grace period (3 days after expiry)
-		var subscription company_models.Subscription
-		err := company_services.ActiveSubscriptionQuery(db, company.ID).
-			Preload("Plan.Features.Permissions").
-			First(&subscription).Error
-
 		if err != nil {
 			// E-BO-007 on a 403 is what the web app reads as "subscription expired".
 			envelope.Abort(c, envelope.ErrorResponse(http.StatusForbidden, "subscription.error.inactive", core_errors.ErrBackofficeSubscriptionNotFound))
 			return
-		}
-
-		// 3. Collect allowed permission IDs from plan features into a set
-		allowed := make(map[string]bool)
-		for _, feature := range subscription.Plan.Features {
-			for _, perm := range feature.Permissions {
-				allowed[perm.ID] = true
-			}
 		}
 
 		c.Set(ContextKeyAllowedPermissions, allowed)
@@ -156,25 +137,17 @@ func HasPermission(c *gin.Context, db *gorm.DB, permissionID string) bool {
 // Must run after AuthMiddleware and TenantMiddleware.
 func EffectivePermissions(c *gin.Context, db *gorm.DB) map[string]bool {
 	effective := map[string]bool{}
-	var company company_models.Company
-	if err := tenantdb.For(c, db).First(&company).Error; err != nil {
-		return effective
-	}
-	var subscription company_models.Subscription
-	if err := company_services.ActiveSubscriptionQuery(db, company.ID).
-		Preload("Plan.Features.Permissions").
-		First(&subscription).Error; err != nil {
+	planPerms, err := subscriptionPermissions(c, db)
+	if err != nil {
 		return effective
 	}
 	rolePerms, ok := callerRolePermissions(c, db)
 	if !ok {
 		return effective
 	}
-	for _, feature := range subscription.Plan.Features {
-		for _, perm := range feature.Permissions {
-			if rolePerms[perm.ID] {
-				effective[perm.ID] = true
-			}
+	for id := range planPerms {
+		if rolePerms[id] {
+			effective[id] = true
 		}
 	}
 	return effective
@@ -182,17 +155,24 @@ func EffectivePermissions(c *gin.Context, db *gorm.DB) map[string]bool {
 
 // callerRolePermissions returns the permission IDs of the caller's role in the
 // tenant's company. TenantMiddleware already verified the caller holds this
-// Environment; false means it is missing.
+// Environment; false means it is missing. A successful lookup is kept in c, so
+// further checks in the same request don't repeat it; the map is shared, don't
+// modify it.
 func callerRolePermissions(c *gin.Context, db *gorm.DB) (map[string]bool, bool) {
 	environmentID := c.GetUint("environment_id")
-	var env user_models.Environment
-	if environmentID == 0 || db.Preload("Role.Permissions").First(&env, environmentID).Error != nil {
+	if environmentID == 0 {
 		return nil, false
 	}
-	perms := make(map[string]bool, len(env.Role.Permissions))
-	for _, perm := range env.Role.Permissions {
-		perms[perm.ID] = true
+	if val, ok := c.Get(contextKeyRolePermissions); ok {
+		if memo, ok := val.(rolePermissions); ok && memo.environmentID == environmentID {
+			return memo.permissions, true
+		}
 	}
+	perms, err := environmentPermissions(db, environmentID)
+	if err != nil {
+		return nil, false
+	}
+	c.Set(contextKeyRolePermissions, rolePermissions{environmentID: environmentID, permissions: perms})
 	return perms, true
 }
 

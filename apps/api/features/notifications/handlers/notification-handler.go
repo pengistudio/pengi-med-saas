@@ -57,7 +57,8 @@ func (h *NotificationHandler) ListNotifications(c *gin.Context) envelope.Respons
 	baseQuery := tenantdb.For(c, h.db).
 		Model(&notifications_models.Notification{}).
 		Where("user_id = ?", userID)
-	if c.Query("unread") == "true" {
+	onlyUnread := c.Query("unread") == "true"
+	if onlyUnread {
 		baseQuery = baseQuery.Where("read_at IS NULL")
 	}
 
@@ -67,13 +68,15 @@ func (h *NotificationHandler) ListNotifications(c *gin.Context) envelope.Respons
 		return envelope.ErrorResponse(http.StatusInternalServerError, "notification.error.fetch_failed", core_errors.ErrNotificationFetchError)
 	}
 
-	var unreadCount int64
-	unreadQuery := tenantdb.For(c, h.db).
-		Model(&notifications_models.Notification{}).
-		Where("user_id = ? AND read_at IS NULL", userID)
-	if err := unreadQuery.Count(&unreadCount).Error; err != nil {
-		h.logger.Error("failed to count unread notifications", zap.Error(err))
-		return envelope.ErrorResponse(http.StatusInternalServerError, "notification.error.fetch_failed", core_errors.ErrNotificationFetchError)
+	unreadCount := total // with unread=true both count the same rows
+	if !onlyUnread {
+		if err := tenantdb.For(c, h.db).
+			Model(&notifications_models.Notification{}).
+			Where("user_id = ? AND read_at IS NULL", userID).
+			Count(&unreadCount).Error; err != nil {
+			h.logger.Error("failed to count unread notifications", zap.Error(err))
+			return envelope.ErrorResponse(http.StatusInternalServerError, "notification.error.fetch_failed", core_errors.ErrNotificationFetchError)
+		}
 	}
 
 	var notifications []notifications_models.Notification

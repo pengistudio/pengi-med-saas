@@ -1,8 +1,10 @@
 package company_handlers
 
 import (
+	"fmt"
 	"net/http"
 	"pengi-med-saas/core/tenantdb"
+	"strings"
 	"time"
 
 	"pengi-med-saas/core/envelope"
@@ -119,6 +121,119 @@ func patientDisplayName(p clinical_models.Patient) string {
 	return p.FirstName + " " + p.LastName
 }
 
+type patientCounts struct {
+	Total        int64
+	NewThisMonth int64
+	Critical     int64
+}
+
+// countPatients counts the tenant's patients in one query. Patients imported
+// from a file are not new to the clinic.
+func countPatients(db *gorm.DB, monthStart time.Time) (patientCounts, error) {
+	var counts patientCounts
+	err := db.Model(&clinical_models.Patient{}).
+		Select("COUNT(*) AS total, "+
+			"COUNT(CASE WHEN created_at >= ? AND import_id IS NULL THEN 1 END) AS new_this_month, "+
+			"COUNT(CASE WHEN critical = ? THEN 1 END) AS critical", monthStart, true).
+		Scan(&counts).Error
+	return counts, err
+}
+
+type appointmentCounts struct {
+	Today              int64
+	Yesterday          int64
+	MonthCompleted     int64
+	PrevMonthCompleted int64
+}
+
+// countAppointments counts, in one query, the appointments of today and
+// yesterday (any status) and the completed ones of this and last month, with
+// days and months in now's location. Yesterday is never before last month.
+func countAppointments(db *gorm.DB, now time.Time) (appointmentCounts, error) {
+	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
+	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location())
+	prevMonthStart := monthStart.AddDate(0, -1, 0)
+
+	var counts appointmentCounts
+	err := db.Model(&clinical_models.Appointment{}).
+		Select("COUNT(CASE WHEN date >= ? AND date < ? THEN 1 END) AS today, "+
+			"COUNT(CASE WHEN date >= ? AND date < ? THEN 1 END) AS yesterday, "+
+			"COUNT(CASE WHEN status = 'completed' AND date >= ? THEN 1 END) AS month_completed, "+
+			"COUNT(CASE WHEN status = 'completed' AND date < ? THEN 1 END) AS prev_month_completed",
+			todayStart, todayStart.Add(24*time.Hour),
+			todayStart.AddDate(0, 0, -1), todayStart,
+			monthStart, monthStart).
+		Where("date >= ?", prevMonthStart).
+		Scan(&counts).Error
+	return counts, err
+}
+
+// weekStart is the Monday 00:00 of now's week.
+func weekStart(now time.Time) time.Time {
+	offset := (int(now.Weekday()) + 6) % 7 // Monday = 0
+	return time.Date(now.Year(), now.Month(), now.Day()-offset, 0, 0, 0, 0, now.Location())
+}
+
+// currentWeek returns the seven days (Mon-Sun) of now's week, with no counts.
+func currentWeek(now time.Time) []WeekDayStat {
+	start := weekStart(now)
+	week := make([]WeekDayStat, 7)
+	for i := range week {
+		week[i].Date = start.AddDate(0, 0, i).Format("2006-01-02")
+	}
+	return week
+}
+
+// countWeekAppointments fills week (from currentWeek) in one query. The day
+// limits are bound as instants because DATE(date) would use the database
+// session's timezone instead of now's.
+func countWeekAppointments(db *gorm.DB, now time.Time, week []WeekDayStat) error {
+	start := weekStart(now)
+	var dayCase strings.Builder
+	dayCase.WriteString("CASE")
+	dayEnds := make([]any, len(week))
+	for i := range week {
+		fmt.Fprintf(&dayCase, " WHEN date < ? THEN %d", i)
+		dayEnds[i] = start.AddDate(0, 0, i+1)
+	}
+	dayCase.WriteString(" END AS week_day, COUNT(*) AS total")
+
+	var rows []struct {
+		WeekDay int
+		Total   int64
+	}
+	if err := db.Model(&clinical_models.Appointment{}).
+		Select(dayCase.String(), dayEnds...).
+		Where("date >= ? AND date < ?", start, start.AddDate(0, 0, len(week))).
+		Group("week_day").
+		Scan(&rows).Error; err != nil {
+		return err
+	}
+	for _, r := range rows {
+		week[r.WeekDay].Count = r.Total
+	}
+	return nil
+}
+
+// patientNames returns the display name of each draft's patient by ID.
+// Deleted patients are absent; so is everyone if the query fails.
+func patientNames(db *gorm.DB, drafts []clinical_models.MedicalRecordDraft) map[uint]string {
+	if len(drafts) == 0 {
+		return nil
+	}
+	ids := make([]uint, len(drafts))
+	for i, d := range drafts {
+		ids[i] = d.PatientID
+	}
+	var patients []clinical_models.Patient
+	db.Where("id IN ?", ids).Find(&patients)
+	names := make(map[uint]string, len(patients))
+	for _, p := range patients {
+		names[p.ID] = patientDisplayName(p)
+	}
+	return names
+}
+
 // GetDashboardStats returns aggregated statistics for the dashboard.
 func (h *DashboardHandler) GetDashboardStats(c *gin.Context) envelope.Response {
 	db := tenantdb.For(c, h.db)
@@ -126,9 +241,7 @@ func (h *DashboardHandler) GetDashboardStats(c *gin.Context) envelope.Response {
 	now := time.Now()
 	todayStart := time.Date(now.Year(), now.Month(), now.Day(), 0, 0, 0, 0, now.Location())
 	todayEnd := todayStart.Add(24 * time.Hour)
-	yesterdayStart := todayStart.AddDate(0, 0, -1)
 	monthStart := time.Date(now.Year(), now.Month(), 1, 0, 0, 0, 0, now.Location())
-	prevMonthStart := monthStart.AddDate(0, -1, 0)
 
 	// Each section is filled only when the caller could read that data on its
 	// own screen: the permission must be in both the active plan and the role
@@ -140,80 +253,37 @@ func (h *DashboardHandler) GetDashboardStats(c *gin.Context) envelope.Response {
 	canBilling := perms[dashboardPermBilling]
 	canKanban := perms[dashboardPermKanban]
 
-	var totalPatients, newPatientsThisMonth int64
+	// 1. Patients. The patient list already shows the critical flag to
+	// READ_PATIENT, so the same permission opens it here.
+	var patients patientCounts
 	if canPatients {
-		// 1. Total patients
-		if err := db.Model(&clinical_models.Patient{}).Count(&totalPatients).Error; err != nil {
+		var err error
+		if patients, err = countPatients(db, monthStart); err != nil {
 			h.logger.Error("Dashboard: failed to count patients", zap.Error(err))
 			return envelope.ErrorResponse(http.StatusInternalServerError, "error.internal", core_errors.ErrInternal)
 		}
-		// Patients imported from a file are not new to the clinic (best-effort).
-		db.Model(&clinical_models.Patient{}).
-			Where("created_at >= ? AND import_id IS NULL", monthStart).
-			Count(&newPatientsThisMonth)
 	}
 
-	// 2. Critical patients: the patient list already shows the flag to
-	// READ_PATIENT, so the same permission opens it here.
-	var criticalPatients int64
-	if canPatients {
-		if err := db.Model(&clinical_models.Patient{}).Where("critical = ?", true).Count(&criticalPatients).Error; err != nil {
-			h.logger.Error("Dashboard: failed to count critical patients", zap.Error(err))
-			return envelope.ErrorResponse(http.StatusInternalServerError, "error.internal", core_errors.ErrInternal)
-		}
-	}
-
-	var todayAppointments, monthlyCompleted, prevMonthCompleted, yesterdayAppointments int64
+	// 2. Appointments: today, yesterday, and completed this and last month
+	var appointments appointmentCounts
 	if canAppointments {
-		// 3. Today's appointments
-		if err := db.Model(&clinical_models.Appointment{}).
-			Where("date >= ? AND date < ?", todayStart, todayEnd).
-			Count(&todayAppointments).Error; err != nil {
-			h.logger.Error("Dashboard: failed to count today appointments", zap.Error(err))
+		var err error
+		if appointments, err = countAppointments(db, now); err != nil {
+			h.logger.Error("Dashboard: failed to count appointments", zap.Error(err))
 			return envelope.ErrorResponse(http.StatusInternalServerError, "error.internal", core_errors.ErrInternal)
-		}
-
-		// 4. Monthly completed appointments
-		if err := db.Model(&clinical_models.Appointment{}).
-			Where("status = ? AND date >= ?", "completed", monthStart).
-			Count(&monthlyCompleted).Error; err != nil {
-			h.logger.Error("Dashboard: failed to count monthly completed", zap.Error(err))
-			return envelope.ErrorResponse(http.StatusInternalServerError, "error.internal", core_errors.ErrInternal)
-		}
-
-		// 4b. Delta queries (best-effort — don't fail the whole response on error)
-		db.Model(&clinical_models.Appointment{}).
-			Where("status = ? AND date >= ? AND date < ?", "completed", prevMonthStart, monthStart).
-			Count(&prevMonthCompleted)
-		db.Model(&clinical_models.Appointment{}).
-			Where("date >= ? AND date < ?", yesterdayStart, todayStart).
-			Count(&yesterdayAppointments)
-	}
-
-	// 5. Weekly appointments (current week Mon-Sun)
-	weekday := now.Weekday()
-	offset := (int(weekday) + 6) % 7 // Monday = 0
-	weekStart := time.Date(now.Year(), now.Month(), now.Day()-offset, 0, 0, 0, 0, now.Location())
-
-	weeklyStats := make([]WeekDayStat, 7)
-	for i := 0; i < 7; i++ {
-		day := weekStart.AddDate(0, 0, i)
-		dayEnd := day.Add(24 * time.Hour)
-
-		var count int64
-		if canAppointments {
-			db.Model(&clinical_models.Appointment{}).
-				Where("date >= ? AND date < ?", day, dayEnd).
-				Count(&count)
-		}
-
-		weeklyStats[i] = WeekDayStat{
-			Date:  day.Format("2006-01-02"),
-			Count: count,
 		}
 	}
 
-	// 6. Today's agenda: every appointment of the day but cancelled ones, so
+	// 3. Weekly appointments (current week Mon-Sun), best-effort: the days
+	// stay at zero if the query fails.
+	weeklyStats := currentWeek(now)
+	if canAppointments {
+		if err := countWeekAppointments(db, now, weeklyStats); err != nil {
+			h.logger.Warn("Dashboard: failed to count weekly appointments", zap.Error(err))
+		}
+	}
+
+	// 4. Today's agenda: every appointment of the day but cancelled ones, so
 	// the timeline shows who already came and who is next.
 	var agendaRaw []clinical_models.Appointment
 	if canAppointments {
@@ -237,7 +307,7 @@ func (h *DashboardHandler) GetDashboardStats(c *gin.Context) envelope.Response {
 		})
 	}
 
-	// 6b. Needs attention (best-effort, like the deltas above).
+	// 5. Needs attention (best-effort).
 	var criticalRaw []clinical_models.Patient
 	if canPatients {
 		db.Where("critical = ?", true).Order("updated_at DESC").Limit(dashboardListLimit).Find(&criticalRaw)
@@ -256,14 +326,15 @@ func (h *DashboardHandler) GetDashboardStats(c *gin.Context) envelope.Response {
 
 		var draftsRaw []clinical_models.MedicalRecordDraft
 		db.Where("user_id = ?", userID).Order("updated_at DESC").Limit(dashboardListLimit).Find(&draftsRaw)
+		names := patientNames(db, draftsRaw)
 		for _, d := range draftsRaw {
-			var patient clinical_models.Patient
-			if err := db.First(&patient, d.PatientID).Error; err != nil {
+			name, ok := names[d.PatientID]
+			if !ok { // the patient was deleted
 				continue
 			}
 			pendingDrafts = append(pendingDrafts, DashboardDraft{
 				PatientID:   d.PatientID,
-				PatientName: patientDisplayName(patient),
+				PatientName: name,
 				UpdatedAt:   d.UpdatedAt,
 			})
 		}
@@ -290,7 +361,7 @@ func (h *DashboardHandler) GetDashboardStats(c *gin.Context) envelope.Response {
 		openTasks = append(openTasks, DashboardTask{ID: t.ID, Title: t.Title, Status: t.Status, DueDate: t.DueDate})
 	}
 
-	// 7. Subscription + enabled features for this tenant's company
+	// 6. Subscription + enabled features for this tenant's company
 	var subscriptionInfo *DashboardSubscriptionInfo
 	var company company_models.Company
 	if err := tenantdb.For(c, h.db).First(&company).Error; err == nil {
@@ -339,13 +410,13 @@ func (h *DashboardHandler) GetDashboardStats(c *gin.Context) envelope.Response {
 	}
 
 	stats := DashboardStats{
-		TotalPatients:         totalPatients,
-		NewPatientsThisMonth:  newPatientsThisMonth,
-		CriticalPatients:      criticalPatients,
-		TodayAppointments:     todayAppointments,
-		YesterdayAppointments: yesterdayAppointments,
-		MonthlyCompleted:      monthlyCompleted,
-		PrevMonthCompleted:    prevMonthCompleted,
+		TotalPatients:         patients.Total,
+		NewPatientsThisMonth:  patients.NewThisMonth,
+		CriticalPatients:      patients.Critical,
+		TodayAppointments:     appointments.Today,
+		YesterdayAppointments: appointments.Yesterday,
+		MonthlyCompleted:      appointments.MonthCompleted,
+		PrevMonthCompleted:    appointments.PrevMonthCompleted,
 		WeeklyAppointments:    weeklyStats,
 		TodayAgenda:           agenda,
 		CriticalPatientList:   criticalList,

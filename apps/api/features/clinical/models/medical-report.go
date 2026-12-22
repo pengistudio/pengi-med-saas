@@ -59,7 +59,7 @@ type MedicalReportConsultationEntry struct {
 type MedicalReport struct {
 	gorm.Model
 	TenantID      uint                  `json:"tenant_id"`
-	PatientID     uint                  `json:"patient_id"`
+	PatientID     uint                  `json:"patient_id" gorm:"index:idx_medical_reports_patient_id"`
 	Patient       *Patient              `json:"patient,omitempty" gorm:"foreignKey:PatientID"`
 	Consultations datatypes.JSON        `json:"consultations" gorm:"type:jsonb;default:'[]'"`
 	Plan          string                `json:"plan"`

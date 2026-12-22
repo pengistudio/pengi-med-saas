@@ -42,7 +42,7 @@ func TestTenantMiddleware_MissingHeader(t *testing.T) {
 
 func TestTenantMiddleware_UnknownSlug(t *testing.T) {
 	gin.SetMode(gin.TestMode)
-	db := testutils.SetupTestDB(t, &tenant_models.Tenant{})
+	db := testutils.SetupTestDB(t, &tenant_models.Tenant{}, &company_models.Company{}, &user_models.Environment{})
 
 	middleware := TenantMiddleware(db)
 
@@ -220,5 +220,55 @@ func TestTenantMiddleware_RejectsUnauthenticatedRequest(t *testing.T) {
 
 	if !c.IsAborted() || w.Code != 401 {
 		t.Fatalf("aborted=%v code=%d, want aborted with 401", c.IsAborted(), w.Code)
+	}
+}
+
+func TestTenantMiddleware_UnknownSlugIsNotFoundEvenUnauthenticated(t *testing.T) {
+	f := newMembershipFixture(t)
+	w := httptest.NewRecorder()
+	c, _ := gin.CreateTestContext(w)
+	c.Request = httptest.NewRequest("GET", "/test", nil)
+	c.Request.Header.Set("X-Tenant-Slug", "unknown")
+
+	TenantMiddleware(f.db)(c)
+
+	if !c.IsAborted() || w.Code != 404 || errorCode(t, w.Body.Bytes()) != "E-TEN-001" {
+		t.Fatalf("aborted=%v code=%d body=%s", c.IsAborted(), w.Code, w.Body.String())
+	}
+}
+
+// A clinic with several companies: the user's membership is found in whichever
+// one it is, and the companies without it don't hide it.
+func TestTenantMiddleware_FindsMembershipInTheTenantsSecondCompany(t *testing.T) {
+	f := newMembershipFixture(t)
+	second := company_models.Company{LegalName: "Second", TradeName: "Second", PlanCode: "basic", TenantID: f.own.ID}
+	if err := f.db.Create(&second).Error; err != nil {
+		t.Fatalf("create company: %v", err)
+	}
+	if err := f.db.Model(&f.environment).Update("company_id", second.ID).Error; err != nil {
+		t.Fatalf("move environment: %v", err)
+	}
+
+	c, w := f.request("own-clinic")
+
+	if c.IsAborted() || c.GetUint("company_id") != second.ID || c.GetUint("environment_id") != f.environment.ID {
+		t.Fatalf("aborted=%v code=%d company=%d environment=%d", c.IsAborted(), w.Code, c.GetUint("company_id"), c.GetUint("environment_id"))
+	}
+}
+
+// Several roles in one clinic: the oldest environment wins, on every request.
+func TestTenantMiddleware_OldestEnvironmentWins(t *testing.T) {
+	f := newMembershipFixture(t)
+	newer := user_models.Environment{UserID: uint(f.userID), Name: "Newer", RoleID: f.environment.RoleID, CompanyID: f.ownCompany.ID}
+	if err := f.db.Create(&newer).Error; err != nil {
+		t.Fatalf("create environment: %v", err)
+	}
+	// Rewrites the older row, which moves it after the newer one on Postgres.
+	if err := f.db.Model(&f.environment).Update("name", "Renamed").Error; err != nil {
+		t.Fatalf("rename environment: %v", err)
+	}
+
+	if c, _ := f.request("own-clinic"); c.GetUint("environment_id") != f.environment.ID {
+		t.Fatalf("environment_id = %d, want the oldest, %d", c.GetUint("environment_id"), f.environment.ID)
 	}
 }
