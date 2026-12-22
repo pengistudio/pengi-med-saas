@@ -12,6 +12,7 @@ import { Link, useNavigate, useSearchParams } from "react-router";
 import z from "zod";
 import { userLogin } from "@/api/auth-service";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
+import { usePasskeyAutofill } from "@/hooks/use-passkey-autofill";
 import { LANDING_URL } from "@/lib/constants";
 import { markPasskeyOfferPending } from "@/lib/passkey-offer-storage";
 import { useTokenStore } from "@/store/token-store";
@@ -30,10 +31,17 @@ const formSchema = z.object({
 		.regex(/^\S+$/, { message: "form.validation.no_spaces" }),
 });
 
+const WRONG_CREDENTIALS = "E-AUTH-003";
+const EMAIL_NOT_VERIFIED = "E-AUTH-011";
+/** No answer from the API (e.g. offline), so its message isn't translated. */
+const NO_API_ANSWER = "UNKNOWN";
+
 const LoginForm = () => {
 	const { textGet } = useText();
 	const [load, setLoad] = React.useState(false);
 	const [emailNotVerified, setEmailNotVerified] = React.useState(false);
+	const [loginError, setLoginError] = React.useState<string>();
+	const passwordRef = React.useRef<HTMLDivElement>(null);
 	const [capsLock, setCapsLock] = React.useState(false);
 	const { setToken } = useTokenStore();
 	const navigate = useNavigate();
@@ -41,12 +49,19 @@ const LoginForm = () => {
 	const intent = searchParams.get("intent");
 	// Only in memory: a reload or "back" returns to the password step.
 	const [mfaToken, setMfaToken] = React.useState<string>();
+	const [passkeyPrompt, setPasskeyPrompt] = React.useState(false);
+	// Stays on until the next page replaces this one.
+	const [signedIn, setSignedIn] = React.useState(false);
+	const { signingIn } = usePasskeyAutofill({
+		enabled: !mfaToken && !passkeyPrompt && !signedIn,
+		onSuccess: (session) => finishLogin(session, "passkey"),
+	});
 
 	if (mfaToken) {
 		return (
 			<TwoFactorStep
 				mfaToken={mfaToken}
-				onSuccess={(session) => finishLogin(session)}
+				onSuccess={(session) => finishLogin(session, "two_factor")}
 				onBack={() => setMfaToken(undefined)}
 			/>
 		);
@@ -90,16 +105,21 @@ const LoginForm = () => {
 							</AlertDescription>
 						</Alert>
 					)}
+					{loginError && (
+						<Alert variant="destructive">
+							<AlertDescription>{loginError}</AlertDescription>
+						</Alert>
+					)}
 					<div className="space-y-4">
 						<FormInput
 							field={field}
 							name="user_name"
 							type="text"
 							label={textGet("login.username")}
-							autoComplete="username"
+							autoComplete="username webauthn"
 							autoFocus
 						/>
-						<div className="relative">
+						<div ref={passwordRef} className="relative">
 							<FormPasswordInput
 								field={field}
 								name="password"
@@ -116,15 +136,27 @@ const LoginForm = () => {
 							</Link>
 						</div>
 					</div>
-					<Button type="submit" size="lg" className="w-full" disabled={load}>
-						{load && <Spinner />}
-						<Text uuid="login.login_button" />
-					</Button>
-					<PasskeyLoginButton
-						onSuccess={(session) => finishLogin(session, false)}
-						disabled={load}
-					/>
-					<p className="text-sm text-muted-foreground text-center">
+					<div className="space-y-3">
+						<Button
+							type="submit"
+							size="lg"
+							className="h-11 w-full"
+							disabled={load || signingIn}
+							// Enter clicks it too, and unlike onSubmit it also runs when the
+							// fields are invalid.
+							onClick={clearErrors}
+						>
+							{load && <Spinner />}
+							<Text uuid="login.login_button" />
+						</Button>
+						<PasskeyLoginButton
+							onSuccess={(session) => finishLogin(session, "passkey")}
+							loading={passkeyPrompt}
+							onLoadingChange={setPasskeyPrompt}
+							disabled={load || signingIn}
+						/>
+					</div>
+					<p className="pt-2 text-sm text-muted-foreground text-center">
 						<Text uuid="login.no_account" />{" "}
 						<a
 							href={`${LANDING_URL}/#contact`}
@@ -142,14 +174,28 @@ const LoginForm = () => {
 		setCapsLock(e.getModifierState("CapsLock"));
 	}
 
+	function clearErrors() {
+		setEmailNotVerified(false);
+		setLoginError(undefined);
+	}
+
 	async function onSubmit(values: z.infer<typeof formSchema>) {
 		setLoad(true);
-		setEmailNotVerified(false);
 		const response = await userLogin(values);
 		setLoad(false);
 		if (!response.success) {
-			if (response.data?.error_code === "E-AUTH-011") {
+			const code = response.data?.error_code;
+			if (code === EMAIL_NOT_VERIFIED) {
 				setEmailNotVerified(true);
+				return;
+			}
+			setLoginError(
+				code === NO_API_ANSWER
+					? textGet("login.connection_error")
+					: response.message,
+			);
+			if (code === WRONG_CREDENTIALS) {
+				passwordRef.current?.querySelector("input")?.focus();
 			}
 			return;
 		}
@@ -157,16 +203,22 @@ const LoginForm = () => {
 			setMfaToken(response.data.mfa_token);
 			return;
 		}
-		finishLogin(response.data);
+		finishLogin(response.data, "password");
 	}
 
 	/**
-	 * Same for a plain login and one that passed the second factor (both are
-	 * password logins and get the passkey offer on the first screen).
+	 * Same for every way to sign in. The ones that used the password get the
+	 * passkey offer on the first screen.
 	 */
-	function finishLogin(session: LoginResponse, withPassword = true) {
+	function finishLogin(
+		session: LoginResponse,
+		method: "password" | "two_factor" | "passkey",
+	) {
+		setSignedIn(true);
 		setMfaToken(undefined);
-		if (withPassword) markPasskeyOfferPending(session.user_id);
+		if (method !== "passkey") {
+			markPasskeyOfferPending(session.user_id, method === "two_factor");
+		}
 		setToken(session.token);
 		if (intent === "new_company") {
 			navigate("/companies/new");

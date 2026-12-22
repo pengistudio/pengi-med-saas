@@ -26,6 +26,7 @@ vi.mock("@/store/token-store", () => ({
 	useTokenStore: () => ({ setToken }),
 }));
 
+import { takePasskeyOfferPending } from "@/lib/passkey-offer-storage";
 import LoginForm from "@/sections/forms/login/login-form";
 
 const MFA_TOKEN = "mfa-token-never-stored";
@@ -85,6 +86,7 @@ describe("LoginForm with two-factor authentication", () => {
 			"/login/environments?exchange_token=ex-1",
 		);
 		expect(userLoginTwoFactor).not.toHaveBeenCalled();
+		expect(takePasskeyOfferPending()).toEqual({ userId: 7, twoFactor: false });
 	});
 
 	it("asks for the code, then finishes the login like a plain one", async () => {
@@ -118,6 +120,8 @@ describe("LoginForm with two-factor authentication", () => {
 			"/login/environments?exchange_token=ex-1",
 		);
 		expect(storedAnywhere(MFA_TOKEN)).toBe(false);
+		// The passkey offer can say it also spares the code.
+		expect(takePasskeyOfferPending()).toEqual({ userId: 7, twoFactor: true });
 	});
 
 	it("accepts a recovery code", async () => {

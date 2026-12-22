@@ -72,7 +72,12 @@ const ForgotPasswordForm = () => {
 						autoComplete="username"
 						autoFocus
 					/>
-					<Button type="submit" size="lg" className="w-full" disabled={loading}>
+					<Button
+						type="submit"
+						size="lg"
+						className="h-11 w-full"
+						disabled={loading}
+					>
 						{loading && <Spinner />}
 						<Text uuid="forgot_password.submit" />
 					</Button>

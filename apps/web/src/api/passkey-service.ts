@@ -92,13 +92,14 @@ export const deletePasskey = async (
 		notifyError: true,
 	});
 
-export const beginPasskeyLogin = async (): Promise<
-	ServiceResponse<PasskeyLoginBegin>
-> =>
+/** `notifyError: false` for the autofill, which starts on its own. */
+export const beginPasskeyLogin = async (
+	notifyError = true,
+): Promise<ServiceResponse<PasskeyLoginBegin>> =>
 	loginService.post<PasskeyLoginBegin>(
 		"/auth/passkey/begin",
 		{},
-		{ notifyError: true },
+		{ notifyError },
 	);
 
 /**
@@ -112,5 +113,5 @@ export const loginWithPasskey = async (
 	loginService.post<LoginResponse>(
 		"/auth/passkey/login",
 		{ challenge_id: challengeId, credential },
-		{ withCredentials: true, notifySuccess: true, notifyError: true },
+		{ withCredentials: true, notifyError: true },
 	);

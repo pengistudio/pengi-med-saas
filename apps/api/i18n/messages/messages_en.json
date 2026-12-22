@@ -5956,6 +5956,14 @@
         "value": "Caps Lock is on."
     },
     {
+        "key": "login.connection_error",
+        "value": "Could not connect to the server. Check your connection and try again."
+    },
+    {
+        "key": "login.or",
+        "value": "or"
+    },
+    {
         "key": "login.no_account",
         "value": "Don't have an account yet?"
     },
@@ -16793,11 +16801,19 @@
     },
     {
         "key": "auth.passkey_offer.title",
-        "value": "Sign in faster with a passkey"
+        "value": "Sign in without typing your password"
     },
     {
         "key": "auth.passkey_offer.description",
-        "value": "Use your fingerprint, face or this device's lock instead of your password. It is faster and more secure."
+        "value": "Create a passkey to sign in with your fingerprint, your face or this device's PIN."
+    },
+    {
+        "key": "auth.passkey_offer.two_factor_note",
+        "value": "When you use it, you won't need the verification code either."
+    },
+    {
+        "key": "auth.passkey_offer.own_device_note",
+        "value": "Create it only on a device that no one else uses."
     },
     {
         "key": "auth.passkey_offer.reauth_description",

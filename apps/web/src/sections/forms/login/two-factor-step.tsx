@@ -97,7 +97,7 @@ export function TwoFactorStep({
 					<Button
 						type="submit"
 						size="lg"
-						className="w-full"
+						className="h-11 w-full"
 						disabled={load || code.length !== TOTP_LENGTH}
 					>
 						{load && <Spinner />}
@@ -126,7 +126,7 @@ export function TwoFactorStep({
 							<Button
 								type="submit"
 								size="lg"
-								className="w-full"
+								className="h-11 w-full"
 								disabled={load}
 							>
 								{load && <Spinner />}

@@ -104,7 +104,7 @@ const SignupForm = () => {
 					</CardDescription>
 				</CardHeader>
 				<CardFooter className="flex flex-col gap-4">
-					<Button className="w-full" onClick={() => navigate("/login")}>
+					<Button className="h-11 w-full" onClick={() => navigate("/login")}>
 						<Text uuid="signup.go_to_login" />
 					</Button>
 				</CardFooter>
@@ -195,7 +195,7 @@ const SignupForm = () => {
 							/>
 						</CardContent>
 						<CardFooter className="flex flex-col gap-4">
-							<Button type="submit" className="w-full" disabled={load}>
+							<Button type="submit" className="h-11 w-full" disabled={load}>
 								{load && <Spinner />}
 								<Text uuid="signup.email_step.continue" />
 							</Button>
@@ -242,7 +242,7 @@ const SignupForm = () => {
 							/>
 						</CardContent>
 						<CardFooter className="flex flex-col gap-4">
-							<Button type="submit" className="w-full" disabled={load}>
+							<Button type="submit" className="h-11 w-full" disabled={load}>
 								{load && <Spinner />}
 								<Text uuid="signup.existing_account.submit" />
 							</Button>
@@ -342,7 +342,7 @@ const SignupForm = () => {
 							/>
 						</CardContent>
 						<CardFooter className="flex flex-col gap-4">
-							<Button type="submit" className="w-full" disabled={load}>
+							<Button type="submit" className="h-11 w-full" disabled={load}>
 								{load && <Spinner />}
 								<Text uuid="signup.submit_button" />
 							</Button>

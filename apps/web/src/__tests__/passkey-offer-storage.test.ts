@@ -2,8 +2,11 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
 	clearLocalStorageKeepingOffer,
 	dismissPasskeyOffer,
+	hasSnoozedPasskeyOffer,
 	isPasskeyOfferDismissed,
+	markPasskeyOfferPending,
 	snoozePasskeyOffer,
+	takePasskeyOfferPending,
 } from "@/lib/passkey-offer-storage";
 
 const USER = 7;
@@ -35,6 +38,13 @@ describe("passkey offer snooze", () => {
 		expect(isPasskeyOfferDismissed(USER)).toBe(false);
 	});
 
+	it("remembers that it was snoozed after the snooze is over", () => {
+		expect(hasSnoozedPasskeyOffer(USER)).toBe(false);
+		snoozePasskeyOffer(USER);
+		vi.advanceTimersByTime(31 * DAY);
+		expect(hasSnoozedPasskeyOffer(USER)).toBe(true);
+	});
+
 	it("the third 'not now' stops it for good", () => {
 		for (let i = 0; i < 3; i++) {
 			snoozePasskeyOffer(USER);
@@ -64,5 +74,23 @@ describe("passkey offer snooze", () => {
 	it("ignores a corrupt snooze entry", () => {
 		localStorage.setItem(`passkey-offer:snooze:${USER}`, "{not json");
 		expect(isPasskeyOfferDismissed(USER)).toBe(false);
+	});
+});
+
+describe("pending passkey offer", () => {
+	beforeEach(() => sessionStorage.clear());
+
+	it("is taken once, with how the user signed in", () => {
+		markPasskeyOfferPending(USER, true);
+		expect(takePasskeyOfferPending()).toEqual({
+			userId: USER,
+			twoFactor: true,
+		});
+		expect(takePasskeyOfferPending()).toBeNull();
+	});
+
+	it.each(["7", "{not json", "null"])("ignores the mark %s", (raw) => {
+		sessionStorage.setItem("passkey-offer:pending", raw);
+		expect(takePasskeyOfferPending()).toBeNull();
 	});
 });

@@ -5956,6 +5956,14 @@
         "value": "Bloq Mayús está activado."
     },
     {
+        "key": "login.connection_error",
+        "value": "No se pudo conectar con el servidor. Revise su conexión e inténtelo de nuevo."
+    },
+    {
+        "key": "login.or",
+        "value": "o"
+    },
+    {
         "key": "login.no_account",
         "value": "¿Aún no tiene cuenta?"
     },
@@ -16793,11 +16801,19 @@
     },
     {
         "key": "auth.passkey_offer.title",
-        "value": "Inicie sesión más rápido con una llave de acceso"
+        "value": "Entre sin escribir su contraseña"
     },
     {
         "key": "auth.passkey_offer.description",
-        "value": "Use su huella, su rostro o el bloqueo de este dispositivo en lugar de la contraseña. Es más rápido y seguro."
+        "value": "Cree una llave de acceso para iniciar sesión con su huella, su rostro o el PIN de este dispositivo."
+    },
+    {
+        "key": "auth.passkey_offer.two_factor_note",
+        "value": "Al usarla, tampoco necesitará el código de verificación."
+    },
+    {
+        "key": "auth.passkey_offer.own_device_note",
+        "value": "Créela solo en un equipo que use únicamente usted."
     },
     {
         "key": "auth.passkey_offer.reauth_description",
