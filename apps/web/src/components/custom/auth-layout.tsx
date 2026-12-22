@@ -5,9 +5,17 @@ import { LANDING_URL, SUPPORT } from "@/lib/constants";
 import { generateWhatsAppLink } from "@/lib/utils";
 
 /**
+ * The photo is zoomed in on its two middle penguins. The flipper and tail of
+ * the one on their left would still show at the edge: fade them into the snow.
+ */
+const HIDE_NEIGHBOUR =
+	"radial-gradient(ellipse 6.9% 15.6% at 23.6% 56.5%, transparent 70%, black)";
+
+/**
  * Shell of the public auth pages (login, signup, reset password): brand and
  * language on top, the form in the middle, legal and help links at the
- * bottom, and the penguin photo on the right from md up.
+ * bottom, and the penguin photo on the right from md up. Its text fields are
+ * 44px high; the pages give their main buttons the same height (h-11).
  */
 const AuthLayout = ({ children }: { children: React.ReactNode }) => {
 	const { textGet } = useText();
@@ -34,7 +42,9 @@ const AuthLayout = ({ children }: { children: React.ReactNode }) => {
 					<SelectLanguage />
 				</header>
 				<div className="flex-1 flex justify-center items-center px-4 py-8">
-					<div className="w-full max-w-md">{children}</div>
+					<div className="w-full max-w-md **:data-[slot=input]:h-11 **:data-[slot=input-group]:h-11 **:data-[slot=input-group-control]:h-full **:data-[slot=input-group-addon]:h-full">
+						{children}
+					</div>
 				</div>
 				<footer className="flex flex-wrap justify-center gap-x-6 gap-y-2 p-6 text-sm text-muted-foreground">
 					{footerLinks.map((link) => (
@@ -51,11 +61,12 @@ const AuthLayout = ({ children }: { children: React.ReactNode }) => {
 				</footer>
 			</div>
 			<div className="md:block hidden sticky top-0 h-svh">
-				<div className="relative h-full overflow-hidden bg-primary">
+				<div className="relative h-full overflow-hidden bg-primary [container-type:size]">
 					<img
 						src={LoginImage}
 						alt=""
-						className="w-full h-full object-cover grayscale mix-blend-multiply"
+						className="absolute top-3/5 left-1/2 aspect-1440/1151 w-[max(200cqw,125.2cqh)] max-w-none -translate-x-[48.6%] -translate-y-3/5 grayscale mix-blend-multiply"
+						style={{ maskImage: HIDE_NEIGHBOUR }}
 					/>
 					<div className="absolute inset-0 bg-linear-to-t from-black/60 via-black/10 to-transparent" />
 					<p className="absolute bottom-0 left-0 p-10 max-w-md text-4xl font-semibold leading-tight tracking-tight text-white text-balance">

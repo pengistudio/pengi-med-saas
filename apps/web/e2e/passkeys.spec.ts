@@ -1,9 +1,10 @@
-import { expect, type Page, test } from "@playwright/test";
+import { type BrowserContext, expect, type Page, test } from "@playwright/test";
 
 /**
  * Passkeys, end to end against a running stack, with Chromium's CDP virtual
  * authenticator standing in for the device: register from the profile, sign
- * in with it, and the post-login offer.
+ * in with it (from the button and from the username field's autofill), and
+ * the post-login offer.
  *
  * Needs the same user the other specs use (it must have NO passkeys and no
  * 2FA; every test removes what it creates):
@@ -19,23 +20,26 @@ const label = {
 	username: /Usuario o correo|Username or email/,
 	currentPassword: /Contraseña actual|Current password/,
 	twoFactorTitle: /Verificación en dos pasos|Two-step verification/,
-	passkeysTitle: /^Passkeys$/,
-	addPasskey: /^(Agregar passkey|Add passkey)$/,
-	passkeyName: /Nombre de la passkey|Passkey name/,
+	passkeysTitle: /^(Llaves de acceso|Passkeys)$/,
+	addPasskey: /^(Agregar llave de acceso|Add passkey)$/,
+	passkeyName: /Nombre de la llave de acceso|Passkey name/,
 	continue: /^(Continuar|Continue)$/,
-	deletePasskey: /^(Eliminar|Delete) passkey /,
+	deletePasskey: /^(Eliminar llave de acceso|Delete passkey) /,
 	deleteConfirm: /^(Eliminar|Delete)$/,
-	empty: /Aún no tienes passkeys registradas|You have no passkeys yet/,
-	loginWithPasskey: /Iniciar sesión con una passkey|Sign in with a passkey/,
+	empty: /Aún no tiene llaves de acceso registradas|You have no passkeys yet/,
+	loginWithPasskey:
+		/Iniciar sesión con una llave de acceso|Sign in with a passkey/,
 	offerTitle:
-		/Inicia sesión más rápido con una passkey|Sign in faster with a passkey/,
-	offerCreate: /^(Crear passkey|Create passkey)$/,
+		/Entre sin escribir su contraseña|Sign in without typing your password/,
+	offerCreate: /^(Crear llave de acceso|Create passkey)$/,
+	offerNotNow: /^(Ahora no|Not now)$/,
 	offerDontAsk: /^(No volver a preguntar|Don't ask again)$/,
 };
 
 // Keys of apps/web/src/lib/passkey-offer-storage.ts.
 const OFFER_PENDING_KEY = "passkey-offer:pending";
 const OFFER_PREFIX = "passkey-offer:";
+const OFFER_SNOOZE_PREFIX = "passkey-offer:snooze:";
 
 // ── Virtual authenticator ──
 
@@ -52,6 +56,17 @@ async function addVirtualAuthenticator(page: Page) {
 			isUserVerified: true,
 			automaticPresenceSimulation: true,
 		},
+	});
+}
+
+/**
+ * The virtual authenticator accepts the autofill request on its own, as if the
+ * user had picked the passkey at once, and each request counts against the
+ * API's per-IP limit (15/min for all of /auth). Only the autofill test uses it.
+ */
+async function disableAutofill(context: BrowserContext) {
+	await context.addInitScript(() => {
+		PublicKeyCredential.isConditionalMediationAvailable = async () => false;
 	});
 }
 
@@ -189,6 +204,11 @@ test.describe("Passkeys", () => {
 		await addVirtualAuthenticator(page);
 	});
 
+	// The context's pages, `fresh` ones included.
+	test.beforeEach(async ({ context }, testInfo) => {
+		if (!testInfo.tags.includes("@autofill")) await disableAutofill(context);
+	});
+
 	test("register a passkey from the profile and remove it", async ({
 		page,
 	}) => {
@@ -240,6 +260,29 @@ test.describe("Passkeys", () => {
 		}
 	});
 
+	test("sign in with the passkey suggested in the username field", {
+		tag: "@autofill",
+	}, async ({ page }) => {
+		await suppressOffer(page);
+		try {
+			await submitPassword(page);
+			await waitSignedIn(page);
+			await openSecurity(page);
+			await removeAllPasskeys(page);
+			await addPasskeyFromProfile(page, "e2e-autofill-passkey");
+
+			// No click: opening the page starts the autofill request.
+			await signOut(page);
+			await page.goto("/login");
+			await waitSignedIn(page);
+
+			await expect(page).not.toHaveURL(/\/login/);
+			await openSecurity(page);
+		} finally {
+			await removeAllPasskeys(page);
+		}
+	});
+
 	test("the post-login offer registers a passkey with no password prompt", async ({
 		page,
 	}) => {
@@ -260,7 +303,11 @@ test.describe("Passkeys", () => {
 
 			const offer = fresh.getByRole("dialog");
 			await expect(offer.getByText(label.offerTitle)).toBeVisible();
-			await offer.getByLabel(label.passkeyName).fill("e2e-offer-passkey");
+			// The first time: no name to fill in and no "don't ask again".
+			await expect(offer.getByRole("textbox")).toHaveCount(0);
+			await expect(
+				offer.getByRole("button", { name: label.offerDontAsk }),
+			).toHaveCount(0);
 			await offer.getByRole("button", { name: label.offerCreate }).click();
 
 			// Fresh session: no password field, the dialog just closes.
@@ -269,8 +316,8 @@ test.describe("Passkeys", () => {
 
 			await openSecurity(fresh);
 			await expect(
-				fresh.getByText("e2e-offer-passkey", { exact: true }),
-			).toBeVisible();
+				fresh.getByRole("button", { name: label.deletePasskey }),
+			).toHaveCount(1);
 			await fresh.close();
 		} finally {
 			await removeAllPasskeys(page);
@@ -293,6 +340,29 @@ test.describe("Passkeys", () => {
 			await submitPassword(fresh);
 			await waitSignedIn(fresh);
 			const offer = fresh.getByRole("dialog");
+			await expect(offer.getByText(label.offerTitle)).toBeVisible();
+			await offer.getByRole("button", { name: label.offerNotNow }).click();
+			await expect(offer).toBeHidden();
+
+			// 30 days later it asks again, now with "don't ask again". The mark a
+			// password login leaves is set by hand: one sign-in less against the
+			// API's per-IP limit.
+			await fresh.evaluate(
+				([pendingKey, snoozePrefix]) => {
+					const key = Object.keys(localStorage).find((k) =>
+						k.startsWith(snoozePrefix),
+					);
+					if (!key) throw new Error("the offer was not snoozed");
+					localStorage.setItem(key, JSON.stringify({ count: 1, until: 0 }));
+					const userId = Number(key.slice(snoozePrefix.length));
+					sessionStorage.setItem(
+						pendingKey,
+						JSON.stringify({ userId, twoFactor: false }),
+					);
+				},
+				[OFFER_PENDING_KEY, OFFER_SNOOZE_PREFIX],
+			);
+			await fresh.reload();
 			await expect(offer.getByText(label.offerTitle)).toBeVisible();
 			await offer.getByRole("button", { name: label.offerDontAsk }).click();
 			await expect(offer).toBeHidden();

@@ -20,31 +20,33 @@ import { usePasskeyRegistration } from "@/hooks/use-passkey-registration";
 import { deviceLabel } from "@/lib/device-label";
 import {
 	dismissPasskeyOffer,
+	hasSnoozedPasskeyOffer,
 	snoozePasskeyOffer,
 } from "@/lib/passkey-offer-storage";
 
 // Field names (= input ids) are unique on the page: the labels point at them.
 const buildSchema = (needsPassword: boolean, needsCode: boolean) =>
 	z.object({
-		offer_name: z.string().trim().min(1).max(100),
 		offer_password: needsPassword ? z.string().min(1) : z.string(),
 		offer_code: needsCode ? z.string().trim().min(6).max(64) : z.string(),
 	});
 
 export default function PasskeyOfferDialog({
 	userId,
+	twoFactor,
 	onClose,
 }: {
 	userId: number;
+	/** The login asked for a second-factor code: a passkey spares it. */
+	twoFactor: boolean;
 	onClose: () => void;
 }) {
 	const { textGet } = useText();
 	const register = usePasskeyRegistration();
 	const [reauth, setReauth] = React.useState(false);
 	const [needsCode, setNeedsCode] = React.useState<boolean>();
-	const [name, setName] = React.useState(
-		() => deviceLabel() ?? textGet("auth.passkey_offer.default_name"),
-	);
+	// The first time it is only "create" or "not now".
+	const [canSilence] = React.useState(() => hasSnoozedPasskeyOffer(userId));
 	const [loading, setLoading] = React.useState(false);
 
 	// The code is only asked of users with 2FA, and only once the password is.
@@ -62,11 +64,10 @@ export default function PasskeyOfferDialog({
 	);
 
 	async function onSubmit(values: z.infer<ReturnType<typeof buildSchema>>) {
-		setName(values.offer_name);
 		setLoading(true);
 		try {
 			const result = await register({
-				name: values.offer_name,
+				name: deviceLabel() ?? textGet("auth.passkey_offer.default_name"),
 				...(reauth
 					? {
 							password: values.offer_password,
@@ -106,6 +107,9 @@ export default function PasskeyOfferDialog({
 						{reauth
 							? textGet("auth.passkey_offer.reauth_description")
 							: textGet("auth.passkey_offer.description")}
+						{!reauth && twoFactor && (
+							<> {textGet("auth.passkey_offer.two_factor_note")}</>
+						)}
 					</DialogDescription>
 				</DialogHeader>
 				{reauth && needsCode === undefined ? (
@@ -116,21 +120,12 @@ export default function PasskeyOfferDialog({
 						schema={schema}
 						onSubmit={onSubmit}
 						defaultValues={{
-							offer_name: name,
 							offer_password: "",
 							offer_code: "",
 						}}
 					>
 						{(field) => (
 							<div className="space-y-4">
-								<FormInput
-									field={field}
-									name="offer_name"
-									type="text"
-									label={textGet("profile.passkeys.name_label")}
-									placeholder={textGet("profile.passkeys.name_placeholder")}
-									autoComplete="off"
-								/>
 								{reauth && (
 									<FormPasswordInput
 										field={field}
@@ -152,15 +147,20 @@ export default function PasskeyOfferDialog({
 										spellCheck={false}
 									/>
 								)}
+								<p className="text-xs text-muted-foreground">
+									{textGet("auth.passkey_offer.own_device_note")}
+								</p>
 								<DialogFooter className="gap-2 sm:flex-wrap">
-									<Button
-										type="button"
-										variant="ghost"
-										onClick={dontAskAgain}
-										disabled={loading}
-									>
-										{textGet("auth.passkey_offer.dont_ask")}
-									</Button>
+									{canSilence && (
+										<Button
+											type="button"
+											variant="ghost"
+											onClick={dontAskAgain}
+											disabled={loading}
+										>
+											{textGet("auth.passkey_offer.dont_ask")}
+										</Button>
+									)}
 									<Button
 										type="button"
 										variant="outline"
@@ -169,7 +169,7 @@ export default function PasskeyOfferDialog({
 									>
 										{textGet("auth.passkey_offer.not_now")}
 									</Button>
-									<Button type="submit" disabled={loading}>
+									<Button type="submit" disabled={loading} autoFocus={!reauth}>
 										{loading ? <Spinner /> : <KeyRound className="h-4 w-4" />}
 										{textGet("auth.passkey_offer.create")}
 									</Button>

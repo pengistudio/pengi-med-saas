@@ -8,14 +8,14 @@ import { apiWithTenant, noAuthApi } from ".";
 
 const loginService = createHttpService(noAuthApi);
 
-/** A session, or a 2FA challenge (see isTwoFactorChallenge). */
+/**
+ * A session, or a 2FA challenge (see isTwoFactorChallenge). No toasts: the
+ * login form shows the error itself, and a sign-in needs no confirmation.
+ */
 export const userLogin = async (
 	data: LoginRequest,
 ): Promise<ServiceResponse<LoginResult>> => {
-	return loginService.post<LoginResult>("/auth/login", data, {
-		notifySuccess: true,
-		notifyError: true,
-	});
+	return loginService.post<LoginResult>("/auth/login", data);
 };
 
 /**
@@ -30,7 +30,7 @@ export const userLoginTwoFactor = async (
 	return loginService.post<LoginResponse>(
 		"/auth/login/2fa",
 		{ mfa_token: mfaToken, code },
-		{ withCredentials: true, notifySuccess: true, notifyError: true },
+		{ withCredentials: true, notifyError: true },
 	);
 };
 

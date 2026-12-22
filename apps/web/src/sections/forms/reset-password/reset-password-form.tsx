@@ -54,7 +54,7 @@ const ResetPasswordForm = () => {
 					</CardDescription>
 				</CardHeader>
 				<CardFooter>
-					<Button className="w-full" onClick={() => navigate("/login")}>
+					<Button className="h-11 w-full" onClick={() => navigate("/login")}>
 						<Text uuid="signup.go_to_login" />
 					</Button>
 				</CardFooter>
@@ -96,7 +96,7 @@ const ResetPasswordForm = () => {
 						/>
 					</CardContent>
 					<CardFooter className="flex flex-col gap-4">
-						<Button type="submit" className="w-full" disabled={loading}>
+						<Button type="submit" className="h-11 w-full" disabled={loading}>
 							{loading && <Spinner />}
 							<Text uuid="reset_password.submit" />
 						</Button>

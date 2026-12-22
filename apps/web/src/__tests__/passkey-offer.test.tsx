@@ -10,6 +10,7 @@ const mocks = vi.hoisted(() => ({
 	getTwoFactorStatus: vi.fn(),
 	startRegistration: vi.fn(),
 	browserSupportsWebAuthn: vi.fn(),
+	platformAuthenticatorIsAvailable: vi.fn(),
 	errorToast: vi.fn(),
 }));
 
@@ -25,6 +26,7 @@ vi.mock("@/api/two-factor-service", () => ({
 vi.mock("@simplewebauthn/browser", () => ({
 	startRegistration: mocks.startRegistration,
 	browserSupportsWebAuthn: mocks.browserSupportsWebAuthn,
+	platformAuthenticatorIsAvailable: mocks.platformAuthenticatorIsAvailable,
 }));
 vi.mock("@pengi/ui", async (importOriginal) => ({
 	...(await importOriginal<typeof import("@pengi/ui")>()),
@@ -32,6 +34,7 @@ vi.mock("@pengi/ui", async (importOriginal) => ({
 }));
 
 import { PasskeyOffer } from "@/components/features/passkeys/passkey-offer";
+import { deviceLabel } from "@/lib/device-label";
 import {
 	markPasskeyOfferPending,
 	takePasskeyOfferPending,
@@ -47,7 +50,17 @@ const reauthError = {
 };
 const TITLE = "*auth.passkey_offer.title*";
 const CREATE = { name: "*auth.passkey_offer.create*" };
+const DONT_ASK = { name: "*auth.passkey_offer.dont_ask*" };
+const TWO_FACTOR_NOTE = /\*auth\.passkey_offer\.two_factor_note\*/;
 const USER_ID = 7;
+
+/** The user said "not now" once and the snooze is over. */
+function snoozedBefore() {
+	localStorage.setItem(
+		`passkey-offer:snooze:${USER_ID}`,
+		JSON.stringify({ count: 1, until: Date.now() - 1 }),
+	);
+}
 
 describe("PasskeyOffer", () => {
 	beforeEach(() => {
@@ -57,6 +70,7 @@ describe("PasskeyOffer", () => {
 		useSessionStore.setState({ mfaRequired: false });
 		markPasskeyOfferPending(USER_ID);
 		mocks.browserSupportsWebAuthn.mockReturnValue(true);
+		mocks.platformAuthenticatorIsAvailable.mockResolvedValue(true);
 		mocks.getPasskeys.mockResolvedValue(ok([]));
 		mocks.getTwoFactorStatus.mockResolvedValue(
 			ok({ enabled: false, recovery_codes_remaining: 0 }),
@@ -93,6 +107,54 @@ describe("PasskeyOffer", () => {
 		expect(screen.queryByText(TITLE)).toBeNull();
 	});
 
+	it.each([
+		["has none", () => Promise.resolve(false)],
+		["can't tell", () => Promise.reject(new Error("boom"))],
+	])(
+		"stays hidden when the device %s as platform authenticator",
+		async (_, answer) => {
+			mocks.platformAuthenticatorIsAvailable.mockImplementation(answer);
+			renderWithProviders(<PasskeyOffer />);
+
+			await new Promise((r) => setTimeout(r, 20));
+			expect(mocks.getPasskeys).not.toHaveBeenCalled();
+			expect(screen.queryByText(TITLE)).toBeNull();
+		},
+	);
+
+	it("the first time offers only 'create' and 'not now', with no fields", async () => {
+		renderWithProviders(<PasskeyOffer />);
+		await screen.findByText(TITLE);
+
+		expect(screen.getByRole("button", CREATE)).toHaveFocus();
+		expect(
+			screen.getByRole("button", { name: "*auth.passkey_offer.not_now*" }),
+		).toBeInTheDocument();
+		expect(screen.queryByRole("button", DONT_ASK)).toBeNull();
+		expect(screen.queryByRole("textbox")).toBeNull();
+		expect(
+			screen.getByText("*auth.passkey_offer.own_device_note*"),
+		).toBeInTheDocument();
+	});
+
+	it("offers 'don't ask again' from the second time on", async () => {
+		snoozedBefore();
+		renderWithProviders(<PasskeyOffer />);
+
+		expect(await screen.findByRole("button", DONT_ASK)).toBeInTheDocument();
+	});
+
+	it("mentions the verification code only after a login that asked for it", async () => {
+		const plain = renderWithProviders(<PasskeyOffer />);
+		await screen.findByText(TITLE);
+		expect(screen.queryByText(TWO_FACTOR_NOTE)).toBeNull();
+		plain.unmount();
+
+		markPasskeyOfferPending(USER_ID, true);
+		renderWithProviders(<PasskeyOffer />);
+		expect(await screen.findByText(TWO_FACTOR_NOTE)).toBeInTheDocument();
+	});
+
 	it("stays hidden when the user already has passkeys", async () => {
 		mocks.getPasskeys.mockResolvedValue(ok([{ id: 1 }]));
 		renderWithProviders(<PasskeyOffer />);
@@ -112,13 +174,12 @@ describe("PasskeyOffer", () => {
 	});
 
 	it("stays hidden after choosing don't ask again, and the choice persists", async () => {
+		snoozedBefore();
 		const user = userEvent.setup();
 		const first = renderWithProviders(<PasskeyOffer />);
 		await screen.findByText(TITLE);
 
-		await user.click(
-			screen.getByRole("button", { name: "*auth.passkey_offer.dont_ask*" }),
-		);
+		await user.click(screen.getByRole("button", DONT_ASK));
 		expect(screen.queryByText(TITLE)).toBeNull();
 		first.unmount();
 
@@ -158,7 +219,7 @@ describe("PasskeyOffer", () => {
 		await waitFor(() =>
 			expect(mocks.finishPasskeyRegistration).toHaveBeenCalledWith(
 				"c1",
-				expect.any(String),
+				deviceLabel() ?? "*auth.passkey_offer.default_name*",
 				{ id: "cred" },
 			),
 		);
@@ -259,6 +320,7 @@ describe("PasskeyOffer", () => {
 	});
 
 	it("works when storage throws", async () => {
+		snoozedBefore();
 		const user = userEvent.setup();
 		renderWithProviders(<PasskeyOffer />);
 		await screen.findByText(TITLE);
@@ -269,9 +331,7 @@ describe("PasskeyOffer", () => {
 		vi.spyOn(Storage.prototype, "setItem").mockImplementation(boom);
 		vi.spyOn(Storage.prototype, "removeItem").mockImplementation(boom);
 
-		await user.click(
-			screen.getByRole("button", { name: "*auth.passkey_offer.dont_ask*" }),
-		);
+		await user.click(screen.getByRole("button", DONT_ASK));
 		expect(screen.queryByText(TITLE)).toBeNull();
 		vi.restoreAllMocks();
 	});

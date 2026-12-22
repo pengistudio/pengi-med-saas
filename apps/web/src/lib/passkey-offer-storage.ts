@@ -14,23 +14,34 @@ const SNOOZE_PREFIX = "passkey-offer:snooze:";
 const SNOOZE_DAYS = 30;
 const MAX_SNOOZES = 3;
 
+export interface PendingPasskeyOffer {
+	userId: number;
+	/** That login also asked for the second-factor code. */
+	twoFactor: boolean;
+}
+
 /** Set at a password login (survives the redirects to the first screen). */
-export function markPasskeyOfferPending(userId: number): void {
+export function markPasskeyOfferPending(
+	userId: number,
+	twoFactor = false,
+): void {
 	try {
-		sessionStorage.setItem(PENDING_KEY, String(userId));
+		sessionStorage.setItem(PENDING_KEY, JSON.stringify({ userId, twoFactor }));
 	} catch {
 		// Storage unavailable: no offer.
 	}
 }
 
 /** Reads and clears the mark, so a reload does not ask again. */
-export function takePasskeyOfferPending(): number | null {
+export function takePasskeyOfferPending(): PendingPasskeyOffer | null {
 	try {
 		const raw = sessionStorage.getItem(PENDING_KEY);
 		if (raw === null) return null;
 		sessionStorage.removeItem(PENDING_KEY);
-		const id = Number(raw);
-		return Number.isFinite(id) ? id : null;
+		const parsed = JSON.parse(raw);
+		return typeof parsed?.userId === "number"
+			? { userId: parsed.userId, twoFactor: parsed.twoFactor === true }
+			: null;
 	} catch {
 		return null;
 	}
@@ -59,6 +70,11 @@ export function isPasskeyOfferDismissed(userId: number): boolean {
 		return false;
 	}
 	return readSnooze(userId).until > Date.now();
+}
+
+/** True once the user has answered "not now" at least once on this device. */
+export function hasSnoozedPasskeyOffer(userId: number): boolean {
+	return readSnooze(userId).count > 0;
 }
 
 /** "Not now": quiet for SNOOZE_DAYS; the MAX_SNOOZES-th one is final. */

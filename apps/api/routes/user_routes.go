@@ -25,6 +25,13 @@ func RegisterUserRoutes(router *gin.RouterGroup, db *gorm.DB) {
 	// 15 requests/min, burst 15 — for sensitive auth endpoints
 	authLimiter := core_middleware.NewRateLimiter(rate.Every(time.Minute/15), 15)
 
+	// 60 requests/min, burst 60, each with its own bucket. A whole clinic
+	// shares one public IP, the login page begins a passkey sign-in on every
+	// load, and a rate-limited refresh signs a working user out. Neither checks
+	// a guessable secret.
+	passkeyBeginLimiter := core_middleware.NewRateLimiter(rate.Every(time.Minute/60), 60)
+	refreshLimiter := core_middleware.NewRateLimiter(rate.Every(time.Minute/60), 60)
+
 	userRoutes := router.Group("/users")
 	{
 		userRoutes.GET("/environments", auth_middleware.ExchangeAuthMiddleware(), envelope.Handle(environmentHandler.GetEnvironmentsFromUser))
@@ -61,12 +68,13 @@ func RegisterUserRoutes(router *gin.RouterGroup, db *gorm.DB) {
 		authRoutes.POST("/signup/company/join", envelope.Handle(userHandler.JoinCompanyWithExistingAccount))
 		authRoutes.POST("/login", envelope.Handle(userHandler.Login))
 		authRoutes.POST("/login/2fa", envelope.Handle(userHandler.LoginTwoFactor))
-		authRoutes.POST("/passkey/begin", envelope.Handle(userHandler.BeginPasskeyLogin))
 		authRoutes.POST("/passkey/login", envelope.Handle(userHandler.FinishPasskeyLogin))
-		authRoutes.POST("/refresh", envelope.Handle(userHandler.RefreshAuthToken))
 		authRoutes.POST("/logout", envelope.Handle(userHandler.Logout))
 		authRoutes.POST("/forgot-password", envelope.Handle(userHandler.ForgotPassword))
 		authRoutes.POST("/reset-password", envelope.Handle(userHandler.ResetPassword))
 	}
 
+	// Outside authRoutes, so the shared limiter doesn't apply to them too.
+	router.POST("/auth/passkey/begin", passkeyBeginLimiter.Middleware(), envelope.Handle(userHandler.BeginPasskeyLogin))
+	router.POST("/auth/refresh", refreshLimiter.Middleware(), envelope.Handle(userHandler.RefreshAuthToken))
 }
