@@ -29,7 +29,7 @@ const ForgotPasswordForm = () => {
 	if (sentTo) {
 		return (
 			<div className="space-y-6">
-				<Illustration name="success" className="w-40" />
+				<Illustration name="email-sent" className="w-40" />
 				<div className="space-y-2">
 					<h1 className="text-3xl font-semibold tracking-tight">
 						<Text uuid="forgot_password.sent.title" />

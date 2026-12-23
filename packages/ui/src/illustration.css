@@ -1,0 +1,346 @@
+/* Palette and motion of the spot illustrations (components/illustration.tsx).
+   Imported by apps/web, apps/backoffice and apps/portal.
+
+   Lightness is fixed per mode and only the hue and chroma come from
+   --primary, so a black or near-white primary turns into greys that keep the
+   same contrast. That needs relative colours; browsers without them get the
+   color-mix values, which keep the same order from light to deep. */
+.illustration {
+	/* motion: the length of an entrance, the turns and the strokes; the curves of
+	   the sway are in its keyframes, below */
+	--art-run: 4s;
+	--art-turn: cubic-bezier(0.4, 0.05, 0.35, 1);
+	--art-stroke: cubic-bezier(0.65, 0, 0.35, 1);
+
+	--art-lit: color-mix(in oklab, var(--primary) 50%, oklch(1 0 0));
+	--art-base: color-mix(in oklab, var(--primary) 65%, oklch(0.8 0 0));
+	--art-shade: color-mix(in oklab, var(--primary) 65%, oklch(0.46 0 0));
+	--art-deep: color-mix(in oklab, var(--primary) 60%, oklch(0.15 0 0));
+	--art-paper: color-mix(in oklab, var(--primary) 2%, oklch(0.995 0 0));
+	--art-paper-tint: color-mix(in oklab, var(--primary) 10%, oklch(0.975 0 0));
+	--art-paper-shade: color-mix(in oklab, var(--primary) 22%, oklch(0.94 0 0));
+	--art-ink: color-mix(in oklab, var(--primary) 30%, oklch(0.78 0 0));
+	--art-wash: color-mix(in oklab, var(--primary) 10%, transparent);
+	--art-shadow: color-mix(in oklab, var(--muted-foreground) 24%, transparent);
+	/* the one warm accent, the same in every theme */
+	--art-warm: oklch(0.76 0.155 60);
+	--art-warm-shade: oklch(0.66 0.16 48);
+}
+
+.dark .illustration {
+	--art-lit: color-mix(in oklab, var(--primary) 60%, oklch(0.72 0 0));
+	--art-base: color-mix(in oklab, var(--primary) 65%, oklch(0.36 0 0));
+	--art-shade: color-mix(in oklab, var(--primary) 60%, oklch(0.13 0 0));
+	--art-deep: color-mix(in oklab, var(--primary) 48%, oklch(0.08 0 0));
+	--art-paper: color-mix(in oklab, var(--primary) 3%, oklch(0.94 0 0));
+	--art-paper-tint: color-mix(in oklab, var(--primary) 12%, oklch(0.9 0 0));
+	--art-paper-shade: color-mix(in oklab, var(--primary) 24%, oklch(0.78 0 0));
+	--art-ink: color-mix(in oklab, var(--primary) 30%, oklch(0.6 0 0));
+}
+
+@supports (color: oklch(from red l c h)) {
+	.illustration {
+		--art-lit: oklch(from var(--primary) 0.8 calc(c * 0.7) h);
+		--art-base: oklch(from var(--primary) 0.67 c h);
+		--art-shade: oklch(from var(--primary) 0.55 calc(c * 0.9) h);
+		--art-deep: oklch(from var(--primary) 0.42 calc(c * 0.7) h);
+		--art-paper: oklch(from var(--primary) 0.985 calc(c * 0.05) h);
+		--art-paper-tint: oklch(from var(--primary) 0.94 calc(c * 0.22) h);
+		--art-paper-shade: oklch(from var(--primary) 0.86 calc(c * 0.4) h);
+		--art-ink: oklch(from var(--primary) 0.71 calc(c * 0.35) h);
+		--art-wash: oklch(from var(--primary) 0.68 c h / 13%);
+	}
+
+	.dark .illustration {
+		--art-lit: oklch(from var(--primary) 0.75 calc(c * 0.7) h);
+		--art-base: oklch(from var(--primary) 0.61 calc(c * 0.85) h);
+		--art-shade: oklch(from var(--primary) 0.51 calc(c * 0.75) h);
+		--art-deep: oklch(from var(--primary) 0.41 calc(c * 0.55) h);
+		--art-paper: oklch(from var(--primary) 0.93 calc(c * 0.05) h);
+		--art-paper-tint: oklch(from var(--primary) 0.87 calc(c * 0.2) h);
+		--art-paper-shade: oklch(from var(--primary) 0.76 calc(c * 0.33) h);
+		--art-ink: oklch(from var(--primary) 0.64 calc(c * 0.3) h);
+	}
+}
+
+/* Motion. The markup is the finished drawing and nothing fills forwards, so an
+   entrance that ends, or never runs, leaves the drawing as it is.
+
+   A scene is one soft movement with three beats, each smaller than the last.
+   Every part that moves shares `art-sway` and only says how far from its
+   place it starts, with these variables:
+     --art-x, --art-y      distance, in viewBox units
+     --art-tilt            rotation; keep it under 3 degrees
+     --art-less            how much smaller it starts (0.1 is 90%)
+     --art-less-y          the same, only in height
+   Parts that aren't there at first also use `art-appear`, and strokes
+   `art-draw`: both happen once. A part that enters later uses a small delay.
+   Pivots are in viewBox units (240 x 180). */
+@media (prefers-reduced-motion: no-preference) {
+	.illustration [class^="art-"] {
+		--art-x: 0px;
+		--art-y: 0px;
+		--art-tilt: 0deg;
+		--art-less: 0;
+		--art-less-y: 0;
+		transform-box: view-box;
+		animation: art-sway var(--art-run) linear backwards;
+	}
+
+	/* not there at first */
+	.illustration .art-spark,
+	.illustration .art-question,
+	.illustration .art-due,
+	.illustration .art-badge,
+	.illustration .art-confetti {
+		animation-name: art-sway, art-appear;
+		animation-duration: var(--art-run), 350ms;
+		animation-timing-function: linear, ease-out;
+	}
+
+	/* strokes with pathLength={1} */
+	.illustration .art-strike,
+	.illustration .art-tick,
+	.illustration .art-rosette-check,
+	.illustration .art-badge-check {
+		animation: art-draw 450ms var(--art-stroke) backwards;
+	}
+
+	/* error */
+	.illustration .art-plug {
+		--art-x: 5px;
+	}
+	.illustration .art-spark {
+		transform-origin: 133px 72px;
+		--art-less: 0.12;
+		animation-delay: 250ms;
+	}
+
+	/* empty: the softest, it is seen every day */
+	.illustration .art-sheet {
+		transform-origin: 122px 54px;
+		--art-y: -4px;
+		--art-tilt: -2deg;
+	}
+
+	/* not-found */
+	.illustration .art-lens {
+		transform-origin: 162px 78px;
+		--art-x: -26px;
+		--art-y: 9px;
+		--art-tilt: -2.5deg;
+	}
+	.illustration .art-question {
+		transform-origin: 162px 80px;
+		--art-less: 0.12;
+		animation-delay: 450ms;
+	}
+
+	/* no-results: a steady cursor */
+	.illustration .art-caret {
+		animation: art-blink calc(var(--art-run) / 4) ease-in-out 4;
+	}
+
+	/* no-connection: the strike draws once, the signal keeps pulsing */
+	.illustration .art-signal {
+		animation: art-signal 3.6s ease-in-out 0.9s infinite backwards;
+	}
+
+	/* no-access: the shackle closes and the padlock hangs from the bar */
+	.illustration .art-shackle {
+		--art-y: -4px;
+	}
+	.illustration .art-padlock {
+		transform-origin: 122px 88px;
+		--art-tilt: -2deg;
+		animation-delay: 100ms;
+	}
+
+	/* locked-feature */
+	.illustration .art-bar {
+		transform-origin: 0 118px;
+		--art-less-y: 0.3;
+	}
+	.illustration .art-key {
+		transform-origin: 198px 136px;
+		--art-x: 8px;
+		--art-y: 5px;
+		--art-tilt: 2.5deg;
+		animation-delay: 100ms;
+	}
+
+	/* all-clear */
+	.illustration .art-tick-box {
+		transform-box: fill-box;
+		transform-origin: center;
+		--art-less: 0.12;
+	}
+
+	/* success */
+	.illustration .art-rosette {
+		transform-origin: 120px 74px;
+		--art-tilt: -3deg;
+		--art-less: 0.07;
+	}
+	.illustration .art-rosette-check {
+		animation-delay: 350ms;
+	}
+	.illustration .art-confetti {
+		transform-origin: 120px 74px;
+		--art-y: -4px;
+		--art-less: 0.14;
+		animation-delay: 150ms;
+	}
+
+	/* link-expired and plan-expired: one continuous turn over the whole run */
+	.illustration .art-minute,
+	.illustration .art-renew {
+		animation-name: art-turn;
+		animation-timing-function: var(--art-turn);
+	}
+	.illustration .art-hour {
+		animation-name: art-hour;
+		animation-timing-function: var(--art-turn);
+	}
+	.illustration .art-minute,
+	.illustration .art-hour {
+		transform-origin: 174px 117px;
+	}
+	.illustration .art-renew {
+		transform-origin: 174px 123px;
+	}
+	.illustration .art-due {
+		transform-origin: 91px 113.5px;
+		--art-less: 0.12;
+	}
+
+	/* the gear and its shadow turn around their own centres, so the shadow
+	   keeps falling to the bottom right */
+	.illustration .art-gear {
+		animation: art-gear 14s linear infinite;
+	}
+	.illustration .art-light {
+		animation: art-light 4s ease-in-out infinite backwards;
+	}
+
+	/* email-sent */
+	.illustration .art-letter {
+		transform-origin: 108px 92px;
+		--art-y: 6px;
+		--art-tilt: -1.2deg;
+	}
+	.illustration .art-badge {
+		transform-origin: 178px 126px;
+		--art-less: 0.1;
+		animation-delay: 300ms;
+	}
+	.illustration .art-badge-check {
+		animation-delay: 550ms;
+	}
+}
+
+/* Into place, back 45%, into place, back 20%, into place. The way in passes
+   its mark by about 4% and already returns when the way back takes over at the
+   same speed, so the joins don't show. The curves are written out because
+   Chromium ignores var() in a keyframe's easing and falls back to linear. */
+@keyframes art-sway {
+	0% {
+		transform: translate(var(--art-x), var(--art-y)) rotate(var(--art-tilt))
+			scale(
+				calc(1 - var(--art-less)),
+				calc((1 - var(--art-less)) * (1 - var(--art-less-y)))
+			);
+		animation-timing-function: cubic-bezier(0.4, 0, 0.55, 1.3);
+	}
+	23% {
+		transform: none;
+		animation-timing-function: cubic-bezier(0.4, 0.42, 0.55, 1);
+	}
+	39% {
+		transform: translate(calc(var(--art-x) * 0.45), calc(var(--art-y) * 0.45))
+			rotate(calc(var(--art-tilt) * 0.45))
+			scale(
+				calc(1 - var(--art-less) * 0.45),
+				calc((1 - var(--art-less) * 0.45) * (1 - var(--art-less-y) * 0.45))
+			);
+		animation-timing-function: cubic-bezier(0.4, 0, 0.55, 1.3);
+	}
+	61% {
+		transform: none;
+		animation-timing-function: cubic-bezier(0.4, 0.42, 0.55, 1);
+	}
+	76% {
+		transform: translate(calc(var(--art-x) * 0.2), calc(var(--art-y) * 0.2))
+			rotate(calc(var(--art-tilt) * 0.2))
+			scale(
+				calc(1 - var(--art-less) * 0.2),
+				calc((1 - var(--art-less) * 0.2) * (1 - var(--art-less-y) * 0.2))
+			);
+		animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1);
+	}
+	100% {
+		transform: none;
+	}
+}
+
+@keyframes art-appear {
+	from {
+		opacity: 0;
+	}
+}
+
+/* opacity hides the dot a round cap leaves on an empty dash */
+@keyframes art-draw {
+	from {
+		opacity: 0;
+		stroke-dasharray: 1 1;
+		stroke-dashoffset: 1;
+	}
+	5% {
+		opacity: 1;
+	}
+	to {
+		opacity: 1;
+		stroke-dasharray: 1 1;
+		stroke-dashoffset: 0;
+	}
+}
+
+@keyframes art-blink {
+	45%,
+	55% {
+		opacity: 0;
+	}
+}
+
+/* stroke- and fill-opacity: unlike opacity, they don't move the art to its own
+   compositor layer for as long as the loop runs */
+@keyframes art-signal {
+	50% {
+		stroke-opacity: 0.45;
+	}
+}
+
+@keyframes art-turn {
+	from {
+		transform: rotate(-360deg);
+	}
+}
+
+@keyframes art-hour {
+	from {
+		transform: rotate(-30deg);
+	}
+}
+
+@keyframes art-gear {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@keyframes art-light {
+	50% {
+		fill-opacity: 0.55;
+	}
+}
