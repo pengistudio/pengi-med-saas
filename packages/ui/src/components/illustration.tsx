@@ -554,10 +554,15 @@ function AllClearArt() {
 			<circle cx="108" cy="27" r="4" fill={PAPER_SHADE} />
 			{/* rows */}
 			{[62, 90, 118].map((y, row) => (
-				<g key={y}>
+				<g
+					key={y}
+					className="art-tick-box"
+					style={{ animationDelay: `${row * 120}ms` }}
+				>
 					<rect x="74" y={y} width="20" height="20" rx="5" fill={BASE} />
 					<path
-						className={`art-tick-${row + 1}`}
+						className="art-tick"
+						style={{ animationDelay: `${row * 120 + 60}ms` }}
 						pathLength={1}
 						d={`M79 ${y + 10}L83 ${y + 14}L90 ${y + 6}`}
 						stroke={PAPER}

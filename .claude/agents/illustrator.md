@@ -22,7 +22,7 @@ Style (keep every illustration in the same family)
 
 Motion (CSS only, in `packages/ui/src/illustration.css`, `art-` prefix)
 - The markup is the finished drawing; the animation leads up to it and ends exactly there.
-- Entrances play 3 times on one shared cycle (`--art-cycle`, `--art-plays`): 0-36% entrance (about 0.9s, small distances), 36-88% rest on the finished drawing, 88-100% gentle return. Put waits inside the keyframes, not in `animation-delay`. The last play stops during the rest. Loop only when the state is ongoing (`maintenance`, `no-connection`), slowly.
+- Entrances are one continuous spring movement with three beats of decreasing energy (`--art-run`, 4s), ending on the finished drawing. The curves (`--art-spring` for heavy parts, `--art-spring-light` for light ones, `--art-pen` for strokes, `--art-turn` for rotations) already contain the beats, so a keyframe only states the first frame (`from`), with small distances and a few degrees of tilt. Late parts use an `animation-delay` under 300ms. Check that the overshoot doesn't leave the viewBox or expose hidden edges, and keep the `@supports` fallback for browsers without `linear()`. Loop only when the state is ongoing (`maintenance`, `no-connection`), slowly.
 - Everything sits inside `prefers-reduced-motion: no-preference`. Set the pivots explicitly, and animate a wrapper `<g>` when the element already has a `transform`.
 
 Process
