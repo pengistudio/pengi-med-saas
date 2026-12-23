@@ -14,6 +14,8 @@ const SIZES = [96, 192, 288] as const;
 export default function IllustrationGallery() {
 	const [dark, setDark] = useState(false);
 	const [size, setSize] = useState<(typeof SIZES)[number]>(192);
+	// Changing the key remounts the art, which plays its entrance again.
+	const [replay, setReplay] = useState(0);
 
 	return (
 		<div
@@ -38,6 +40,13 @@ export default function IllustrationGallery() {
 								{s}px
 							</Button>
 						))}
+						<Button
+							size="sm"
+							variant="outline"
+							onClick={() => setReplay(replay + 1)}
+						>
+							Replay
+						</Button>
 						<Button size="sm" variant="outline" onClick={() => setDark(!dark)}>
 							{dark ? "Light" : "Dark"}
 						</Button>
@@ -49,6 +58,7 @@ export default function IllustrationGallery() {
 						<Card key={name}>
 							<CardContent className="flex flex-col items-center gap-3 p-6">
 								<Illustration
+									key={replay}
 									name={name}
 									style={{ width: size }}
 									className="max-w-full"
@@ -64,7 +74,7 @@ export default function IllustrationGallery() {
 					{ILLUSTRATION_NAMES.map((name) => (
 						<Card key={name}>
 							<CardContent className="flex flex-col items-center gap-2 p-8 text-center">
-								<Illustration name={name} />
+								<Illustration key={replay} name={name} />
 								<p className="font-semibold">Sample title</p>
 								<p className="text-sm text-muted-foreground">
 									Short sample description of what happened and what to do next.

@@ -1,0 +1,353 @@
+/* Palette and motion of the spot illustrations (components/illustration.tsx).
+   Imported by apps/web, apps/backoffice and apps/portal.
+
+   Lightness is fixed per mode and only the hue and chroma come from
+   --primary, so a black or near-white primary turns into greys that keep the
+   same contrast. That needs relative colours; browsers without them get the
+   color-mix values, which keep the same order from light to deep. */
+.illustration {
+	--art-lit: color-mix(in oklab, var(--primary) 50%, oklch(1 0 0));
+	--art-base: color-mix(in oklab, var(--primary) 65%, oklch(0.8 0 0));
+	--art-shade: color-mix(in oklab, var(--primary) 65%, oklch(0.46 0 0));
+	--art-deep: color-mix(in oklab, var(--primary) 60%, oklch(0.15 0 0));
+	--art-paper: color-mix(in oklab, var(--primary) 2%, oklch(0.995 0 0));
+	--art-paper-tint: color-mix(in oklab, var(--primary) 10%, oklch(0.975 0 0));
+	--art-paper-shade: color-mix(in oklab, var(--primary) 22%, oklch(0.94 0 0));
+	--art-ink: color-mix(in oklab, var(--primary) 30%, oklch(0.78 0 0));
+	--art-wash: color-mix(in oklab, var(--primary) 10%, transparent);
+	--art-shadow: color-mix(in oklab, var(--muted-foreground) 24%, transparent);
+	/* the one warm accent, the same in every theme */
+	--art-warm: oklch(0.76 0.155 60);
+	--art-warm-shade: oklch(0.66 0.16 48);
+}
+
+.dark .illustration {
+	--art-lit: color-mix(in oklab, var(--primary) 60%, oklch(0.72 0 0));
+	--art-base: color-mix(in oklab, var(--primary) 65%, oklch(0.36 0 0));
+	--art-shade: color-mix(in oklab, var(--primary) 60%, oklch(0.13 0 0));
+	--art-deep: color-mix(in oklab, var(--primary) 48%, oklch(0.08 0 0));
+	--art-paper: color-mix(in oklab, var(--primary) 3%, oklch(0.94 0 0));
+	--art-paper-tint: color-mix(in oklab, var(--primary) 12%, oklch(0.9 0 0));
+	--art-paper-shade: color-mix(in oklab, var(--primary) 24%, oklch(0.78 0 0));
+	--art-ink: color-mix(in oklab, var(--primary) 30%, oklch(0.6 0 0));
+}
+
+@supports (color: oklch(from red l c h)) {
+	.illustration {
+		--art-lit: oklch(from var(--primary) 0.8 calc(c * 0.7) h);
+		--art-base: oklch(from var(--primary) 0.67 c h);
+		--art-shade: oklch(from var(--primary) 0.55 calc(c * 0.9) h);
+		--art-deep: oklch(from var(--primary) 0.42 calc(c * 0.7) h);
+		--art-paper: oklch(from var(--primary) 0.985 calc(c * 0.05) h);
+		--art-paper-tint: oklch(from var(--primary) 0.94 calc(c * 0.22) h);
+		--art-paper-shade: oklch(from var(--primary) 0.86 calc(c * 0.4) h);
+		--art-ink: oklch(from var(--primary) 0.71 calc(c * 0.35) h);
+		--art-wash: oklch(from var(--primary) 0.68 c h / 13%);
+	}
+
+	.dark .illustration {
+		--art-lit: oklch(from var(--primary) 0.75 calc(c * 0.7) h);
+		--art-base: oklch(from var(--primary) 0.61 calc(c * 0.85) h);
+		--art-shade: oklch(from var(--primary) 0.51 calc(c * 0.75) h);
+		--art-deep: oklch(from var(--primary) 0.41 calc(c * 0.55) h);
+		--art-paper: oklch(from var(--primary) 0.93 calc(c * 0.05) h);
+		--art-paper-tint: oklch(from var(--primary) 0.87 calc(c * 0.2) h);
+		--art-paper-shade: oklch(from var(--primary) 0.76 calc(c * 0.33) h);
+		--art-ink: oklch(from var(--primary) 0.64 calc(c * 0.3) h);
+	}
+}
+
+/* Motion. The markup is the finished drawing and every entrance fills
+   backwards, so it plays once and leaves nothing behind; without motion the
+   drawing just shows. Only the router's signal and the maintenance gear loop.
+   Pivots are in viewBox units (240 x 180). */
+@media (prefers-reduced-motion: no-preference) {
+	.illustration [class^="art-"] {
+		transform-box: view-box;
+		animation-duration: 600ms;
+		animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+		animation-fill-mode: backwards;
+	}
+
+	/* error: the plug reaches for the socket, stops short and settles back */
+	.illustration .art-plug {
+		animation-name: art-plug;
+		animation-duration: 850ms;
+		animation-timing-function: ease-in-out;
+	}
+	.illustration .art-spark {
+		transform-origin: 133px 72px;
+		animation-name: art-pop;
+		animation-duration: 350ms;
+		animation-delay: 330ms;
+	}
+
+	.illustration .art-sheet {
+		animation-name: art-sheet;
+	}
+
+	/* not-found: x leads and y catches up, which bends the path like the route */
+	.illustration .art-lens-x {
+		animation-name: art-lens-x;
+		animation-duration: 650ms;
+		animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1);
+	}
+	.illustration .art-lens-y {
+		animation-name: art-lens-y;
+		animation-duration: 650ms;
+		animation-timing-function: cubic-bezier(0.7, 0, 0.4, 1);
+	}
+	.illustration .art-question {
+		transform-origin: 162px 80px;
+		animation-name: art-pop;
+		animation-duration: 280ms;
+		animation-delay: 580ms;
+	}
+
+	.illustration .art-caret {
+		animation-name: art-blink;
+		animation-delay: 400ms;
+		animation-timing-function: ease-in-out;
+		animation-iteration-count: 2;
+	}
+
+	/* strokes with pathLength={1} */
+	.illustration .art-draw {
+		animation-name: art-draw;
+		animation-duration: 350ms;
+		animation-timing-function: ease-out;
+	}
+
+	.illustration .art-signal {
+		animation-name: art-signal;
+		animation-duration: 3.6s;
+		animation-delay: 0.9s;
+		animation-timing-function: ease-in-out;
+		animation-iteration-count: infinite;
+	}
+
+	/* no-access: the shackle closes, then the padlock swings to rest */
+	.illustration .art-shackle {
+		animation-name: art-shackle;
+		animation-duration: 300ms;
+		animation-timing-function: ease-in;
+	}
+	.illustration .art-padlock {
+		transform-origin: 122px 88px;
+		animation-name: art-swing;
+		animation-delay: 280ms;
+		animation-timing-function: ease-in-out;
+	}
+
+	.illustration .art-bar {
+		transform-origin: 0 118px;
+		animation-name: art-bar;
+		animation-duration: 500ms;
+	}
+	.illustration .art-key {
+		animation-name: art-key;
+		animation-duration: 650ms;
+		animation-delay: 200ms;
+	}
+
+	.illustration .art-rosette {
+		transform-origin: 120px 74px;
+		animation-name: art-rosette;
+		animation-duration: 500ms;
+		animation-timing-function: ease-out;
+	}
+	.illustration .art-confetti {
+		transform-origin: 120px 74px;
+		animation-name: art-confetti;
+		animation-duration: 700ms;
+		animation-delay: 150ms;
+	}
+
+	.illustration .art-minute,
+	.illustration .art-hour {
+		transform-origin: 174px 117px;
+		animation-name: art-turn;
+		animation-duration: 850ms;
+		animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+	}
+	.illustration .art-hour {
+		animation-name: art-hour;
+	}
+
+	/* the gear and its shadow turn around their own centres, so the shadow
+	   keeps falling to the bottom right */
+	.illustration .art-gear {
+		animation: art-gear 14s linear infinite;
+	}
+	.illustration .art-light {
+		animation-name: art-light;
+		animation-duration: 4s;
+		animation-timing-function: ease-in-out;
+		animation-iteration-count: infinite;
+	}
+
+	.illustration .art-due {
+		transform-origin: 91px 113.5px;
+		animation-name: art-pop;
+		animation-duration: 350ms;
+	}
+	.illustration .art-renew {
+		transform-origin: 174px 123px;
+		animation-name: art-turn;
+		animation-duration: 650ms;
+		animation-delay: 220ms;
+		animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
+	}
+
+	/* email-sent: the letter comes out, then the badge lands on it */
+	.illustration .art-letter {
+		animation-name: art-letter;
+	}
+	.illustration .art-badge {
+		transform-origin: 178px 126px;
+		animation-name: art-pop;
+		animation-duration: 320ms;
+		animation-delay: 260ms;
+	}
+}
+
+@keyframes art-plug {
+	45%,
+	58% {
+		transform: translateX(9px);
+	}
+}
+
+@keyframes art-pop {
+	from {
+		opacity: 0;
+		transform: scale(0.6);
+	}
+	60% {
+		opacity: 1;
+		transform: scale(1.08);
+	}
+}
+
+@keyframes art-sheet {
+	from {
+		transform: translateY(-9px);
+	}
+}
+
+@keyframes art-letter {
+	from {
+		transform: translateY(16px);
+	}
+}
+
+@keyframes art-lens-x {
+	from {
+		transform: translateX(-72px);
+	}
+}
+
+@keyframes art-lens-y {
+	from {
+		transform: translateY(26px);
+	}
+}
+
+@keyframes art-blink {
+	40%,
+	60% {
+		opacity: 0;
+	}
+}
+
+/* opacity hides the dot a round cap leaves on an empty dash */
+@keyframes art-draw {
+	from {
+		opacity: 0;
+		stroke-dasharray: 1 1;
+		stroke-dashoffset: 1;
+	}
+	1% {
+		opacity: 1;
+	}
+	to {
+		opacity: 1;
+		stroke-dasharray: 1 1;
+		stroke-dashoffset: 0;
+	}
+}
+
+/* stroke- and fill-opacity: unlike opacity, they don't move the art to its own
+   compositor layer for as long as the loop runs */
+@keyframes art-signal {
+	50% {
+		stroke-opacity: 0.45;
+	}
+}
+
+@keyframes art-shackle {
+	from {
+		transform: translateY(-8px);
+	}
+}
+
+@keyframes art-swing {
+	25% {
+		transform: rotate(4deg);
+	}
+	60% {
+		transform: rotate(-2deg);
+	}
+}
+
+@keyframes art-bar {
+	from {
+		transform: scaleY(0.35);
+	}
+}
+
+@keyframes art-key {
+	from {
+		transform: translate(16px, 10px);
+	}
+}
+
+@keyframes art-rosette {
+	from {
+		transform: scale(0.9);
+	}
+	60% {
+		transform: scale(1.03);
+	}
+}
+
+@keyframes art-confetti {
+	from {
+		opacity: 0;
+		transform: translateY(-10px) scale(0.75);
+	}
+}
+
+@keyframes art-turn {
+	from {
+		transform: rotate(-360deg);
+	}
+}
+
+@keyframes art-hour {
+	from {
+		transform: rotate(-30deg);
+	}
+}
+
+@keyframes art-gear {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@keyframes art-light {
+	50% {
+		fill-opacity: 0.55;
+	}
+}

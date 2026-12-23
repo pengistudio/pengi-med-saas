@@ -45,7 +45,7 @@ const ResetPasswordForm = () => {
 		return (
 			<Card className="max-w-md w-full min-w-xs">
 				<CardHeader className="items-center text-center">
-					<Illustration name="link-expired" className="w-40" />
+					<Illustration name="link-expired" className="mx-auto w-40" />
 					<CardTitle>
 						<Text uuid="reset_password.invalid_link.title" />
 					</CardTitle>

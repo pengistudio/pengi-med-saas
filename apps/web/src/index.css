@@ -2,6 +2,7 @@
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
 @import "../../../packages/ui/src/motion.css";
+@import "../../../packages/ui/src/illustration.css";
 @import "@fontsource-variable/figtree";
 @source "../../../packages/ui/src";
 
