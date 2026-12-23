@@ -6,6 +6,10 @@
    same contrast. That needs relative colours; browsers without them get the
    color-mix values, which keep the same order from light to deep. */
 .illustration {
+	/* motion: length of one play, rest included, and how many times it plays */
+	--art-cycle: 2.5s;
+	--art-plays: 3;
+
 	--art-lit: color-mix(in oklab, var(--primary) 50%, oklch(1 0 0));
 	--art-base: color-mix(in oklab, var(--primary) 65%, oklch(0.8 0 0));
 	--art-shade: color-mix(in oklab, var(--primary) 65%, oklch(0.46 0 0));
@@ -57,14 +61,21 @@
 	}
 }
 
-/* Motion. The markup is the finished drawing and every entrance fills
-   backwards, so it plays once and leaves nothing behind; without motion the
-   drawing just shows. Only the router's signal and the maintenance gear loop.
-   Pivots are in viewBox units (240 x 180). */
+/* Motion. The markup is the finished drawing and nothing fills forwards, so an
+   entrance that ends, or never runs, leaves the drawing as it is.
+
+   Every part of a scene shares one cycle, so they stay in step on each play:
+     0-36%    the entrance
+     36-88%   rest on the finished drawing
+     88-100%  a gentle way back to the first frame
+   A part that enters later waits inside its own keyframes, not with a delay.
+   The last play stops halfway, during the rest. Pivots are in viewBox units
+   (240 x 180). At 2.5s, 1% is 25ms. */
 @media (prefers-reduced-motion: no-preference) {
 	.illustration [class^="art-"] {
 		transform-box: view-box;
-		animation-duration: 600ms;
+		animation-duration: var(--art-cycle);
+		animation-iteration-count: calc(var(--art-plays) - 0.5);
 		animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 		animation-fill-mode: backwards;
 	}
@@ -72,14 +83,11 @@
 	/* error: the plug reaches for the socket, stops short and settles back */
 	.illustration .art-plug {
 		animation-name: art-plug;
-		animation-duration: 850ms;
 		animation-timing-function: ease-in-out;
 	}
 	.illustration .art-spark {
 		transform-origin: 133px 72px;
-		animation-name: art-pop;
-		animation-duration: 350ms;
-		animation-delay: 330ms;
+		animation-name: art-spark;
 	}
 
 	.illustration .art-sheet {
@@ -89,35 +97,32 @@
 	/* not-found: x leads and y catches up, which bends the path like the route */
 	.illustration .art-lens-x {
 		animation-name: art-lens-x;
-		animation-duration: 650ms;
 		animation-timing-function: cubic-bezier(0.4, 0, 0.3, 1);
 	}
 	.illustration .art-lens-y {
 		animation-name: art-lens-y;
-		animation-duration: 650ms;
 		animation-timing-function: cubic-bezier(0.7, 0, 0.4, 1);
 	}
 	.illustration .art-question {
 		transform-origin: 162px 80px;
-		animation-name: art-pop;
-		animation-duration: 280ms;
-		animation-delay: 580ms;
+		animation-name: art-question;
 	}
 
+	/* no-results: two even blinks per play, like a real cursor */
 	.illustration .art-caret {
 		animation-name: art-blink;
-		animation-delay: 400ms;
+		animation-duration: calc(var(--art-cycle) / 2);
+		animation-iteration-count: calc(var(--art-plays) * 2);
 		animation-timing-function: ease-in-out;
-		animation-iteration-count: 2;
 	}
 
-	/* strokes with pathLength={1} */
-	.illustration .art-draw {
-		animation-name: art-draw;
+	/* no-connection: the strike draws once, the signal keeps pulsing */
+	.illustration .art-strike {
+		animation-name: art-strike;
 		animation-duration: 350ms;
+		animation-iteration-count: 1;
 		animation-timing-function: ease-out;
 	}
-
 	.illustration .art-signal {
 		animation-name: art-signal;
 		animation-duration: 3.6s;
@@ -129,45 +134,56 @@
 	/* no-access: the shackle closes, then the padlock swings to rest */
 	.illustration .art-shackle {
 		animation-name: art-shackle;
-		animation-duration: 300ms;
 		animation-timing-function: ease-in;
 	}
 	.illustration .art-padlock {
 		transform-origin: 122px 88px;
 		animation-name: art-swing;
-		animation-delay: 280ms;
 		animation-timing-function: ease-in-out;
 	}
 
+	/* locked-feature: the bars' small delays only make them move as a wave */
 	.illustration .art-bar {
 		transform-origin: 0 118px;
 		animation-name: art-bar;
-		animation-duration: 500ms;
 	}
 	.illustration .art-key {
 		animation-name: art-key;
-		animation-duration: 650ms;
-		animation-delay: 200ms;
+	}
+
+	/* strokes with pathLength={1} */
+	.illustration .art-tick-1 {
+		animation-name: art-tick-1;
+		animation-timing-function: ease-out;
+	}
+	.illustration .art-tick-2 {
+		animation-name: art-tick-2;
+		animation-timing-function: ease-out;
+	}
+	.illustration .art-tick-3 {
+		animation-name: art-tick-3;
+		animation-timing-function: ease-out;
 	}
 
 	.illustration .art-rosette {
 		transform-origin: 120px 74px;
 		animation-name: art-rosette;
-		animation-duration: 500ms;
+		animation-timing-function: ease-out;
+	}
+	.illustration .art-rosette-check {
+		animation-name: art-rosette-check;
 		animation-timing-function: ease-out;
 	}
 	.illustration .art-confetti {
 		transform-origin: 120px 74px;
 		animation-name: art-confetti;
-		animation-duration: 700ms;
-		animation-delay: 150ms;
 	}
 
+	/* link-expired: the minute hand does a full turn, the hour hand one hour */
 	.illustration .art-minute,
 	.illustration .art-hour {
 		transform-origin: 174px 117px;
-		animation-name: art-turn;
-		animation-duration: 850ms;
+		animation-name: art-minute;
 		animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 	}
 	.illustration .art-hour {
@@ -188,14 +204,11 @@
 
 	.illustration .art-due {
 		transform-origin: 91px 113.5px;
-		animation-name: art-pop;
-		animation-duration: 350ms;
+		animation-name: art-due;
 	}
 	.illustration .art-renew {
 		transform-origin: 174px 123px;
-		animation-name: art-turn;
-		animation-duration: 650ms;
-		animation-delay: 220ms;
+		animation-name: art-renew;
 		animation-timing-function: cubic-bezier(0.4, 0, 0.2, 1);
 	}
 
@@ -205,51 +218,105 @@
 	}
 	.illustration .art-badge {
 		transform-origin: 178px 126px;
-		animation-name: art-pop;
-		animation-duration: 320ms;
-		animation-delay: 260ms;
+		animation-name: art-badge;
+	}
+	.illustration .art-badge-check {
+		animation-name: art-badge-check;
+		animation-timing-function: ease-out;
 	}
 }
 
 @keyframes art-plug {
-	45%,
-	58% {
+	0%,
+	34%,
+	100% {
+		transform: none;
+	}
+	15%,
+	20% {
 		transform: translateX(9px);
 	}
 }
 
-@keyframes art-pop {
-	from {
+@keyframes art-spark {
+	0%,
+	13% {
 		opacity: 0;
 		transform: scale(0.6);
 	}
-	60% {
+	21% {
 		opacity: 1;
 		transform: scale(1.08);
+	}
+	27%,
+	88% {
+		opacity: 1;
+		transform: none;
+		animation-timing-function: ease-in-out;
+	}
+	100% {
+		opacity: 0;
+		transform: none;
 	}
 }
 
 @keyframes art-sheet {
-	from {
+	0%,
+	100% {
 		transform: translateY(-9px);
 	}
-}
-
-@keyframes art-letter {
-	from {
-		transform: translateY(16px);
+	24%,
+	88% {
+		transform: none;
+		animation-timing-function: ease-in-out;
 	}
 }
 
 @keyframes art-lens-x {
-	from {
+	0%,
+	100% {
 		transform: translateX(-72px);
+	}
+	26%,
+	88% {
+		transform: none;
+		animation-timing-function: ease-in-out;
 	}
 }
 
 @keyframes art-lens-y {
-	from {
+	0%,
+	100% {
 		transform: translateY(26px);
+	}
+	26%,
+	88% {
+		transform: none;
+		animation-timing-function: ease-in-out;
+	}
+}
+
+/* gone before the lens sets off again */
+@keyframes art-question {
+	0%,
+	23% {
+		opacity: 0;
+		transform: scale(0.6);
+	}
+	30% {
+		opacity: 1;
+		transform: scale(1.08);
+	}
+	34%,
+	80% {
+		opacity: 1;
+		transform: none;
+		animation-timing-function: ease-in-out;
+	}
+	87%,
+	100% {
+		opacity: 0;
+		transform: none;
 	}
 }
 
@@ -261,7 +328,7 @@
 }
 
 /* opacity hides the dot a round cap leaves on an empty dash */
-@keyframes art-draw {
+@keyframes art-strike {
 	from {
 		opacity: 0;
 		stroke-dasharray: 1 1;
@@ -286,57 +353,201 @@
 }
 
 @keyframes art-shackle {
-	from {
+	0%,
+	100% {
 		transform: translateY(-8px);
+	}
+	12%,
+	88% {
+		transform: none;
+		animation-timing-function: ease-in-out;
 	}
 }
 
 @keyframes art-swing {
-	25% {
+	0%,
+	11%,
+	35%,
+	100% {
+		transform: none;
+	}
+	17% {
 		transform: rotate(4deg);
 	}
-	60% {
+	26% {
 		transform: rotate(-2deg);
 	}
 }
 
 @keyframes art-bar {
-	from {
+	0%,
+	100% {
 		transform: scaleY(0.35);
+	}
+	20%,
+	88% {
+		transform: none;
+		animation-timing-function: ease-in-out;
 	}
 }
 
 @keyframes art-key {
-	from {
+	0%,
+	8%,
+	100% {
 		transform: translate(16px, 10px);
+	}
+	34%,
+	88% {
+		transform: none;
+		animation-timing-function: ease-in-out;
+	}
+}
+
+@keyframes art-tick-1 {
+	0% {
+		opacity: 0;
+		stroke-dasharray: 1 1;
+		stroke-dashoffset: 1;
+	}
+	0.1% {
+		opacity: 1;
+	}
+	14%,
+	88% {
+		opacity: 1;
+		stroke-dashoffset: 0;
+		animation-timing-function: ease-in-out;
+	}
+	100% {
+		opacity: 0;
+		stroke-dasharray: 1 1;
+		stroke-dashoffset: 0;
+	}
+}
+
+@keyframes art-tick-2 {
+	0%,
+	8% {
+		opacity: 0;
+		stroke-dasharray: 1 1;
+		stroke-dashoffset: 1;
+	}
+	8.1% {
+		opacity: 1;
+	}
+	22%,
+	88% {
+		opacity: 1;
+		stroke-dashoffset: 0;
+		animation-timing-function: ease-in-out;
+	}
+	100% {
+		opacity: 0;
+		stroke-dasharray: 1 1;
+		stroke-dashoffset: 0;
+	}
+}
+
+@keyframes art-tick-3 {
+	0%,
+	16% {
+		opacity: 0;
+		stroke-dasharray: 1 1;
+		stroke-dashoffset: 1;
+	}
+	16.1% {
+		opacity: 1;
+	}
+	30%,
+	88% {
+		opacity: 1;
+		stroke-dashoffset: 0;
+		animation-timing-function: ease-in-out;
+	}
+	100% {
+		opacity: 0;
+		stroke-dasharray: 1 1;
+		stroke-dashoffset: 0;
 	}
 }
 
 @keyframes art-rosette {
-	from {
+	0%,
+	100% {
 		transform: scale(0.9);
 	}
-	60% {
+	12% {
 		transform: scale(1.03);
+	}
+	20%,
+	88% {
+		transform: none;
+		animation-timing-function: ease-in-out;
+	}
+}
+
+@keyframes art-rosette-check {
+	0%,
+	12% {
+		opacity: 0;
+		stroke-dasharray: 1 1;
+		stroke-dashoffset: 1;
+	}
+	12.1% {
+		opacity: 1;
+	}
+	26%,
+	88% {
+		opacity: 1;
+		stroke-dashoffset: 0;
+		animation-timing-function: ease-in-out;
+	}
+	100% {
+		opacity: 0;
+		stroke-dasharray: 1 1;
+		stroke-dashoffset: 0;
 	}
 }
 
 @keyframes art-confetti {
-	from {
+	0%,
+	6% {
 		opacity: 0;
 		transform: translateY(-10px) scale(0.75);
 	}
+	34%,
+	88% {
+		opacity: 1;
+		transform: none;
+		animation-timing-function: ease-in-out;
+	}
+	100% {
+		opacity: 0;
+		transform: none;
+	}
 }
 
-@keyframes art-turn {
-	from {
+/* a full turn starts where it ends, so it needs no way back */
+@keyframes art-minute {
+	0% {
 		transform: rotate(-360deg);
+	}
+	34%,
+	100% {
+		transform: rotate(0deg);
 	}
 }
 
 @keyframes art-hour {
-	from {
+	0%,
+	100% {
 		transform: rotate(-30deg);
+	}
+	34%,
+	88% {
+		transform: none;
+		animation-timing-function: ease-in-out;
 	}
 }
 
@@ -349,5 +560,95 @@
 @keyframes art-light {
 	50% {
 		fill-opacity: 0.55;
+	}
+}
+
+@keyframes art-due {
+	0% {
+		opacity: 0;
+		transform: scale(0.6);
+	}
+	8% {
+		opacity: 1;
+		transform: scale(1.08);
+	}
+	14%,
+	88% {
+		opacity: 1;
+		transform: none;
+		animation-timing-function: ease-in-out;
+	}
+	100% {
+		opacity: 0;
+		transform: none;
+	}
+}
+
+@keyframes art-renew {
+	0%,
+	9% {
+		transform: rotate(-360deg);
+	}
+	35%,
+	100% {
+		transform: rotate(0deg);
+	}
+}
+
+@keyframes art-letter {
+	0%,
+	100% {
+		transform: translateY(16px);
+	}
+	24%,
+	88% {
+		transform: none;
+		animation-timing-function: ease-in-out;
+	}
+}
+
+@keyframes art-badge {
+	0%,
+	10% {
+		opacity: 0;
+		transform: scale(0.6);
+	}
+	18% {
+		opacity: 1;
+		transform: scale(1.08);
+	}
+	23%,
+	84% {
+		opacity: 1;
+		transform: none;
+		animation-timing-function: ease-in-out;
+	}
+	94%,
+	100% {
+		opacity: 0;
+		transform: none;
+	}
+}
+
+@keyframes art-badge-check {
+	0%,
+	21% {
+		opacity: 0;
+		stroke-dasharray: 1 1;
+		stroke-dashoffset: 1;
+	}
+	21.1% {
+		opacity: 1;
+	}
+	35%,
+	88% {
+		opacity: 1;
+		stroke-dashoffset: 0;
+		animation-timing-function: ease-in-out;
+	}
+	100% {
+		opacity: 0;
+		stroke-dasharray: 1 1;
+		stroke-dashoffset: 0;
 	}
 }

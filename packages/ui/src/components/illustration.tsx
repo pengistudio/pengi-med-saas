@@ -308,7 +308,7 @@ function NoConnectionArt() {
 			>
 				<path d="M0 0H240V180H0z" fill="white" />
 				<path
-					className="art-draw"
+					className="art-strike"
 					pathLength={1}
 					d="M88 30L152 106"
 					stroke="black"
@@ -338,7 +338,7 @@ function NoConnectionArt() {
 				<circle cx="120" cy="99" r="7" fill={BASE} />
 			</g>
 			<path
-				className="art-draw"
+				className="art-strike"
 				pathLength={1}
 				d="M88 30L152 106"
 				stroke={SHADE}
@@ -557,8 +557,7 @@ function AllClearArt() {
 				<g key={y}>
 					<rect x="74" y={y} width="20" height="20" rx="5" fill={BASE} />
 					<path
-						className="art-draw"
-						style={{ animationDelay: `${row * 200}ms` }}
+						className={`art-tick-${row + 1}`}
 						pathLength={1}
 						d={`M79 ${y + 10}L83 ${y + 14}L90 ${y + 6}`}
 						stroke={PAPER}
@@ -626,8 +625,7 @@ function SuccessArt() {
 				<circle cx="120" cy="74" r="41" fill={LIT} />
 				<circle cx="121.5" cy="75.5" r="35" fill={SHADE} />
 				<path
-					className="art-draw"
-					style={{ animationDelay: "300ms" }}
+					className="art-rosette-check"
 					pathLength={1}
 					d="M104 76L116 88L139 63"
 					stroke={PAPER}
@@ -834,6 +832,8 @@ function PlanExpiredArt() {
 					)),
 				)}
 			</g>
+			{/* an ordinary day until the due mark lands on it */}
+			<rect x="81" y="105" width="20" height="17" rx="3" fill={PAPER_SHADE} />
 			<rect
 				className="art-due"
 				x="80"
@@ -920,8 +920,7 @@ function EmailSentArt() {
 					{...round}
 				/>
 				<path
-					className="art-draw"
-					style={{ animationDelay: "520ms" }}
+					className="art-badge-check"
 					pathLength={1}
 					d="M165 127L174 136L191 117"
 					stroke={PAPER}
