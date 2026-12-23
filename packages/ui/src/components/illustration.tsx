@@ -209,38 +209,31 @@ function NotFoundArt() {
 				{...round}
 			/>
 			{/* magnifier */}
-			<g className="art-lens-x">
-				<g className="art-lens-y">
+			<g className="art-lens">
+				<path d="M184 100L208 124" stroke={DEEP} strokeWidth="13" {...round} />
+				<path d="M183 99L190 106" stroke={INK} strokeWidth="9" />
+				<circle
+					cx="162"
+					cy="78"
+					r="31"
+					fill={PAPER}
+					stroke={BASE}
+					strokeWidth="8"
+				/>
+				<path
+					d="M135 72A28 28 0 0 1 154 51"
+					stroke={LIT}
+					strokeWidth="3.5"
+					{...round}
+				/>
+				<g className="art-question">
 					<path
-						d="M184 100L208 124"
-						stroke={DEEP}
-						strokeWidth="13"
+						d="M152 71A10 10 0 1 1 166 80.500C163 82 162 84 162 87"
+						stroke={WARM_SHADE}
+						strokeWidth="6"
 						{...round}
 					/>
-					<path d="M183 99L190 106" stroke={INK} strokeWidth="9" />
-					<circle
-						cx="162"
-						cy="78"
-						r="31"
-						fill={PAPER}
-						stroke={BASE}
-						strokeWidth="8"
-					/>
-					<path
-						d="M135 72A28 28 0 0 1 154 51"
-						stroke={LIT}
-						strokeWidth="3.5"
-						{...round}
-					/>
-					<g className="art-question">
-						<path
-							d="M152 71A10 10 0 1 1 166 80.500C163 82 162 84 162 87"
-							stroke={WARM_SHADE}
-							strokeWidth="6"
-							{...round}
-						/>
-						<circle cx="162" cy="97" r="3.8" fill={WARM_SHADE} />
-					</g>
+					<circle cx="162" cy="97" r="3.8" fill={WARM_SHADE} />
 				</g>
 			</g>
 		</>
@@ -562,7 +555,7 @@ function AllClearArt() {
 					<rect x="74" y={y} width="20" height="20" rx="5" fill={BASE} />
 					<path
 						className="art-tick"
-						style={{ animationDelay: `${row * 120 + 60}ms` }}
+						style={{ animationDelay: `${row * 220 + 120}ms` }}
 						pathLength={1}
 						d={`M79 ${y + 10}L83 ${y + 14}L90 ${y + 6}`}
 						stroke={PAPER}
