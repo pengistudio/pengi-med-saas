@@ -44,7 +44,7 @@ const VerifyEmailPage = () => {
 				{state === "success" && (
 					<>
 						<CardHeader className="items-center text-center">
-							<Illustration name="success" className="w-40" />
+							<Illustration name="success" className="mx-auto w-40" />
 							<CardTitle>
 								<Text uuid="verify_email.success.title" />
 							</CardTitle>
@@ -62,7 +62,7 @@ const VerifyEmailPage = () => {
 				{state === "error" && (
 					<>
 						<CardHeader className="items-center text-center">
-							<Illustration name="link-expired" className="w-40" />
+							<Illustration name="link-expired" className="mx-auto w-40" />
 							<CardTitle>
 								<Text uuid="verify_email.error.title" />
 							</CardTitle>
