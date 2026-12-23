@@ -166,9 +166,12 @@ const SignupForm = () => {
 		navigate(`/login/environments?exchange_token=${session.exchange_token}`);
 	}
 
+	// Each step needs its own key: without it React reuses the previous step's
+	// form state (values, submitted flag).
 	if (step === "email") {
 		return (
 			<Form<typeof emailStepSchema>
+				key="email"
 				schema={emailStepSchema}
 				onSubmit={onEmailStepSubmit}
 				className="max-w-md w-full min-w-xs"
@@ -217,6 +220,7 @@ const SignupForm = () => {
 	if (step === "existing_account") {
 		return (
 			<Form<typeof existingAccountSchema>
+				key="existing_account"
 				schema={existingAccountSchema}
 				onSubmit={onExistingAccountSubmit}
 				className="max-w-md w-full min-w-xs"
@@ -263,6 +267,7 @@ const SignupForm = () => {
 
 	return (
 		<Form<typeof signupSchema>
+			key="new_account"
 			schema={signupSchema}
 			onSubmit={onSignupSubmit}
 			className="max-w-md w-full min-w-xs"
