@@ -569,6 +569,14 @@ const devRoutes: RouteObject[] = isDev
 					lazy(() => import("@/pages/dev/illustration-gallery")),
 				),
 			},
+			{
+				path: "/dev/waiting-room",
+				element: createElement(
+					lazy(
+						() => import("@/pages/dev/waiting-room-pilot/waiting-room-pilot"),
+					),
+				),
+			},
 		]
 	: [];
 
