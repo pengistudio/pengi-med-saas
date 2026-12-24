@@ -314,3 +314,27 @@ func TestClinicalDocuments_OldCustomTemplateStillWorks(t *testing.T) {
 		t.Fatalf("got %q", got)
 	}
 }
+
+// A long prescription continues on another sheet. The signature used to be
+// pinned to the bottom of a fixed-height page and covered the medications.
+func TestPrescriptionTemplate_LongTextIsNotCovered(t *testing.T) {
+	src, err := clinical_templates.Prescription.DefaultSource()
+	if err != nil {
+		t.Fatal(err)
+	}
+	html := string(src)
+	for _, pinned := range []string{"position: absolute", "position: fixed"} {
+		if strings.Contains(html, pinned) {
+			t.Errorf("%q takes a block out of the flow: it can cover the medications", pinned)
+		}
+	}
+	if strings.Contains(html, ";\n            height: 148mm") {
+		t.Error("a fixed page height makes long text overflow")
+	}
+	// Every sheet says whose prescription it is and how many there are.
+	for _, want := range []string{"<tfoot>", `counter(page) " de " counter(pages)`} {
+		if !strings.Contains(html, want) {
+			t.Errorf("missing %q", want)
+		}
+	}
+}

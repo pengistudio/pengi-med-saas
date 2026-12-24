@@ -85,12 +85,12 @@ func TestDownloadPrescription_PrintsOfficeDataAndRecordDiagnosis(t *testing.T) {
 	}
 
 	html := render()
-	for _, want := range []string{"Av. Quito 123", "Teléfono:</span> 0922222222", "J02.9 Faringitis aguda", "Amoxicilina: 1 cápsula"} {
+	for _, want := range []string{"Av. Quito 123", "Teléfono: 0922222222", "J02.9 Faringitis aguda", "Amoxicilina: 1 cápsula"} {
 		if !strings.Contains(html, want) {
 			t.Errorf("prescription missing %q", want)
 		}
 	}
-	for _, bad := range []string{"Teléfono:</span> 0911111111", "Diagnóstico antiguo"} {
+	for _, bad := range []string{"Teléfono: 0911111111", "Diagnóstico antiguo"} {
 		if strings.Contains(html, bad) {
 			t.Errorf("prescription prints %q", bad)
 		}
@@ -104,7 +104,7 @@ func TestDownloadPrescription_PrintsOfficeDataAndRecordDiagnosis(t *testing.T) {
 	if !strings.Contains(html, "Diagnóstico antiguo") {
 		t.Error("patient's diagnosis should be the fallback")
 	}
-	if strings.Contains(html, "Dirección:") || strings.Contains(html, "Teléfono:</span>") {
+	if strings.Contains(html, "Dirección:") || strings.Contains(html, "Teléfono: ") {
 		t.Error("empty office data should be hidden")
 	}
 }
