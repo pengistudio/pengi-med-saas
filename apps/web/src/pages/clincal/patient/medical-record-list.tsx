@@ -8,6 +8,7 @@ import {
 	DialogHeader,
 	DialogTitle,
 	EmptyState,
+	Skeleton,
 	Text,
 	useToast,
 } from "@pengi/ui";
@@ -21,6 +22,7 @@ import {
 	Pencil,
 	Pill,
 	Plus,
+	RefreshCw,
 	Trash,
 	TriangleAlert,
 } from "lucide-react";
@@ -62,29 +64,126 @@ import { getMedicalRecordColumns } from "@/sections/columns/clinical/medical-rec
 import MedicalRecordDeleteForm, {
 	type MedicalRecordDeleteValues,
 } from "@/sections/forms/clinical/medical-record-delete-form";
-import {
-	selectPatient,
-	selectSetPatient,
-	usePatientStore,
-} from "@/store/patient-store";
 import { rowsAs, useRowStore } from "@/store/row-store";
 
+/**
+ * The patient of the URL, the only one this page shows and acts on. The answer
+ * is kept with the ID it was asked for, so another patient's data never shows,
+ * not even in the render right after the URL changes. `patient` is undefined
+ * while loading and null when it could not be loaded.
+ */
+function useUrlPatient(patientId: number | undefined) {
+	const [answer, setAnswer] = React.useState<{
+		patientId: number;
+		patient: Patient | null;
+	}>();
+	const [attempt, setAttempt] = React.useState(0);
+
+	// `attempt` re-runs the load on retry.
+	React.useEffect(() => {
+		if (!patientId) return;
+		let cancelled = false;
+		getPatientById(patientId).then((res) => {
+			if (cancelled) return;
+			const loaded =
+				res.success && res.data?.ID === patientId ? res.data : null;
+			setAnswer({ patientId, patient: loaded });
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [patientId, attempt]);
+
+	const current = answer?.patientId === patientId ? answer?.patient : undefined;
+	return {
+		// Without a valid ID there is nothing to wait for.
+		patient: patientId ? current : null,
+		/** Applies a saved change, unless the page moved on to someone else. */
+		update: (updated: Patient) =>
+			setAnswer((prev) =>
+				prev?.patientId === updated.ID ? { ...prev, patient: updated } : prev,
+			),
+		retry: () => {
+			setAnswer(undefined);
+			setAttempt((n) => n + 1);
+		},
+	};
+}
+
 const MedicalRecords = () => {
-	const patient = usePatientStore(selectPatient);
-	const setPatient = usePatientStore(selectSetPatient);
 	const { patientId } = useParams<{ patientId: string }>();
+	const { textGet } = useText();
+	const { patient, update, retry } = useUrlPatient(
+		Number(patientId) || undefined,
+	);
+
+	if (patient) {
+		// Keyed by patient: page, selection, dialogs and lists start over.
+		return (
+			<PatientRecords key={patient.ID} patient={patient} setPatient={update} />
+		);
+	}
+	return (
+		<main className="grid flex-1 items-start gap-6 auto-rows-max">
+			{patient === null ? (
+				<LoadError
+					title={textGet("clinical.consultation_patient.error.title")}
+					onRetry={retry}
+				/>
+			) : (
+				<div role="status" className="space-y-3">
+					<span className="sr-only">
+						{textGet("clinical.consultation_patient.loading")}
+					</span>
+					<Skeleton className="h-8 w-64" />
+					<Skeleton className="h-4 w-40" />
+				</div>
+			)}
+		</main>
+	);
+};
+
+function LoadError({
+	title,
+	size,
+	onRetry,
+}: {
+	title: string;
+	size?: "sm";
+	onRetry: () => void;
+}) {
+	const { textGet } = useText();
+	return (
+		<div role="alert">
+			<EmptyState
+				size={size}
+				illustration="error"
+				title={title}
+				action={
+					<Button type="button" variant="outline" onClick={onRetry}>
+						<RefreshCw aria-hidden />
+						{textGet("clinical.consultation_patient.error.retry")}
+					</Button>
+				}
+			/>
+		</div>
+	);
+}
+
+/** The page of one loaded patient. Mount it with `key={patient.ID}`. */
+function PatientRecords({
+	patient,
+	setPatient,
+}: {
+	patient: Patient;
+	setPatient: (patient: Patient) => void;
+}) {
+	const patientId = patient.ID;
 	const navigate = useNavigate();
 	// Set when coming from the waiting room: the new consultation is linked to
 	// that appointment (and gets its triage vital signs).
 	const [searchParams] = useSearchParams();
 	const appointmentId = searchParams.get("appointment_id");
-
-	React.useEffect(() => {
-		if (!patientId) return;
-		getPatientById(Number(patientId)).then((res) => {
-			if (res.success && res.data) setPatient(res.data as Patient);
-		});
-	}, [patientId, setPatient]);
 	const { infoToast } = useToast();
 	const { checkPermission } = usePermission();
 	const { textGet, formatDate } = useText();
@@ -95,6 +194,9 @@ const MedicalRecords = () => {
 	const [page, setPage] = React.useState(1);
 	const [totalPages, setTotalPages] = React.useState(1);
 	const [loading, setLoading] = React.useState(true);
+	const [recordsFailed, setRecordsFailed] = React.useState(false);
+	// Re-runs the current queries (after a change, or on retry).
+	const [reload, setReload] = React.useState(0);
 	const [showPrescription, setShowPrescription] = React.useState(false);
 	const [showEditPrescription, setShowEditPrescription] = React.useState(false);
 	const [selectedRecord, setSelectedRecord] =
@@ -114,40 +216,45 @@ const MedicalRecords = () => {
 		DeletedMedicalRecord[]
 	>([]);
 	const [deletedLoading, setDeletedLoading] = React.useState(false);
+	const [deletedFailed, setDeletedFailed] = React.useState(false);
 	const [restoringId, setRestoringId] = React.useState<number | null>(null);
 
-	const loadDeleted = React.useCallback(() => {
-		if (!patient) return;
-		getDeletedMedicalRecords(patient.ID).then((res) => {
+	// Both lists ignore an answer that arrives after the query changed.
+	React.useEffect(() => {
+		if (!showDeleted) return;
+		let cancelled = false;
+		getDeletedMedicalRecords(patientId).then((res) => {
+			if (cancelled) return;
 			setDeletedRecords(res.success ? (res.data ?? []) : []);
+			setDeletedFailed(!res.success);
 			setDeletedLoading(false);
 		});
-	}, [patient]);
+		return () => {
+			cancelled = true;
+		};
+	}, [showDeleted, patientId, reload]);
 
-	React.useEffect(() => {
-		if (showDeleted) loadDeleted();
-	}, [showDeleted, loadDeleted]);
-
-	// Show the spinner as soon as the query changes (adjust state during render).
-	const [prevQuery, setPrevQuery] = React.useState({ patient, page });
-	if (prevQuery.patient !== patient || prevQuery.page !== page) {
-		setPrevQuery({ patient, page });
-		if (patient) setLoading(true);
+	// Show the spinner as soon as the page changes (adjust state during render).
+	const [prevPage, setPrevPage] = React.useState(page);
+	if (prevPage !== page) {
+		setPrevPage(page);
+		setLoading(true);
 	}
 
 	React.useEffect(() => {
-		if (!patient) return;
-		getMedicalRecords(patient.ID, { page, limit: 10 })
-			.then((res) => {
-				if (res.success && res.data) {
-					setMedicalRecords(res.data.items);
-					setTotalPages(res.data.total_pages);
-				}
-			})
-			.finally(() => {
-				setLoading(false);
-			});
-	}, [patient, page]);
+		let cancelled = false;
+		getMedicalRecords(patientId, { page, limit: 10 }).then((res) => {
+			if (cancelled) return;
+			const loaded = res.success ? res.data : null;
+			setMedicalRecords(loaded?.items ?? []);
+			if (loaded) setTotalPages(loaded.total_pages);
+			setRecordsFailed(!loaded);
+			setLoading(false);
+		});
+		return () => {
+			cancelled = true;
+		};
+	}, [patientId, page, reload]);
 
 	const latestPrescription = React.useMemo(() => {
 		const withPrescription = medicalRecords.filter((r) => r.prescription);
@@ -159,125 +266,118 @@ const MedicalRecords = () => {
 		return sorted[0].prescription;
 	}, [medicalRecords]);
 
-	const displayName = patient
-		? patient.full_name || `${patient.first_name} ${patient.last_name}`.trim()
-		: "";
-	const age = ageInYears(patient?.birth_date);
-	const allergies = parseAllergies(patient?.allergies);
+	const displayName =
+		patient.full_name || `${patient.first_name} ${patient.last_name}`.trim();
+	const age = ageInYears(patient.birth_date);
+	const allergies = parseAllergies(patient.allergies);
 
 	return (
 		<main className="grid flex-1 items-start gap-6 auto-rows-max">
-			{patient && (
-				<div className="space-y-3">
-					<nav className="flex items-center gap-1.5 text-sm text-muted-foreground">
-						<button
-							type="button"
-							onClick={() => navigate("/clinical")}
-							className="rounded-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-						>
-							<Text uuid="dashboard.clinical.patients" />
-						</button>
-						<ChevronRight className="h-3.5 w-3.5" />
-						<span className="truncate text-foreground">{displayName}</span>
-					</nav>
-					<PageHeader
-						title={
-							<span className="flex flex-wrap items-center gap-x-3 gap-y-2">
-								{displayName}
-								{patient.critical && (
-									<Badge variant="destructive" className="font-medium">
-										<CircleAlert />
-										<Text uuid="clinical.patient_card.critical" />
-									</Badge>
-								)}
-								{allergies.length > 0 && (
-									<Badge
-										variant="outline"
-										className="border-amber-300 bg-amber-50 font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300"
-										title={allergies.join(", ")}
-									>
-										<TriangleAlert />
-										<Text uuid="clinical.patient_card.has_allergies" />
-									</Badge>
-								)}
-								{checkPermission([
-									PERMISSIONS.APPOINTMENTS.PERMISSION_READ_APPOINTMENT,
-								]) && <NoShowBadge patientId={patient.ID} />}
-							</span>
-						}
-						description={
-							<span className="flex flex-wrap items-center gap-x-5 gap-y-1">
-								<span className="inline-flex items-center gap-1.5">
-									<IdCard className="h-4 w-4" />
-									<span className="tabular-nums text-foreground">
-										{patient.document}
-									</span>
+			<div className="space-y-3">
+				<nav className="flex items-center gap-1.5 text-sm text-muted-foreground">
+					<button
+						type="button"
+						onClick={() => navigate("/clinical")}
+						className="rounded-sm transition-colors hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+					>
+						<Text uuid="dashboard.clinical.patients" />
+					</button>
+					<ChevronRight className="h-3.5 w-3.5" />
+					<span className="truncate text-foreground">{displayName}</span>
+				</nav>
+				<PageHeader
+					title={
+						<span className="flex flex-wrap items-center gap-x-3 gap-y-2">
+							{displayName}
+							{patient.critical && (
+								<Badge variant="destructive" className="font-medium">
+									<CircleAlert />
+									<Text uuid="clinical.patient_card.critical" />
+								</Badge>
+							)}
+							{allergies.length > 0 && (
+								<Badge
+									variant="outline"
+									className="border-amber-300 bg-amber-50 font-medium text-amber-800 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-300"
+									title={allergies.join(", ")}
+								>
+									<TriangleAlert />
+									<Text uuid="clinical.patient_card.has_allergies" />
+								</Badge>
+							)}
+							{checkPermission([
+								PERMISSIONS.APPOINTMENTS.PERMISSION_READ_APPOINTMENT,
+							]) && <NoShowBadge patientId={patient.ID} />}
+						</span>
+					}
+					description={
+						<span className="flex flex-wrap items-center gap-x-5 gap-y-1">
+							<span className="inline-flex items-center gap-1.5">
+								<IdCard className="h-4 w-4" />
+								<span className="tabular-nums text-foreground">
+									{patient.document}
 								</span>
-								{age !== null && (
-									<span className="inline-flex items-center gap-1.5">
-										<Cake className="h-4 w-4" />
-										{formatAge(age, patient.birth_date_estimated, textGet)}
-									</span>
-								)}
 							</span>
-						}
-						actions={
-							<>
-								<OpenChatButton
-									patient={patient}
-									onOpenExternal={handleContactWhatsApp}
-								/>
-								{checkPermission([
-									PERMISSIONS.MEDICAL_RECORD.PERMISSION_UPDATE_PATIENT,
-								]) && (
-									<Button variant="outline" onClick={handleEditPatient}>
-										<Pencil />
-										<Text uuid="clinical.medical_record.edit_patient" />
-									</Button>
-								)}
-								{checkPermission([
-									PERMISSIONS.MEDICAL_RECORD.PERMISSION_CREATE_MEDICAL_RECORD,
-								]) && (
-									<Button onClick={handleCreateMedicalRecord}>
-										<Plus />
-										<Text uuid="clinical.medical_record.new_consultation" />
-									</Button>
-								)}
-							</>
-						}
-					/>
-					<FollowUpSummary
-						patient={patient}
-						onSaved={(updated) => setPatient(updated)}
-						actions={
-							<Button
-								type="button"
-								size="sm"
-								variant="outline"
-								onClick={
-									patient.critical ? handleCriticalRevert : handleCritical
-								}
-							>
-								<CircleAlert />
-								{patient.critical ? (
-									<Text uuid="clinical.medical_record.unmark_critical" />
-								) : (
-									<Text uuid="clinical.medical_record.mark_critical" />
-								)}
-							</Button>
-						}
-					/>
-				</div>
-			)}
-			{patient && <AISummaryPanel key={patient.ID} patientId={patient.ID} />}
+							{age !== null && (
+								<span className="inline-flex items-center gap-1.5">
+									<Cake className="h-4 w-4" />
+									{formatAge(age, patient.birth_date_estimated, textGet)}
+								</span>
+							)}
+						</span>
+					}
+					actions={
+						<>
+							<OpenChatButton
+								patient={patient}
+								onOpenExternal={handleContactWhatsApp}
+							/>
+							{checkPermission([
+								PERMISSIONS.MEDICAL_RECORD.PERMISSION_UPDATE_PATIENT,
+							]) && (
+								<Button variant="outline" onClick={handleEditPatient}>
+									<Pencil />
+									<Text uuid="clinical.medical_record.edit_patient" />
+								</Button>
+							)}
+							{checkPermission([
+								PERMISSIONS.MEDICAL_RECORD.PERMISSION_CREATE_MEDICAL_RECORD,
+							]) && (
+								<Button onClick={handleCreateMedicalRecord}>
+									<Plus />
+									<Text uuid="clinical.medical_record.new_consultation" />
+								</Button>
+							)}
+						</>
+					}
+				/>
+				<FollowUpSummary
+					patient={patient}
+					onSaved={setPatient}
+					actions={
+						<Button
+							type="button"
+							size="sm"
+							variant="outline"
+							onClick={patient.critical ? handleCriticalRevert : handleCritical}
+						>
+							<CircleAlert />
+							{patient.critical ? (
+								<Text uuid="clinical.medical_record.unmark_critical" />
+							) : (
+								<Text uuid="clinical.medical_record.mark_critical" />
+							)}
+						</Button>
+					}
+				/>
+			</div>
+			<AISummaryPanel patientId={patientId} />
 			<div className="grid grid-cols-1 items-start gap-6 lg:grid-cols-[340px_minmax(0,1fr)]">
-				{patient && (
-					<PatientCard
-						patient={patient}
-						onEditPatient={handleEditPatient}
-						latestRecord={page === 1 ? medicalRecords[0] : undefined}
-					/>
-				)}
+				<PatientCard
+					patient={patient}
+					onEditPatient={handleEditPatient}
+					latestRecord={page === 1 ? medicalRecords[0] : undefined}
+				/>
 				<section className="min-w-0">
 					<div className="flex items-center justify-between gap-2">
 						<h2 className="text-lg font-semibold">
@@ -328,7 +428,22 @@ const MedicalRecords = () => {
 							)}
 						</div>
 					</div>
-					{showDeleted ? (
+					{(
+						showDeleted
+							? deletedFailed && !deletedLoading
+							: recordsFailed && !loading
+					) ? (
+						// Never an empty table: it would look like a real, empty history.
+						<LoadError
+							size="sm"
+							title={textGet("portal.section.error")}
+							onRetry={() => {
+								setLoading(true);
+								setDeletedLoading(true);
+								reloadRecords();
+							}}
+						/>
+					) : showDeleted ? (
 						<DataTable
 							columns={getDeletedMedicalRecordColumns(
 								handleRestore,
@@ -502,23 +617,16 @@ const MedicalRecords = () => {
 		setRestoringId(null);
 		if (res.success) {
 			setDeletedLoading(true);
-			loadDeleted();
 			reloadRecords();
 		}
 	}
 
 	function reloadRecords() {
-		if (!patient) return;
-		getMedicalRecords(patient.ID, { page, limit: 10 }).then((res) => {
-			if (res.success && res.data) {
-				setMedicalRecords(res.data.items);
-				setTotalPages(res.data.total_pages);
-			}
-		});
+		setReload((n) => n + 1);
 	}
 
 	function handleSendWhatsAppPrescription(record: MedicalRecord) {
-		if (!patient?.phone) {
+		if (!patient.phone) {
 			infoToast(textGet("clinical.medical_record.contact_error.title"), {
 				description: textGet(
 					"clinical.medical_record.contact_error.description",
@@ -560,18 +668,18 @@ const MedicalRecords = () => {
 
 	function handleCreateMedicalRecord() {
 		const params = new URLSearchParams({
-			patient_id: String(patient?.ID),
+			patient_id: String(patientId),
 		});
 		if (appointmentId) params.set("appointment_id", appointmentId);
 		navigate(`/clinical/medical-records/create?${params.toString()}`);
 	}
 
 	function handleEditPatient() {
-		navigate(`/clinical/edit/${patient?.ID}`);
+		navigate(`/clinical/edit/${patient.ID}`);
 	}
 
 	function handleContactWhatsApp() {
-		if (!patient?.phone) {
+		if (!patient.phone) {
 			infoToast(textGet("clinical.medical_record.contact_error.title"), {
 				description: textGet(
 					"clinical.medical_record.contact_error.description",
@@ -584,8 +692,6 @@ const MedicalRecords = () => {
 	}
 
 	async function handleCritical() {
-		if (!patient) return;
-
 		const { success, data } = await updateCritical(patient.ID);
 		if (success && data) {
 			setPatient({ ...patient, critical: (data as Patient).critical });
@@ -593,13 +699,11 @@ const MedicalRecords = () => {
 	}
 
 	async function handleCriticalRevert() {
-		if (!patient) return;
-
 		const { success, data } = await updateCriticalRevert(patient.ID);
 		if (success && data) {
 			setPatient({ ...patient, critical: (data as Patient).critical });
 		}
 	}
-};
+}
 
 export default MedicalRecords;
