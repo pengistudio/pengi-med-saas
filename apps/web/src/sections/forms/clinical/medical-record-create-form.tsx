@@ -342,11 +342,12 @@ const CreateMedicalRecordForm = ({ visitType }: { visitType: VisitType }) => {
 			if (items.length > 0) {
 				const content = items.map((item) => item.medication).join("\n");
 				const indications = items
-					.map((item) =>
-						[item.dose, item.frequency, item.duration, item.notes]
+					.map((item) => {
+						const usage = [item.dose, item.frequency, item.duration, item.notes]
 							.filter(Boolean)
-							.join(" — "),
-					)
+							.join(" — ");
+						return usage ? `${item.medication}: ${usage}` : item.medication;
+					})
 					.join("\n");
 				prescription = { content, indications, items };
 			}

@@ -1,17 +1,21 @@
 package clinical_handlers
 
 import (
+	"cmp"
+	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
 	"pengi-med-saas/core/pdfrender"
 	"pengi-med-saas/core/tenantdb"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
+	"gorm.io/datatypes"
 	"gorm.io/gorm"
 
 	"pengi-med-saas/core/audit"
@@ -24,6 +28,7 @@ import (
 	company_models "pengi-med-saas/features/companies/models"
 	doctor_services "pengi-med-saas/features/doctors/services"
 	signature_services "pengi-med-saas/features/signatures/services"
+	tenant_models "pengi-med-saas/features/tenants/models"
 	auth_middleware "pengi-med-saas/features/users/middleware"
 )
 
@@ -53,7 +58,7 @@ func (h *DownloadRecordHandler) DownloadPrescription(c *gin.Context) {
 	// 1. Fetch Medical Record
 	var record clinical_models.MedicalRecord
 	err = tenantdb.For(c, h.db).
-		Preload("Prescription").
+		Preload("Prescription.Items").
 		First(&record, recordID).Error
 
 	if err != nil {
@@ -115,12 +120,24 @@ func generatePrescriptionPDF(db *gorm.DB, renderer *pdfrender.Renderer, c *gin.C
 		fullName = strings.TrimSpace(patient.FirstName + " " + patient.LastName)
 	}
 
-	diagnosis := patient.Diagnosis
+	// The consultation's own diagnoses; the patient's is only a fallback.
+	diagnosis := diagnosesText(record.Diagnoses)
+	if diagnosis == "" {
+		diagnosis = patient.Diagnosis
+	}
 	if diagnosis == "" {
 		diagnosis = "___________________________"
 	}
 
-	phone := patient.Phone
+	// The office contact data; the template hides what is empty.
+	var tenant tenant_models.Tenant
+	if err := db.Select("id", "address").Limit(1).Find(&tenant, tenantdb.TenantID(c)).Error; err != nil {
+		return nil, err
+	}
+	doctorPhone := ""
+	if d := doctor_services.First(tenantdb.For(c, db), prescriptionDoctorID(record), record.DoctorID, patient.DoctorID); d != nil {
+		doctorPhone = strings.TrimSpace(d.Phone)
+	}
 
 	// Calculate age
 	age := calculateAge(patient.BirthDate)
@@ -138,10 +155,11 @@ func generatePrescriptionPDF(db *gorm.DB, renderer *pdfrender.Renderer, c *gin.C
 		MedicalRecordID:     record.ID,
 		Diagnosis:           diagnosis,
 		PrescriptionContent: record.Prescription.Content,
-		Indications:         record.Prescription.Indications,
-		Phone:               phone,
+		Indications:         prescriptionIndications(record.Prescription),
+		Phone:               patient.Phone,
+		DoctorPhone:         doctorPhone,
 		TradeName:           tradeName,
-		Address:             "Ecuador", // Default, as location isn't currently in models
+		Address:             strings.TrimSpace(tenant.Address),
 		Signature:           stamp,
 	}
 
@@ -155,7 +173,7 @@ func (h *DownloadRecordHandler) SignPrescription(c *gin.Context) envelope.Respon
 		return envelope.ErrorResponse(http.StatusBadRequest, "error.invalid_request", core_errors.ErrClinicalInvalidRequest)
 	}
 	var record clinical_models.MedicalRecord
-	if err := tenantdb.For(c, h.db).Preload("Prescription").First(&record, recordID).Error; err != nil {
+	if err := tenantdb.For(c, h.db).Preload("Prescription.Items").First(&record, recordID).Error; err != nil {
 		return envelope.ErrorResponse(http.StatusNotFound, "error.not_found", core_errors.ErrClinicalRecordNotFound)
 	}
 	if record.Prescription == nil || (record.Prescription.Content == "" && record.Prescription.Indications == "") {
@@ -186,6 +204,57 @@ func (h *DownloadRecordHandler) SignPrescription(c *gin.Context) envelope.Respon
 	}
 	record.Prescription.DocumentSignature = sig
 	return envelope.SuccessResponse(record.Prescription, "signature.document.sign.success")
+}
+
+// prescriptionIndications is the indications text a prescription prints.
+// Structured prescriptions saved before the form named each medication stored
+// only "dose — frequency — …" lines, so the patient couldn't tell which line
+// was for which medication: those get the name added. The items are used only
+// while the stored text is still what the form built from them, because
+// editing a prescription changes its text and not its items.
+func prescriptionIndications(p *clinical_models.Prescription) string {
+	if len(p.Items) == 0 {
+		return p.Indications
+	}
+	items := slices.Clone(p.Items) // in the order they were written
+	slices.SortFunc(items, func(a, b clinical_models.PrescriptionItem) int { return cmp.Compare(a.ID, b.ID) })
+	var content, legacy, named []string
+	for _, item := range items {
+		var parts []string
+		for _, part := range []string{item.Dose, item.Frequency, item.Duration, item.Notes} {
+			if part != "" {
+				parts = append(parts, part)
+			}
+		}
+		line := strings.Join(parts, " — ")
+		content = append(content, item.Medication)
+		legacy = append(legacy, line)
+		if line == "" {
+			named = append(named, item.Medication)
+		} else {
+			named = append(named, item.Medication+": "+line)
+		}
+	}
+	if p.Content != strings.Join(content, "\n") || p.Indications != strings.Join(legacy, "\n") {
+		return p.Indications
+	}
+	return strings.Join(named, "\n")
+}
+
+// diagnosesText is a record's diagnoses as one line ("J02.9 Faringitis; …"),
+// or "" when it has none.
+func diagnosesText(raw datatypes.JSON) string {
+	var items []clinical_models.DiagnosisItem
+	if len(raw) == 0 || json.Unmarshal(raw, &items) != nil {
+		return ""
+	}
+	var out []string
+	for _, d := range items {
+		if text := strings.TrimSpace(d.Code + " " + d.Title); text != "" {
+			out = append(out, text)
+		}
+	}
+	return strings.Join(out, "; ")
 }
 
 // prescriptionDoctorID is the doctor stored on the record's prescription, or nil.

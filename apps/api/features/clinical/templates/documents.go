@@ -90,6 +90,7 @@ func samplePrescription(signature *pdfsign.Stamp) PrescriptionData {
 			"Ibuprofeno 400 mg — 1 tableta cada 8 horas por 3 días, después de las comidas",
 		Indications: "Abundantes líquidos, reposo relativo por 48 horas. Volver a control en 7 días o antes si persiste la fiebre.",
 		Phone:       "0991234567",
+		DoctorPhone: "0987654321",
 		TradeName:   "Consultorio Médico Andrade",
 		Address:     "Av. Amazonas N34-120 y Av. República, Quito",
 		Signature:   signature,

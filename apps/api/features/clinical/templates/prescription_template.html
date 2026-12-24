@@ -283,10 +283,10 @@
 
             <div class="footer">
                 <div class="footer-left">
-                    <span class="title">Dirección:</span> {{.Address}}
+                    {{if .Address}}<span class="title">Dirección:</span> {{.Address}}{{end}}
                 </div>
                 <div class="footer-right">
-                    <span class="title">Teléfono:</span> {{.Phone}}
+                    {{if .DoctorPhone}}<span class="title">Teléfono:</span> {{.DoctorPhone}}{{end}}
                 </div>
             </div>
         </div>
@@ -354,10 +354,10 @@
 
             <div class="footer">
                 <div class="footer-left">
-                    <span class="title">Dirección:</span> {{.Address}}
+                    {{if .Address}}<span class="title">Dirección:</span> {{.Address}}{{end}}
                 </div>
                 <div class="footer-right">
-                    <span class="title">Teléfono:</span> {{.Phone}}
+                    {{if .DoctorPhone}}<span class="title">Teléfono:</span> {{.DoctorPhone}}{{end}}
                 </div>
             </div>
         </div>

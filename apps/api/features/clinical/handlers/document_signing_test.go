@@ -57,7 +57,7 @@ type signingFixture struct {
 func newSigningFixture(t *testing.T) *signingFixture {
 	t.Helper()
 	db := testutils.SetupTestDB(t, &doctor_models.Doctor{}, &tenant_models.Tenant{}, &company_models.Company{}, &clinical_models.Patient{},
-		&clinical_models.MedicalRecord{}, &clinical_models.SOAPRecord{}, &clinical_models.Prescription{},
+		&clinical_models.MedicalRecord{}, &clinical_models.SOAPRecord{}, &clinical_models.Prescription{}, &clinical_models.PrescriptionItem{},
 		&clinical_models.MedicalReport{}, &clinical_models.MedicalCertificate{}, &signature_models.UserSignature{})
 	files := tenantfiles.Memory()
 	conv := &pdfConverter{}
