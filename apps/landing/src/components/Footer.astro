@@ -1,6 +1,5 @@
 ---
-import { Image } from "astro:assets";
-import logo from "../assets/gentoo.png";
+import logo from "../assets/gentoo-horizontal.svg";
 import { WHATSAPP_URL, WHATSAPP_DISPLAY } from "../lib/contact";
 const currentYear = new Date().getFullYear();
 ---
@@ -12,8 +11,7 @@ const currentYear = new Date().getFullYear();
                 <!-- Brand -->
                 <div class="lg:col-span-2">
                     <a href="/" class="flex items-center gap-2.5 mb-4">
-                        <Image src={logo} alt="Gentoo" class="w-8 h-8" width={32} height={32} densities={[1, 2]} />
-                        <span class="font-display text-lg font-bold text-text">Gentoo</span>
+                        <img src={logo.src} alt="Gentoo" width="111" height="36" class="h-9 w-auto" loading="lazy" />
                     </a>
                     <p class="text-sm text-text-muted max-w-xs leading-relaxed">
                         Software médico para consultorios y clínicas.

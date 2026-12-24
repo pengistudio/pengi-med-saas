@@ -2,8 +2,7 @@
 import Check from '@lucide/astro/icons/check';
 import FileSignature from '@lucide/astro/icons/file-pen-line';
 import Globe from '@lucide/astro/icons/globe';
-import { Image } from 'astro:assets';
-import logo from '../assets/gentoo.png';
+import logo from '../assets/gentoo-favicon.svg';
 
 // Datos de ejemplo de la vista ilustrativa: ninguno es de un paciente real.
 const appointments = [
@@ -65,7 +64,7 @@ const qr = [
                     <div class="rounded-2xl bg-white shadow-2xl shadow-black/30 overflow-hidden">
                         <div class="flex items-center justify-between gap-3 px-3 sm:px-5 py-4 border-b border-border">
                             <div class="flex items-center gap-2.5">
-                                <Image src={logo} alt="" class="w-7 h-7" width={28} height={28} densities={[1, 2]} loading="eager" />
+                                <img src={logo.src} alt="" class="w-7 h-7" width="28" height="28" />
                                 <p class="font-display font-bold text-text">Agenda</p>
                             </div>
                             <p class="text-sm text-text-muted">Hoy</p>

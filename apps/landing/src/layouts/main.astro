@@ -24,7 +24,9 @@ const image = new URL("/og.jpg", Astro.site);
 	<head>
 		<meta charset="utf-8" />
 		<meta name="viewport" content="width=device-width, initial-scale=1" />
-		<link rel="icon" type="image/png" href="/gentoo.png" />
+		<link rel="icon" type="image/png" sizes="32x32" href="/favicon.ico" />
+		<link rel="icon" type="image/svg+xml" href="/favicon.svg" />
+		<link rel="apple-touch-icon" href="/apple-touch-icon.png" />
 		<meta name="description" content={description} />
 		<meta name="generator" content={Astro.generator} />
 		{noindex ? (

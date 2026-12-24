@@ -1,6 +1,6 @@
 import { SelectLanguage } from "@pengi/shared";
 import { Navigate, useSearchParams } from "react-router";
-import GentooPenguin from "@/assets/gentoo-black.png";
+import GentooLogo from "@/assets/gentoo-horizontal.svg";
 import LoginImage from "@/assets/login.webp";
 import { safeNext, useSession } from "@/lib/session";
 import LoginForm from "@/sections/forms/login/login-form";
@@ -15,9 +15,9 @@ const Login = () => {
 
 	return (
 		<>
-			<div className="absolute top-6 left-6 flex items-center gap-1 font-bold">
-				<img src={GentooPenguin} alt="Gentoo" className="w-8 h-8" />
-				Gentoo Admin
+			<div className="absolute top-6 left-6 flex items-center gap-2 font-bold">
+				<img src={GentooLogo} alt="Gentoo" className="h-9 w-auto" />
+				Admin
 			</div>
 			<div className="absolute top-6 right-6">
 				<SelectLanguage />
