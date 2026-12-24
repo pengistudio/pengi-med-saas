@@ -28,7 +28,6 @@ import (
 	clinical_models "pengi-med-saas/features/clinical/models"
 	clinical_services "pengi-med-saas/features/clinical/services"
 	clinical_templates "pengi-med-saas/features/clinical/templates"
-	company_models "pengi-med-saas/features/companies/models"
 	doctor_services "pengi-med-saas/features/doctors/services"
 	signature_models "pengi-med-saas/features/signatures/models"
 	signature_services "pengi-med-saas/features/signatures/services"
@@ -743,18 +742,18 @@ func examOrderGroups(items []clinical_models.ExamOrderItem) []clinical_templates
 	return groups
 }
 
-// examOrderDoctor is the doctor name and registry printed on the order: its
+// examOrderDoctor is the doctor printed on the order: its
 // doctor, else its record's, else the patient's cabecera; orders from before
 // doctors existed print the ordering user (examOrderLegacyDoctorName).
-func examOrderDoctor(db *gorm.DB, order *clinical_models.ExamOrder) (name, registry string) {
+func examOrderDoctor(db *gorm.DB, order *clinical_models.ExamOrder) printedDoctor {
 	var cabecera *uint
 	if order.Patient != nil {
 		cabecera = order.Patient.DoctorID
 	}
 	if d := doctor_services.First(db, order.DoctorID, recordDoctorID(db, order.MedicalRecordID), cabecera); d != nil {
-		return d.FullName, d.ProfessionalRegistry
+		return newPrintedDoctor(d)
 	}
-	return examOrderLegacyDoctorName(db, order), ""
+	return printedDoctor{Name: examOrderLegacyDoctorName(db, order)}
 }
 
 // examOrderLegacyDoctorName is the ordering user's certificate holder name if
@@ -773,11 +772,9 @@ func examOrderLegacyDoctorName(db *gorm.DB, order *clinical_models.ExamOrder) st
 
 func (h *ExamOrderHandler) generateExamOrderPDF(c *gin.Context, order *clinical_models.ExamOrder, stamp *pdfsign.Stamp) ([]byte, error) {
 	db := tenantdb.For(c, h.db)
-	var company company_models.Company
-	db.Limit(1).Find(&company)
-	tradeName := "Consultorio Médico"
-	if company.TradeName != "" {
-		tradeName = company.TradeName
+	letterhead, err := documentLetterhead(db, h.files, h.logger, tenantdb.TenantID(c))
+	if err != nil {
+		return nil, err
 	}
 
 	patient := order.Patient
@@ -795,11 +792,14 @@ func (h *ExamOrderHandler) generateExamOrderPDF(c *gin.Context, order *clinical_
 	var diagnoses []clinical_models.DiagnosisItem
 	_ = json.Unmarshal(order.Diagnoses, &diagnoses)
 
-	doctorName, doctorRegistry := examOrderDoctor(db, order)
+	doctor := examOrderDoctor(db, order)
 	data := clinical_templates.ExamOrderData{
-		TradeName:       tradeName,
-		DoctorName:      doctorName,
-		DoctorRegistry:  doctorRegistry,
+		Letterhead:      letterhead,
+		TradeName:       letterhead.TradeName,
+		DoctorName:      doctor.Name,
+		DoctorRegistry:  doctor.Registry,
+		DoctorSpecialty: doctor.Specialty,
+		DoctorIDNumber:  doctor.IDNumber,
 		Date:            order.CreatedAt.Format("02/01/2006"),
 		Code:            clinical_models.FormatExamOrderNumber(order.Number),
 		PatientName:     patientName,

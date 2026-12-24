@@ -58,17 +58,51 @@
             border-right: 1px dashed var(--border-color);
         }
 
-        .header {
+        .letterhead {
             display: flex;
-            justify-content: space-between;
             align-items: center;
+            gap: 8px;
+            border-bottom: 1px solid #000;
+            margin: 0 10px 5px;
+            padding-bottom: 5px;
+            font-family: Arial, Helvetica, sans-serif;
+            line-height: 1.25;
+            color: #000;
         }
 
-        .header-title {
-            font-size: 14pt;
+        .letterhead-logo {
+            flex: none;
+            max-width: 64px;
+            max-height: 40px;
+        }
+
+        .letterhead-clinic {
+            flex: 1;
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+
+        .letterhead-name {
+            font-size: 9pt;
             font-weight: bold;
-            color: var(--primary-color);
             text-transform: uppercase;
+        }
+
+        /* A long name must not push the prescription down onto the signature. */
+        .letterhead-name-long {
+            font-size: 7.5pt;
+        }
+
+        .letterhead-line {
+            font-size: 6.5pt;
+        }
+
+        .letterhead-document {
+            flex: none;
+            max-width: 34%;
+            font-size: 7.5pt;
+            text-align: right;
+            overflow-wrap: anywhere;
         }
 
         .patient-info {
@@ -132,7 +166,7 @@
 
         .signature-section {
             position: absolute;
-            bottom: 60px;
+            bottom: 44px;
             left: 50%;
             transform: translateX(-50%);
             text-align: center;
@@ -179,6 +213,12 @@
             font-weight: bold;
         }
 
+        .signature-detail {
+            margin: 0 -40px;
+            font-size: 7pt;
+            line-height: 1.25;
+        }
+
         .footer {
             background-color: var(--primary-color);
             font-family: Arial, sans-serif;
@@ -199,11 +239,6 @@
             text-transform: uppercase;
         }
 
-        .footer-left {
-            text-align: left;
-            flex: 1;
-        }
-
         .footer-right {
             text-align: right;
             flex: 1;
@@ -222,15 +257,17 @@
     <div class="page">
         <!-- LEFT COLUMN: Prescription Content -->
         <div class="column column-left">
-            <div class="header row-padding">
-                <div class="header-title">{{.TradeName}}</div>
-                <div style="text-align: right; font-size: 8pt; color: var(--primary-color); font-weight: bold;">
-                    N.º: {{.MedicalRecordID}}
+            <div class="letterhead">
+                {{if .Letterhead.Logo}}<img class="letterhead-logo" src="{{.Letterhead.Logo}}" alt="">{{end}}
+                <div class="letterhead-clinic">
+                    <div class="letterhead-name{{if gt (len .TradeName) 50}} letterhead-name-long{{end}}">{{.TradeName}}</div>
+                    {{with .Letterhead.AddressLine}}<div class="letterhead-line">{{.}}</div>{{end}}
+                    {{if or .Letterhead.Phone .Letterhead.Email}}<div class="letterhead-line">{{with .Letterhead.Phone}}Tel.: {{.}}{{end}}{{if and .Letterhead.Phone .Letterhead.Email}} · {{end}}{{.Letterhead.Email}}</div>{{end}}
                 </div>
-            </div>
-
-            <div style="padding: 5px 10px; font-size: 8pt; text-align: right;">
-                Fecha: {{.Date}}
+                <div class="letterhead-document">
+                    <div><strong>N.º: {{.MedicalRecordID}}</strong></div>
+                    <div>Fecha: {{.Date}}</div>
+                </div>
             </div>
 
             <div class="patient-info">
@@ -278,13 +315,11 @@
                 {{end}}
                 <div class="signature-line"></div>
                 <div class="signature-text">Dr(a). {{.DoctorName}}</div>
-                {{if .DoctorRegistry}}<div class="signature-registry" style="font-size: 8pt;">Reg. prof.: {{.DoctorRegistry}}</div>{{end}}
+                {{if .DoctorSpecialty}}<div class="signature-detail">{{.DoctorSpecialty}}</div>{{end}}
+                {{if or .DoctorIDNumber .DoctorRegistry}}<div class="signature-detail">{{with .DoctorIDNumber}}Cédula: {{.}}{{end}}{{if and .DoctorIDNumber .DoctorRegistry}} · {{end}}{{with .DoctorRegistry}}Reg. prof.: {{.}}{{end}}</div>{{end}}
             </div>
 
             <div class="footer">
-                <div class="footer-left">
-                    {{if .Address}}<span class="title">Dirección:</span> {{.Address}}{{end}}
-                </div>
                 <div class="footer-right">
                     {{if .DoctorPhone}}<span class="title">Teléfono:</span> {{.DoctorPhone}}{{end}}
                 </div>
@@ -293,15 +328,17 @@
 
         <!-- RIGHT COLUMN: Indications -->
         <div class="column">
-            <div class="header row-padding">
-                <div class="header-title">{{.TradeName}}</div>
-                <div style="text-align: right; font-size: 8pt; color: var(--primary-color); font-weight: bold;">
-                    N.º: {{.MedicalRecordID}}
+            <div class="letterhead">
+                {{if .Letterhead.Logo}}<img class="letterhead-logo" src="{{.Letterhead.Logo}}" alt="">{{end}}
+                <div class="letterhead-clinic">
+                    <div class="letterhead-name{{if gt (len .TradeName) 50}} letterhead-name-long{{end}}">{{.TradeName}}</div>
+                    {{with .Letterhead.AddressLine}}<div class="letterhead-line">{{.}}</div>{{end}}
+                    {{if or .Letterhead.Phone .Letterhead.Email}}<div class="letterhead-line">{{with .Letterhead.Phone}}Tel.: {{.}}{{end}}{{if and .Letterhead.Phone .Letterhead.Email}} · {{end}}{{.Letterhead.Email}}</div>{{end}}
                 </div>
-            </div>
-
-            <div style="padding: 5px 10px; font-size: 8pt; text-align: right;">
-                Fecha: {{.Date}}
+                <div class="letterhead-document">
+                    <div><strong>N.º: {{.MedicalRecordID}}</strong></div>
+                    <div>Fecha: {{.Date}}</div>
+                </div>
             </div>
 
             <div class="patient-info">
@@ -349,13 +386,11 @@
                 {{end}}
                 <div class="signature-line"></div>
                 <div class="signature-text">Dr(a). {{.DoctorName}}</div>
-                {{if .DoctorRegistry}}<div class="signature-registry" style="font-size: 8pt;">Reg. prof.: {{.DoctorRegistry}}</div>{{end}}
+                {{if .DoctorSpecialty}}<div class="signature-detail">{{.DoctorSpecialty}}</div>{{end}}
+                {{if or .DoctorIDNumber .DoctorRegistry}}<div class="signature-detail">{{with .DoctorIDNumber}}Cédula: {{.}}{{end}}{{if and .DoctorIDNumber .DoctorRegistry}} · {{end}}{{with .DoctorRegistry}}Reg. prof.: {{.}}{{end}}</div>{{end}}
             </div>
 
             <div class="footer">
-                <div class="footer-left">
-                    {{if .Address}}<span class="title">Dirección:</span> {{.Address}}{{end}}
-                </div>
                 <div class="footer-right">
                     {{if .DoctorPhone}}<span class="title">Teléfono:</span> {{.DoctorPhone}}{{end}}
                 </div>

@@ -242,6 +242,15 @@ func (t Tenant) DisplayName() string {
 	return t.Name
 }
 
+// PrintedAddress is the address clinical documents print: the office where
+// patients are seen, else the SRI dirección matriz.
+func (t Tenant) PrintedAddress() string {
+	if office := strings.TrimSpace(t.OfficeAddress); office != "" {
+		return office
+	}
+	return strings.TrimSpace(t.Address)
+}
+
 type Tenant struct {
 	gorm.Model
 	Name              string `gorm:"not null" json:"name"`
@@ -251,6 +260,12 @@ type Tenant struct {
 	TaxID             string `json:"tax_id"`             // RUC
 	Address           string `json:"address"`            // Dirección Matriz
 	AccountingObliged bool   `json:"accounting_obliged"` // Obligado a llevar contabilidad (SRI)
+	// Contact data printed on the clinical documents' letterhead, all optional
+	// (GET/PUT /tenants/contact). Not SRI data: the RIDE and XML use Address.
+	OfficeAddress string `json:"office_address"` // where patients are seen; see PrintedAddress
+	City          string `json:"city"`
+	ContactPhone  string `json:"contact_phone"`
+	ContactEmail  string `json:"contact_email"`
 	// Clasificación tributaria opcional del SRI — se llenan en el XML solo si están seteados.
 	SpecialContributorNumber *string    `json:"special_contributor_number"` // Nº resolución contribuyente especial
 	MicroenterpriseRegime    *string    `json:"microenterprise_regime"`     // Deprecated: never emitted (regimenMicroempresas is in no XSD) and always cleared; see sri-legends.go

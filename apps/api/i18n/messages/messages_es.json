@@ -3756,6 +3756,42 @@
         "value": "Se muestra en el menú lateral y, si emite facturas electrónicas, en el RIDE (la factura impresa). Si no sube uno, se muestra el pingüino de Gentoo."
     },
     {
+        "key": "settings.contact.title",
+        "value": "Datos de contacto"
+    },
+    {
+        "key": "settings.contact.description",
+        "value": "Se imprimen en las recetas, certificados, informes y órdenes de exámenes."
+    },
+    {
+        "key": "settings.contact.office_address.label",
+        "value": "Dirección del consultorio"
+    },
+    {
+        "key": "settings.contact.office_address.registered_fallback",
+        "value": "Si la deja vacía, se imprimirá la dirección matriz registrada: \"{address}\"."
+    },
+    {
+        "key": "settings.contact.city.label",
+        "value": "Ciudad"
+    },
+    {
+        "key": "settings.contact.phone.label",
+        "value": "Teléfono"
+    },
+    {
+        "key": "settings.contact.email.label",
+        "value": "Correo electrónico"
+    },
+    {
+        "key": "settings.contact.load_error",
+        "value": "No se pudieron cargar los datos de contacto. Inténtelo de nuevo para poder editarlos."
+    },
+    {
+        "key": "settings.contact.retry",
+        "value": "Reintentar"
+    },
+    {
         "key": "billing.sri.logo.file.label",
         "value": "Archivo de logo (PNG o JPG)"
     },
@@ -16826,6 +16862,22 @@
     {
         "key": "tenant.security.update.success",
         "value": "Configuración de seguridad guardada"
+    },
+    {
+        "key": "tenant.contact.fetch.success",
+        "value": "Datos de contacto cargados"
+    },
+    {
+        "key": "tenant.contact.update.success",
+        "value": "Datos de contacto guardados"
+    },
+    {
+        "key": "tenant.contact.email.invalid",
+        "value": "El correo electrónico no es válido. Revíselo o déjelo vacío."
+    },
+    {
+        "key": "tenant.contact.too_long",
+        "value": "Un dato supera la longitud permitida: dirección, 300 caracteres; ciudad, 100; teléfono, 50; correo electrónico, 254."
     },
     {
         "key": "settings.security.title",

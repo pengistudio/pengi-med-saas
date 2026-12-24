@@ -3756,6 +3756,42 @@
         "value": "Shown in the side menu and, if you issue electronic invoices, on the RIDE (printed invoice). Without one, the Gentoo penguin is shown."
     },
     {
+        "key": "settings.contact.title",
+        "value": "Contact details"
+    },
+    {
+        "key": "settings.contact.description",
+        "value": "They are printed on prescriptions, certificates, reports and exam orders."
+    },
+    {
+        "key": "settings.contact.office_address.label",
+        "value": "Office address"
+    },
+    {
+        "key": "settings.contact.office_address.registered_fallback",
+        "value": "If left empty, the registered address \"{address}\" will be printed."
+    },
+    {
+        "key": "settings.contact.city.label",
+        "value": "City"
+    },
+    {
+        "key": "settings.contact.phone.label",
+        "value": "Phone"
+    },
+    {
+        "key": "settings.contact.email.label",
+        "value": "Email"
+    },
+    {
+        "key": "settings.contact.load_error",
+        "value": "The contact details could not be loaded. Try again to edit them."
+    },
+    {
+        "key": "settings.contact.retry",
+        "value": "Try again"
+    },
+    {
         "key": "billing.sri.logo.file.label",
         "value": "Logo File (PNG or JPG)"
     },
@@ -16826,6 +16862,22 @@
     {
         "key": "tenant.security.update.success",
         "value": "Security settings saved"
+    },
+    {
+        "key": "tenant.contact.fetch.success",
+        "value": "Contact details loaded"
+    },
+    {
+        "key": "tenant.contact.update.success",
+        "value": "Contact details saved"
+    },
+    {
+        "key": "tenant.contact.email.invalid",
+        "value": "The email address is not valid. Check it or leave it empty."
+    },
+    {
+        "key": "tenant.contact.too_long",
+        "value": "A value is over the allowed length: address, 300 characters; city, 100; phone, 50; email, 254."
     },
     {
         "key": "settings.security.title",

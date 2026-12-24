@@ -24,7 +24,6 @@ import (
 	clinical_dto "pengi-med-saas/features/clinical/dto"
 	clinical_models "pengi-med-saas/features/clinical/models"
 	clinical_templates "pengi-med-saas/features/clinical/templates"
-	company_models "pengi-med-saas/features/companies/models"
 	doctor_services "pengi-med-saas/features/doctors/services"
 	signature_services "pengi-med-saas/features/signatures/services"
 	auth_middleware "pengi-med-saas/features/users/middleware"
@@ -250,16 +249,13 @@ func medicalReportVitalSigns(v *clinical_models.MedicalReportVitalSigns) []clini
 }
 
 func (h *MedicalDocumentHandler) generateMedicalReportPDF(c *gin.Context, report *clinical_models.MedicalReport, stamp *pdfsign.Stamp) ([]byte, error) {
-	var company company_models.Company
-	tenantdb.For(c, h.db).First(&company)
-
-	tradeName := "Consultorio Médico"
-	if company.TradeName != "" {
-		tradeName = company.TradeName
+	letterhead, err := documentLetterhead(tenantdb.For(c, h.db), h.files, h.logger, tenantdb.TenantID(c))
+	if err != nil {
+		return nil, err
 	}
 
 	patient := report.Patient
-	doctorName, doctorRegistry := documentDoctor(tenantdb.For(c, h.db), patient, report.DoctorID)
+	doctor := documentDoctor(tenantdb.For(c, h.db), patient, report.DoctorID)
 
 	fullName := "No especificado"
 	if patient.FullName != nil && *patient.FullName != "" {
@@ -298,9 +294,12 @@ func (h *MedicalDocumentHandler) generateMedicalReportPDF(c *gin.Context, report
 	}
 
 	data := clinical_templates.ReportData{
-		TradeName:       tradeName,
-		DoctorName:      doctorName,
-		DoctorRegistry:  doctorRegistry,
+		Letterhead:      letterhead,
+		TradeName:       letterhead.TradeName,
+		DoctorName:      doctor.Name,
+		DoctorRegistry:  doctor.Registry,
+		DoctorSpecialty: doctor.Specialty,
+		DoctorIDNumber:  doctor.IDNumber,
 		Date:            report.CreatedAt.Format("02/01/2006 15:04"),
 		PatientName:     fullName,
 		PatientDocument: patient.Document,
@@ -447,16 +446,13 @@ func (h *MedicalDocumentHandler) EmailMedicalCertificate(c *gin.Context) envelop
 }
 
 func (h *MedicalDocumentHandler) generateMedicalCertificatePDF(c *gin.Context, certificate *clinical_models.MedicalCertificate, stamp *pdfsign.Stamp) ([]byte, error) {
-	var company company_models.Company
-	tenantdb.For(c, h.db).First(&company)
-
-	tradeName := "Consultorio Médico"
-	if company.TradeName != "" {
-		tradeName = company.TradeName
+	letterhead, err := documentLetterhead(tenantdb.For(c, h.db), h.files, h.logger, tenantdb.TenantID(c))
+	if err != nil {
+		return nil, err
 	}
 
 	patient := certificate.Patient
-	doctorName, doctorRegistry := documentDoctor(tenantdb.For(c, h.db), patient, certificate.DoctorID)
+	doctor := documentDoctor(tenantdb.For(c, h.db), patient, certificate.DoctorID)
 
 	fullName := "No especificado"
 	if patient.FullName != nil && *patient.FullName != "" {
@@ -465,32 +461,23 @@ func (h *MedicalDocumentHandler) generateMedicalCertificatePDF(c *gin.Context, c
 		fullName = strings.TrimSpace(patient.FirstName + " " + patient.LastName)
 	}
 
-	restText := ""
-	if certificate.RestFrom != nil && certificate.RestTo != nil {
-		restText = fmt.Sprintf("Del %s al %s", certificate.RestFrom.Format("02/01/2006"), certificate.RestTo.Format("02/01/2006"))
-	}
-	if certificate.RestDays != nil {
-		days := fmt.Sprintf("%d día(s)", *certificate.RestDays)
-		if restText != "" {
-			restText = fmt.Sprintf("%s (%s)", restText, days)
-		} else {
-			restText = days
-		}
-	}
-
 	data := clinical_templates.CertificateData{
-		TradeName:       tradeName,
-		DoctorName:      doctorName,
-		DoctorRegistry:  doctorRegistry,
-		Date:            certificate.CreatedAt.Format("02/01/2006"),
-		PatientName:     fullName,
-		PatientDocument: patient.Document,
-		PatientAge:      patientAge(patient),
-		PatientPhone:    patient.Phone,
-		Diagnosis:       certificate.Diagnosis,
-		Observations:    certificate.Observations,
-		RestText:        restText,
-		Signature:       stamp,
+		Letterhead:           letterhead,
+		TradeName:            letterhead.TradeName,
+		DoctorName:           doctor.Name,
+		DoctorRegistry:       doctor.Registry,
+		DoctorSpecialty:      doctor.Specialty,
+		DoctorIDNumber:       doctor.IDNumber,
+		Date:                 certificate.CreatedAt.Format("02/01/2006"),
+		PatientName:          fullName,
+		PatientDocument:      patient.Document,
+		PatientAge:           patientAge(patient),
+		PatientPhone:         patient.Phone,
+		MedicalHistoryNumber: patient.Document,
+		Diagnosis:            certificate.Diagnosis,
+		Observations:         certificate.Observations,
+		RestText:             restText(certificate.RestDays, certificate.RestFrom, certificate.RestTo),
+		Signature:            stamp,
 	}
 
 	return h.renderer.Render(tenantdb.TenantID(c), clinical_templates.Certificate, data)

@@ -163,17 +163,17 @@ func TestDocumentDoctor_FallbackChain(t *testing.T) {
 	db := s.db.Where("tenant_id = ?", s.own.ID).Session(&gorm.Session{})
 
 	patient := &clinical_models.Patient{Medic: "Dr. Legado", DoctorID: &cabecera.ID}
-	if name, reg := documentDoctor(db, patient, &docDoctor.ID); name != "Dra. Documento" || reg != "REG-DOC" {
-		t.Fatalf("document doctor: %q %q", name, reg)
+	if got := documentDoctor(db, patient, &docDoctor.ID); got.Name != "Dra. Documento" || got.Registry != "REG-DOC" {
+		t.Fatalf("document doctor: %+v", got)
 	}
-	if name, reg := documentDoctor(db, patient, nil); name != cabecera.FullName || reg != "REG-CAB" {
-		t.Fatalf("cabecera: %q %q", name, reg)
+	if got := documentDoctor(db, patient, nil); got.Name != cabecera.FullName || got.Registry != "REG-CAB" {
+		t.Fatalf("cabecera: %+v", got)
 	}
-	if name, reg := documentDoctor(db, &clinical_models.Patient{Medic: " Dr. Legado "}); name != "Dr. Legado" || reg != "" {
-		t.Fatalf("legacy medic: %q %q", name, reg)
+	if got := documentDoctor(db, &clinical_models.Patient{Medic: " Dr. Legado "}); got != (printedDoctor{Name: "Dr. Legado"}) {
+		t.Fatalf("legacy medic: %+v", got)
 	}
-	if name, _ := documentDoctor(db, &clinical_models.Patient{}); name != defaultDoctorName {
-		t.Fatalf("default: %q", name)
+	if got := documentDoctor(db, &clinical_models.Patient{}); got != (printedDoctor{Name: defaultDoctorName}) {
+		t.Fatalf("default: %+v", got)
 	}
 }
 

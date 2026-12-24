@@ -57,8 +57,13 @@ func registerTenantSettingsRoutes(tenantGroup *gin.RouterGroup, db *gorm.DB, ten
 	tenantGroup.GET("/sri/status", plan, subscription_middleware.RequirePermission(db, "READ_BILLING"), envelope.Handle(tenantHandler.GetSriStatus))
 	// The logo (sidebar and RIDE) is the clinic's brand, not a billing
 	// feature: role check only, so a plan without billing can set it too.
-	tenantGroup.PUT("/logo", subscription_middleware.RequireRolePermission(db, "MANAGE_CLINIC_BRANDING"), envelope.Handle(tenantHandler.UploadLogo))
+	manageBranding := subscription_middleware.RequireRolePermission(db, "MANAGE_CLINIC_BRANDING")
+	tenantGroup.PUT("/logo", manageBranding, envelope.Handle(tenantHandler.UploadLogo))
 	tenantGroup.GET("/logo", tenantHandler.DownloadLogo)
+	// Address, city, phone and email of the clinical documents' letterhead:
+	// brand too, same check as the logo.
+	tenantGroup.GET("/contact", manageBranding, envelope.Handle(tenantHandler.GetContact))
+	tenantGroup.PUT("/contact", manageBranding, envelope.Handle(tenantHandler.UpdateContact))
 	tenantGroup.PUT("/sri/info", plan, manageSri, envelope.Handle(tenantHandler.UpdateSriInfo))
 	// Moving the clinic to the SRI production environment gives its documents
 	// tax effect and the clinic cannot undo it: admin only

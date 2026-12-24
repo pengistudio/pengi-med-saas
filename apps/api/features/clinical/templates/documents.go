@@ -1,6 +1,8 @@
 package clinical_templates
 
 import (
+	"encoding/base64"
+	"html/template"
 	"time"
 
 	"pengi-med-saas/core/pdfrender"
@@ -19,7 +21,7 @@ var (
 		Paper:    utils.A5Landscape,
 		Feature:  "clinical",
 		Sample:   samplePrescription(sampleSignature),
-		Variants: []any{samplePrescription(nil)},
+		Variants: []any{samplePrescription(nil), PrescriptionData{}},
 		Required: signatureRequired,
 	}
 	Report = pdfrender.Document{
@@ -57,6 +59,21 @@ var (
 // sampleSignature is a stamp like the one a signed document carries.
 var sampleSignature = mustPreviewStamp("MARÍA FERNANDA ANDRADE LÓPEZ")
 
+// sampleLogo is a neutral black and white mark: a cross in a circle.
+var sampleLogo = template.URL("data:image/svg+xml;base64," + base64.StdEncoding.EncodeToString([]byte(
+	`<svg xmlns="http://www.w3.org/2000/svg" width="96" height="96" viewBox="0 0 96 96">`+
+		`<circle cx="48" cy="48" r="44" fill="none" stroke="#000" stroke-width="5"/>`+
+		`<path d="M40 24h16v16h16v16H56v16H40V56H24V40h16z"/></svg>`)))
+
+var sampleLetterhead = Letterhead{
+	Logo:      sampleLogo,
+	TradeName: "Consultorio Médico Andrade",
+	Address:   "Av. Amazonas N34-120 y Av. República",
+	City:      "Quito",
+	Phone:     "02 245 6789",
+	Email:     "contacto@consultorioandrade.ec",
+}
+
 // A signed document must show its electronic signature: the QR and the signer.
 var signatureRequired = []pdfrender.RequiredField{
 	{Field: ".Signature.QR", Value: string(sampleSignature.QR)},
@@ -77,8 +94,11 @@ func mustPreviewStamp(name string) *pdfsign.Stamp {
 
 func samplePrescription(signature *pdfsign.Stamp) PrescriptionData {
 	return PrescriptionData{
+		Letterhead:      sampleLetterhead,
 		DoctorName:      "María Fernanda Andrade López",
 		DoctorRegistry:  "1005-2019-2104567",
+		DoctorSpecialty: "Medicina familiar",
+		DoctorIDNumber:  "1710034065",
 		Date:            "15/09/2026",
 		PatientName:     "Juan Carlos Pérez Mora",
 		PatientDocument: "1712345678",
@@ -99,9 +119,12 @@ func samplePrescription(signature *pdfsign.Stamp) PrescriptionData {
 
 func sampleReport(signature *pdfsign.Stamp) ReportData {
 	return ReportData{
+		Letterhead:      sampleLetterhead,
 		TradeName:       "Consultorio Médico Andrade",
 		DoctorName:      "María Fernanda Andrade López",
 		DoctorRegistry:  "1005-2019-2104567",
+		DoctorSpecialty: "Medicina familiar",
+		DoctorIDNumber:  "1710034065",
 		Date:            "15/09/2026 10:30",
 		PatientName:     "Juan Carlos Pérez Mora",
 		PatientDocument: "1712345678",
@@ -161,26 +184,34 @@ func sampleReport(signature *pdfsign.Stamp) ReportData {
 
 func sampleCertificate(signature *pdfsign.Stamp) CertificateData {
 	return CertificateData{
-		TradeName:       "Consultorio Médico Andrade",
-		DoctorName:      "María Fernanda Andrade López",
-		DoctorRegistry:  "1005-2019-2104567",
-		Date:            "15/09/2026",
-		PatientName:     "Juan Carlos Pérez Mora",
-		PatientDocument: "1712345678",
-		PatientAge:      42,
-		PatientPhone:    "0991234567",
-		Diagnosis:       "J03.9 Amigdalitis aguda, no especificada",
-		Observations:    "El paciente requiere reposo domiciliario y no debe realizar actividad laboral durante el periodo indicado.",
-		RestText:        "Del 15/09/2026 al 17/09/2026 (3 día(s))",
-		Signature:       signature,
+		Letterhead:           sampleLetterhead,
+		TradeName:            "Consultorio Médico Andrade",
+		DoctorName:           "María Fernanda Andrade López",
+		DoctorRegistry:       "1005-2019-2104567",
+		DoctorSpecialty:      "Medicina familiar",
+		DoctorIDNumber:       "1710034065",
+		Date:                 "15/09/2026",
+		PatientName:          "Juan Carlos Pérez Mora",
+		PatientDocument:      "1712345678",
+		PatientAge:           42,
+		PatientPhone:         "0991234567",
+		Diagnosis:            "J03.9 Amigdalitis aguda, no especificada",
+		Observations:         "El paciente requiere reposo domiciliario y no debe realizar actividad laboral durante el periodo indicado.",
+		MedicalHistoryNumber: "1712345678",
+		RestText: "3 (tres) días, desde el 15/09/2026 (quince de septiembre de dos mil veintiséis) " +
+			"hasta el 17/09/2026 (diecisiete de septiembre de dos mil veintiséis)",
+		Signature: signature,
 	}
 }
 
 func sampleExamOrder(signature *pdfsign.Stamp) ExamOrderData {
 	return ExamOrderData{
+		Letterhead:      sampleLetterhead,
 		TradeName:       "Consultorio Médico Andrade",
 		DoctorName:      "María Fernanda Andrade López",
 		DoctorRegistry:  "1005-2019-2104567",
+		DoctorSpecialty: "Medicina familiar",
+		DoctorIDNumber:  "1710034065",
 		Date:            "15/09/2026",
 		Code:            "ORD-000123",
 		PatientName:     "Juan Carlos Pérez Mora",
