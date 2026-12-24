@@ -12,9 +12,10 @@ import {
 	DropdownMenuTrigger,
 	navTitle,
 } from "@pengi/ui";
-import { Power, Shield } from "lucide-react";
+import { Power } from "lucide-react";
 import { Suspense, useMemo } from "react";
 import { Outlet, useLocation } from "react-router";
+import GentooIcon from "@/assets/gentoo-icono-app.svg";
 import { createNavItems } from "@/config/nav-config";
 import { useSession } from "@/lib/session";
 
@@ -27,7 +28,16 @@ export function DashboardLayout() {
 	const navItems = useMemo(() => createNavItems(textGet), [textGet]);
 	return (
 		<AppShell
-			brand={{ icon: Shield, name: "Pengi Admin" }}
+			brand={{
+				mark: (
+					<>
+						<img src={GentooIcon} alt="" className="size-8 shrink-0" />
+						<span className="min-w-0 truncate text-lg font-semibold text-sidebar-foreground">
+							Gentoo Admin
+						</span>
+					</>
+				),
+			}}
 			nav={navItems}
 			title={
 				navTitle(navItems, pathname) ?? textGet("backoffice.nav.dashboard")

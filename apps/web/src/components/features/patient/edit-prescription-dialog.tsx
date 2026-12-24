@@ -17,8 +17,12 @@ import { z } from "zod";
 import { updatePrescription } from "@/api/clinical-service";
 
 const prescriptionSchema = z.object({
-	content: z.string({ error: "Campo requerido" }).min(1, "Campo requerido"),
-	indications: z.string({ error: "Campo requerido" }).min(1, "Campo requerido"),
+	content: z
+		.string({ error: "form.validation.required" })
+		.min(1, "form.validation.required"),
+	indications: z
+		.string({ error: "form.validation.required" })
+		.min(1, "form.validation.required"),
 });
 
 interface EditPrescriptionDialogProps {

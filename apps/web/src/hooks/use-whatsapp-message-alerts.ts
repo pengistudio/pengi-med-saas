@@ -12,9 +12,6 @@ import {
 	type SeenNotifications,
 } from "@/lib/whatsapp-alerts";
 
-/** Message types without text: the toast describes them instead. */
-const MEDIA_TYPES = new Set(["image", "audio", "document", "other"]);
-
 /**
  * Returns the handler the notifications poll calls with each page of unread
  * notifications. A WhatsApp message that is new since the previous poll pops a
@@ -46,15 +43,10 @@ export function useWhatsAppMessageAlerts(): (items: Notification[]) => void {
 		if (result.fresh.length === 0 || isOnWhatsAppInbox(pathname)) return;
 		for (const n of result.fresh) {
 			const params = notificationTextParams(n.params);
-			const contentType = String(params.content_type ?? "");
-			const preview =
-				String(params.preview ?? "") ||
-				(MEDIA_TYPES.has(contentType)
-					? textGet(`whatsapp.inbox.content.${contentType}`)
-					: "");
 			toast.message(String(params.name ?? ""), {
 				id: `whatsapp-${n.ID}`,
-				description: preview,
+				// Never the content: the toast shows on any screen, in sight of anyone.
+				description: textGet("whatsapp.alert.new_message"),
 				action: n.action_url
 					? {
 							label: textGet("whatsapp.alert.open"),

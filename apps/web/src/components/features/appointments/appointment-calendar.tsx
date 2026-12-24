@@ -658,7 +658,7 @@ export default function AppointmentCalendar() {
 		<div className="flex h-full min-h-0 flex-col">
 			{/* ── Header ─────────────────────────────────── */}
 			<div className="flex flex-wrap items-center justify-between gap-x-4 gap-y-3 pb-4">
-				<div className="flex items-center gap-4">
+				<div className="flex flex-wrap items-center gap-x-4 gap-y-2">
 					<PageHeader title={<Text uuid="appointments.title" />} />
 					<div className="flex items-center gap-1">
 						<Button
@@ -686,7 +686,7 @@ export default function AppointmentCalendar() {
 						</Button>
 					</div>
 				</div>
-				<div className="flex items-center gap-2 sm:gap-3">
+				<div className="flex flex-wrap items-center gap-2 sm:gap-3">
 					<p className="font-medium text-muted-foreground capitalize max-sm:text-sm sm:text-lg">
 						{isPhone || dayView
 							? formatDate(currentDate, "weekday-day-month")

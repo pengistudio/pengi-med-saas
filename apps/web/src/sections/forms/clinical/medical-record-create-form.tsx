@@ -32,7 +32,6 @@ import {
 } from "@pengi/ui";
 import {
 	Activity,
-	AlertTriangle,
 	BookOpen,
 	Calendar,
 	ChevronLeft,
@@ -76,8 +75,6 @@ import { FormIcd11Select } from "@/components/forms/form-icd11-select";
 import { FormTagInput } from "@/components/forms/form-tag-input";
 import { useSoapDraft } from "@/hooks/use-soap-draft";
 import useTenantSettings from "@/hooks/use-tenant-settings";
-import { parseAllergies } from "@/lib/allergies";
-import { selectPatient, usePatientStore } from "@/store/patient-store";
 import {
 	fromVitalSigns,
 	toVitalSignsInput,
@@ -129,7 +126,7 @@ const prescriptionSchema = z
 				if (!item[key]) {
 					ctx.addIssue({
 						code: "custom",
-						message: "Campo requerido",
+						message: "form.validation.required",
 						path: ["items", index, key],
 					});
 				}
@@ -139,11 +136,11 @@ const prescriptionSchema = z
 
 const formSchema = z
 	.object({
-		date: z.date({ error: "Campo requerido" }),
+		date: z.date({ error: "form.validation.required" }),
 		motive: z
-			.string({ error: "Campo requerido" })
-			.min(1, "Campo requerido")
-			.max(100, "Máximo 100 caracteres"),
+			.string({ error: "form.validation.required" })
+			.min(1, "form.validation.required")
+			.max(100, "form.medical_record.error.motive_too_long"),
 		observation: z.string().optional(),
 		next_appointment_status: z
 			.enum(["scheduled", "pending", "not_required"])
@@ -151,15 +148,17 @@ const formSchema = z
 		next_appointment_date: z.date().optional(),
 		soap_record: z.object({
 			subjective: z
-				.string({ error: "Campo requerido" })
-				.min(1, "Campo requerido"),
+				.string({ error: "form.validation.required" })
+				.min(1, "form.validation.required"),
 			objective: z
-				.string({ error: "Campo requerido" })
-				.min(1, "Campo requerido"),
+				.string({ error: "form.validation.required" })
+				.min(1, "form.validation.required"),
 			assessment: z
-				.string({ error: "Campo requerido" })
-				.min(1, "Campo requerido"),
-			plan: z.string({ error: "Campo requerido" }).min(1, "Campo requerido"),
+				.string({ error: "form.validation.required" })
+				.min(1, "form.validation.required"),
+			plan: z
+				.string({ error: "form.validation.required" })
+				.min(1, "form.validation.required"),
 		}),
 		prescription: prescriptionSchema.optional(),
 		vital_signs: vitalSignsSchema.optional(),
@@ -176,7 +175,7 @@ const formSchema = z
 			data.next_appointment_status !== "scheduled" ||
 			!!data.next_appointment_date,
 		{
-			message: "Campo requerido",
+			message: "form.validation.required",
 			path: ["next_appointment_date"],
 		},
 	);
@@ -184,7 +183,14 @@ const formSchema = z
 const TABS = ["consulta", "soap", "complementario"] as const;
 type TabId = (typeof TABS)[number];
 
-const CreateMedicalRecordForm = ({ visitType }: { visitType: VisitType }) => {
+const CreateMedicalRecordForm = ({
+	visitType,
+	cabeceraDoctorId,
+}: {
+	visitType: VisitType;
+	/** The patient's médico de cabecera; undefined until the patient loads. */
+	cabeceraDoctorId?: number | null;
+}) => {
 	const [loading, setLoading] = React.useState(false);
 	const [lastRecord, setLastRecord] = React.useState<MedicalRecord | null>(
 		null,
@@ -195,8 +201,6 @@ const CreateMedicalRecordForm = ({ visitType }: { visitType: VisitType }) => {
 	const [searchParams] = useSearchParams();
 	const patientId = searchParams.get("patient_id");
 	const appointmentId = searchParams.get("appointment_id");
-	const patient = usePatientStore(selectPatient);
-	const allergies = parseAllergies(patient?.allergies);
 	const clearDraftRef = React.useRef<() => void>(() => {});
 	// Files uploaded or picked while writing: the consultation has no ID yet,
 	// so they are stored unlinked and linked right after it is created.
@@ -283,7 +287,6 @@ const CreateMedicalRecordForm = ({ visitType }: { visitType: VisitType }) => {
 						visitType={visitType}
 						loading={loading}
 						textGet={textGet}
-						allergies={allergies}
 						lastRecord={lastRecord}
 						onPreviewLastRecord={() => setPreviewOpen(true)}
 						onClearDraftReady={(fn) => {
@@ -291,10 +294,13 @@ const CreateMedicalRecordForm = ({ visitType }: { visitType: VisitType }) => {
 						}}
 						doctorSelect={
 							appointmentDoctorId !== undefined && (
+								// It applies its default only once: remounted when a cabecera
+								// arrives, to try it if no doctor is chosen yet.
 								<DoctorSelect
+									key={cabeceraDoctorId ?? "none"}
 									value={doctorId}
 									onChange={setDoctorId}
-									fallbacks={[appointmentDoctorId, patient?.doctor_id]}
+									fallbacks={[appointmentDoctorId, cabeceraDoctorId]}
 								/>
 							)
 						}
@@ -415,7 +421,6 @@ function FormWithDraft({
 	visitType,
 	loading,
 	textGet,
-	allergies,
 	lastRecord,
 	onPreviewLastRecord,
 	onClearDraftReady,
@@ -431,7 +436,6 @@ function FormWithDraft({
 	visitType: VisitType;
 	loading: boolean;
 	textGet: AppText["textGet"];
-	allergies: string[];
 	lastRecord: MedicalRecord | null;
 	onPreviewLastRecord: () => void;
 	onClearDraftReady: (fn: () => void) => void;
@@ -483,7 +487,6 @@ function FormWithDraft({
 				visitType={visitType}
 				loading={loading}
 				textGet={textGet}
-				allergies={allergies}
 				lastRecord={lastRecord}
 				onPreviewLastRecord={onPreviewLastRecord}
 				hasDraft={hasDraft}
@@ -515,7 +518,6 @@ function FormInner({
 	visitType,
 	loading,
 	textGet,
-	allergies,
 	lastRecord,
 	onPreviewLastRecord,
 	hasDraft,
@@ -534,7 +536,6 @@ function FormInner({
 	visitType: VisitType;
 	loading: boolean;
 	textGet: AppText["textGet"];
-	allergies: string[];
 	lastRecord: MedicalRecord | null;
 	onPreviewLastRecord: () => void;
 	hasDraft: boolean;
@@ -618,6 +619,12 @@ function FormInner({
 		),
 	};
 
+	const tabNames: Record<TabId, string> = {
+		consulta: textGet("form.create_medical_record.tab.consulta"),
+		soap: "SOAP",
+		complementario: textGet("form.create_medical_record.tab.complementario"),
+	};
+
 	function goTo(tab: TabId) {
 		setActiveTab(tab);
 	}
@@ -637,29 +644,6 @@ function FormInner({
 
 	return (
 		<div className="max-w-5xl mx-auto flex flex-col gap-4">
-			{/* Sticky compact allergy banner */}
-			{allergies.length > 0 && (
-				<div className="sticky top-0 z-20 -mx-1">
-					<div className="flex items-center gap-3 bg-amber-50 dark:bg-amber-950/30 border border-amber-300 dark:border-amber-700 rounded-lg px-4 py-2 shadow-sm">
-						<AlertTriangle className="h-4 w-4 text-amber-600 shrink-0" />
-						<span className="text-sm font-semibold text-amber-800 dark:text-amber-200 shrink-0">
-							<Text uuid="form.create_medical_record.allergy_alert.title" />:
-						</span>
-						<div className="flex flex-wrap gap-1.5 min-w-0">
-							{allergies.map((a) => (
-								<Badge
-									key={a}
-									variant="outline"
-									className="bg-amber-100 dark:bg-amber-900/40 text-amber-800 dark:text-amber-300 border-amber-400 text-xs"
-								>
-									{a}
-								</Badge>
-							))}
-						</div>
-					</div>
-				</div>
-			)}
-
 			{/* Tab navigation */}
 			<Tabs
 				value={activeTab}
@@ -1320,7 +1304,10 @@ function FormInner({
 										>
 											<div className="flex items-center justify-between mb-1">
 												<span className="text-xs font-medium text-muted-foreground uppercase tracking-wide">
-													Medicamento {index + 1}
+													{textGet(
+														"form.create_medical_record.prescription.item.number",
+														{ number: index + 1 },
+													)}
 												</span>
 												<Button
 													type="button"
@@ -1339,7 +1326,9 @@ function FormInner({
 													label={textGet(
 														"form.create_medical_record.prescription.item.medication",
 													)}
-													placeholder="Amoxicilina 500mg"
+													placeholder={textGet(
+														"form.create_medical_record.prescription.item.medication.placeholder",
+													)}
 												/>
 												<FormInput
 													field={field}
@@ -1347,7 +1336,9 @@ function FormInner({
 													label={textGet(
 														"form.create_medical_record.prescription.item.dose",
 													)}
-													placeholder="1 tableta"
+													placeholder={textGet(
+														"form.create_medical_record.prescription.item.dose.placeholder",
+													)}
 												/>
 												<FormInput
 													field={field}
@@ -1355,7 +1346,9 @@ function FormInner({
 													label={textGet(
 														"form.create_medical_record.prescription.item.frequency",
 													)}
-													placeholder="cada 8 horas"
+													placeholder={textGet(
+														"form.create_medical_record.prescription.item.frequency.placeholder",
+													)}
 												/>
 												<FormInput
 													field={field}
@@ -1374,7 +1367,9 @@ function FormInner({
 												label={textGet(
 													"form.create_medical_record.prescription.item.notes",
 												)}
-												placeholder="Tomar con alimentos..."
+												placeholder={textGet(
+													"form.create_medical_record.prescription.item.notes.placeholder",
+												)}
 												isOptional
 											/>
 										</div>
@@ -1440,10 +1435,15 @@ function FormInner({
 
 					{/* Center: tab step dots */}
 					<div className="flex items-center gap-2">
-						{TABS.map((tab) => (
+						{TABS.map((tab, index) => (
 							<button
 								key={tab}
 								type="button"
+								aria-label={textGet("form.create_medical_record.nav.step", {
+									step: index + 1,
+									name: tabNames[tab],
+								})}
+								aria-current={activeTab === tab ? "step" : undefined}
 								onClick={() => goTo(tab)}
 								className={`rounded-full transition-all ${
 									activeTab === tab
@@ -1464,14 +1464,25 @@ function FormInner({
 								variant="outline"
 								size="sm"
 								onClick={goPrev}
+								aria-label={textGet("appointments.nav.previous")}
 							>
 								<ChevronLeft className="h-4 w-4" />
-								<span className="hidden sm:inline ml-1">Anterior</span>
+								<span className="hidden sm:inline ml-1">
+									{textGet("appointments.nav.previous")}
+								</span>
 							</Button>
 						)}
 						{!isLast ? (
-							<Button key="nav-next" type="button" size="sm" onClick={goNext}>
-								<span className="hidden sm:inline mr-1">Siguiente</span>
+							<Button
+								key="nav-next"
+								type="button"
+								size="sm"
+								onClick={goNext}
+								aria-label={textGet("appointments.nav.next")}
+							>
+								<span className="hidden sm:inline mr-1">
+									{textGet("appointments.nav.next")}
+								</span>
 								<ChevronRight className="h-4 w-4" />
 							</Button>
 						) : (

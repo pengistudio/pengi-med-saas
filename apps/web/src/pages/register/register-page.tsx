@@ -27,7 +27,8 @@ import React from "react";
 import { useNavigate, useSearchParams } from "react-router";
 import z from "zod";
 import { register } from "@/api/auth-service";
-import GentooPenguin from "@/assets/gentoo.png";
+import GentooLogo from "@/assets/gentoo-horizontal.svg";
+import GentooLogoDark from "@/assets/gentoo-horizontal-blanco.svg";
 
 const formSchema = z
 	.object({
@@ -80,14 +81,19 @@ const features = [
 	},
 ];
 
+const HeaderLogo = () => (
+	<div>
+		<img src={GentooLogo} alt="Gentoo" className="h-9 w-auto dark:hidden" />
+		<img
+			src={GentooLogoDark}
+			alt="Gentoo"
+			className="hidden h-9 w-auto dark:block"
+		/>
+	</div>
+);
+
 const BrandPanel = () => (
-	<div
-		className="hidden lg:flex lg:w-[45%] xl:w-[42%] flex-col justify-between p-12 relative overflow-hidden"
-		style={{
-			background:
-				"linear-gradient(135deg, oklch(59.929% 0.0998 185.282), oklch(62% 0.14 280))",
-		}}
-	>
+	<div className="hidden lg:flex lg:w-[45%] xl:w-[42%] flex-col justify-between p-12 relative overflow-hidden bg-[#0F3F3C]">
 		<div
 			className="absolute -top-24 -right-24 w-96 h-96 rounded-full blur-3xl pointer-events-none opacity-30"
 			style={{ background: "oklch(100% 0 0 / 20%)" }}
@@ -97,16 +103,8 @@ const BrandPanel = () => (
 			style={{ background: "oklch(100% 0 0 / 15%)" }}
 		/>
 
-		<div className="flex items-center gap-2 relative z-10">
-			<img
-				src={GentooPenguin}
-				alt="Gentoo"
-				className="w-9 h-9"
-				style={{ filter: "brightness(0) invert(1)" }}
-			/>
-			<span className="text-white font-bold text-xl tracking-tight">
-				Gentoo
-			</span>
+		<div className="relative z-10">
+			<img src={GentooLogoDark} alt="Gentoo" className="h-10 w-auto" />
 		</div>
 
 		<div className="relative z-10 space-y-8">
@@ -195,10 +193,7 @@ const RegisterPage = () => {
 				<BrandPanel />
 				<div className="flex-1 flex flex-col bg-muted/30">
 					<div className="flex items-center justify-between p-6">
-						<div className="flex items-center gap-2">
-							<img src={GentooPenguin} alt="Gentoo" className="w-7 h-7" />
-							<span className="font-bold text-lg">Gentoo</span>
-						</div>
+						<HeaderLogo />
 						<Button
 							variant="ghost"
 							size="sm"
@@ -277,10 +272,7 @@ const RegisterPage = () => {
 				<BrandPanel />
 				<div className="flex-1 flex flex-col bg-muted/30">
 					<div className="flex items-center justify-between p-6 lg:hidden">
-						<div className="flex items-center gap-2">
-							<img src={GentooPenguin} alt="Gentoo" className="w-7 h-7" />
-							<span className="font-bold text-lg">Gentoo</span>
-						</div>
+						<HeaderLogo />
 					</div>
 					<div className="flex-1 flex items-center justify-center px-6 py-12">
 						<div className="w-full max-w-lg space-y-4">
@@ -315,10 +307,7 @@ const RegisterPage = () => {
 			<div className="flex-1 flex flex-col bg-muted/30">
 				{/* Mobile header */}
 				<div className="flex items-center justify-between p-6 lg:hidden">
-					<div className="flex items-center gap-2">
-						<img src={GentooPenguin} alt="Gentoo" className="w-7 h-7" />
-						<span className="font-bold text-lg">Gentoo</span>
-					</div>
+					<HeaderLogo />
 					<Button variant="ghost" size="sm" onClick={() => navigate("/login")}>
 						<Text uuid="register.go_to_login" />
 					</Button>

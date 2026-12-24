@@ -1,5 +1,6 @@
 import { SelectLanguage, useText } from "@pengi/shared";
-import GentooPenguin from "@/assets/gentoo.png";
+import GentooLogo from "@/assets/gentoo-horizontal.svg";
+import GentooLogoDark from "@/assets/gentoo-horizontal-blanco.svg";
 import LoginImage from "@/assets/login.webp";
 import { LANDING_URL, SUPPORT } from "@/lib/constants";
 import { generateWhatsAppLink } from "@/lib/utils";
@@ -35,9 +36,17 @@ const AuthLayout = ({ children }: { children: React.ReactNode }) => {
 		<main className="grid md:grid-cols-2 h-svh">
 			<div className="overflow-y-auto flex flex-col">
 				<header className="flex items-center justify-between gap-4 p-4 md:p-6">
-					<div className="flex items-center gap-1.5 font-bold">
-						<img src={GentooPenguin} alt="" className="w-8 h-8" />
-						Gentoo
+					<div>
+						<img
+							src={GentooLogo}
+							alt="Gentoo"
+							className="h-9 w-auto dark:hidden"
+						/>
+						<img
+							src={GentooLogoDark}
+							alt="Gentoo"
+							className="hidden h-9 w-auto dark:block"
+						/>
 					</div>
 					<SelectLanguage />
 				</header>

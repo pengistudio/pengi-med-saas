@@ -2,10 +2,6 @@ import type { AppText } from "@pengi/shared";
 import type { Notification } from "@/api/notification-service";
 import { notificationTextParams } from "@/lib/whatsapp-alerts";
 
-const WHATSAPP_MESSAGE_KEY = "notification.whatsapp.message";
-/** Content types a WhatsApp message notification may carry without text. */
-const WHATSAPP_MEDIA_TYPES = new Set(["image", "audio", "document", "other"]);
-
 /**
  * When the draft behind a stale-draft notification was last saved: its
  * `draft_updated_at`, or for older notifications, which only carry
@@ -42,15 +38,6 @@ export function getNotificationText(
 	if (updatedAt) {
 		// The template already says "desde hace" / "ago".
 		params.elapsed = formatRelative(updatedAt, { suffix: false });
-	}
-	// A photo or audio has no text: describe it instead of an empty preview.
-	const contentType = String(params.content_type ?? "");
-	if (
-		notification.message_key === WHATSAPP_MESSAGE_KEY &&
-		!params.preview &&
-		WHATSAPP_MEDIA_TYPES.has(contentType)
-	) {
-		params.preview = textGet(`whatsapp.inbox.content.${contentType}`);
 	}
 	return textGet(notification.message_key, params);
 }
