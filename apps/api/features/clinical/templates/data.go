@@ -17,9 +17,10 @@ type PrescriptionData struct {
 	Diagnosis           string
 	PrescriptionContent string
 	Indications         string
-	Phone               string
+	Phone               string // the patient's
+	DoctorPhone         string // the prescriber's; printed when set
 	TradeName           string
-	Address             string
+	Address             string         // the office's; printed when set
 	Signature           *pdfsign.Stamp // nil until the prescription is signed
 }
 
