@@ -25,7 +25,8 @@ const label = {
 	password: /Contraseña|Password/,
 	title: /Reportes y estadísticas|Reports and statistics/,
 	csv: /Descargar CSV|Download CSV/,
-	denied: /Acceso denegado|Access denied/,
+	denied:
+		/No tiene acceso a esta sección|You don't have access to this section/,
 	planLocked: /Esta función no está en su plan|This feature isn't in your plan/,
 	tabs: {
 		revenue: /^(Ingresos|Revenue)$/,

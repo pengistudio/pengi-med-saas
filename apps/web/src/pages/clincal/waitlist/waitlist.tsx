@@ -162,7 +162,14 @@ export default function WaitlistPage() {
 								className="w-56"
 								aria-label={textGet("waitlist.filter.doctor")}
 							>
-								<SelectValue />
+								<SelectValue>
+									{doctor === ALL_DOCTORS
+										? textGet("waitlist.filter.doctor.all")
+										: doctor === ANY_DOCTOR
+											? textGet("waitlist.doctor.any")
+											: activeDoctors.find((d) => String(d.ID) === doctor)
+													?.full_name}
+								</SelectValue>
 							</SelectTrigger>
 							<SelectContent>
 								<SelectItem value={ALL_DOCTORS}>

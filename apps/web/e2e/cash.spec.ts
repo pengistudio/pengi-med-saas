@@ -58,7 +58,8 @@ const label = {
 	void: /^(Anular|Void)$/,
 	voidSubmit: /^(Anular cobro|Void payment)$/,
 	voided: /^(Anulado|Voided)$/,
-	noAccess: /^(Acceso denegado|Access denied)$/,
+	noAccess:
+		/^(No tiene acceso a esta sección|You don't have access to this section)$/,
 };
 
 async function login(page: Page, user = username, pass = password) {

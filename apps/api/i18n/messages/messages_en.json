@@ -5,7 +5,7 @@
     },
     {
         "key": "E-INT-001",
-        "value": "Internal server error."
+        "value": "The operation couldn't be completed. Try again in a few minutes."
     },
     {
         "key": "E-MES-001",
@@ -13,7 +13,7 @@
     },
     {
         "key": "E-COMP-001",
-        "value": "Clinic not found."
+        "value": "We couldn't find this clinic. Refresh the page and try again."
     },
     {
         "key": "E-TEN-001",
@@ -21,19 +21,19 @@
     },
     {
         "key": "E-USR-001",
-        "value": "User not found."
+        "value": "We couldn't find this user account. Refresh the page and try again."
     },
     {
         "key": "E-AUTH-001",
-        "value": "Invalid authentication request."
+        "value": "We couldn't verify the sign-in details. Check them or sign in again."
     },
     {
         "key": "E-AUTH-002",
-        "value": "The user couldn't be created. Try again."
+        "value": "We couldn't create the user account. Try again."
     },
     {
         "key": "E-AUTH-003",
-        "value": "Invalid credentials."
+        "value": "The username or password isn't correct. Check them and try again."
     },
     {
         "key": "E-AUTH-004",
@@ -53,7 +53,7 @@
     },
     {
         "key": "form.validation.invalid_fields",
-        "value": "Invalid fields"
+        "value": "Check the marked fields"
     },
     {
         "key": "form.validation.check_following_fields",
@@ -253,11 +253,11 @@
     },
     {
         "key": "company.create_additional.limit_reached",
-        "value": "You've reached your company creation limit. Contact support to raise it."
+        "value": "You've reached the limit of clinics you can create. Contact support to raise it."
     },
     {
         "key": "E-COMP-002",
-        "value": "You've reached your company creation limit. Contact support to raise it."
+        "value": "You've reached the limit of clinics you can create. Contact support to raise it."
     },
     {
         "key": "backoffice.company_users.col.owned_companies",
@@ -297,11 +297,11 @@
     },
     {
         "key": "subscription.expired.description",
-        "value": "Your subscription has expired or you don't have an active plan. You cannot access this section."
+        "value": "Your subscription expired or there is no active plan, so this section isn't available."
     },
     {
         "key": "subscription.expired.contact",
-        "value": "Contact the administrator to renew your subscription."
+        "value": "The person who manages the account can renew it."
     },
     {
         "key": "subscription.status.active",
@@ -385,7 +385,7 @@
     },
     {
         "key": "subscription.payments.empty",
-        "value": "No payments recorded yet."
+        "value": "No payments yet. Payments made for this subscription will appear here."
     },
     {
         "key": "subscription.payments.col.date",
@@ -429,11 +429,11 @@
     },
     {
         "key": "subscription.plans.fetch.error",
-        "value": "Error retrieving plans"
+        "value": "The plans couldn't be loaded. Try again."
     },
     {
         "key": "subscription.plan.not_found",
-        "value": "Plan not found"
+        "value": "That plan isn't available. Choose another one."
     },
     {
         "key": "subscription.plans.section.title",
@@ -517,7 +517,7 @@
     },
     {
         "key": "error.rate_limit_exceeded",
-        "value": "You made too many requests in a row. Wait a moment and try again."
+        "value": "Too many requests were made in a row. Wait a few minutes and try again."
     },
     {
         "key": "nav.item.home",
@@ -597,35 +597,35 @@
     },
     {
         "key": "E-CLIN-001",
-        "value": "Patient not found."
+        "value": "We couldn't find this patient record. Refresh the page and try again."
     },
     {
         "key": "E-CLIN-002",
-        "value": "Error creating patient."
+        "value": "We couldn't create the patient record. Try again."
     },
     {
         "key": "E-CLIN-003",
-        "value": "Error updating patient."
+        "value": "We couldn't update the patient record. Try again."
     },
     {
         "key": "E-CLIN-004",
-        "value": "Error deleting patient."
+        "value": "No patient record was deleted. Try again."
     },
     {
         "key": "E-CLIN-005",
-        "value": "Medical record not found."
+        "value": "We couldn't find this consultation. Refresh the page and try again."
     },
     {
         "key": "E-CLIN-006",
-        "value": "Error creating medical record."
+        "value": "The consultation couldn't be created. Try again."
     },
     {
         "key": "E-CLIN-007",
-        "value": "Error updating medical record."
+        "value": "The consultation couldn't be updated. Try again."
     },
     {
         "key": "E-CLIN-008",
-        "value": "Error generating patient report."
+        "value": "We couldn't generate the prescription. Try again."
     },
     {
         "key": "table.actions",
@@ -697,7 +697,7 @@
     },
     {
         "key": "clinical.medical_documents.empty",
-        "value": "No documents have been generated for this patient."
+        "value": "No documents yet. Reports and certificates you generate for this patient will appear here."
     },
     {
         "key": "clinical.medical_documents.type",
@@ -781,7 +781,7 @@
     },
     {
         "key": "dialog.medical_report.no_consultations",
-        "value": "This patient has no recorded consultations."
+        "value": "No consultations recorded yet. The ones you save for this patient will be included in new reports."
     },
     {
         "key": "dialog.medical_certificate.title",
@@ -917,11 +917,11 @@
     },
     {
         "key": "error.permission.title",
-        "value": "Access denied"
+        "value": "You don't have access to this section"
     },
     {
         "key": "error.permission.description",
-        "value": "You don't have permission to view this section. Ask your clinic administrator."
+        "value": "Your user doesn't have permission to view it. If you need it, ask whoever manages the clinic for access."
     },
     {
         "key": "error.permission.back_home",
@@ -997,7 +997,7 @@
     },
     {
         "key": "table.no_results",
-        "value": "No results."
+        "value": "There are no records to show. If you used a search or a filter, change it."
     },
     {
         "key": "clinical.patient.create",
@@ -1229,7 +1229,7 @@
     },
     {
         "key": "clinical.patient_card.no_notes",
-        "value": "No notes registered"
+        "value": "No notes recorded"
     },
     {
         "key": "clinical.patient_card.add_notes",
@@ -1241,7 +1241,7 @@
     },
     {
         "key": "clinical.patient_card.no_history",
-        "value": "No medical history registered"
+        "value": "No medical history recorded"
     },
     {
         "key": "clinical.patient_card.tab.summary",
@@ -1257,7 +1257,7 @@
     },
     {
         "key": "clinical.medical_record.empty",
-        "value": "This patient has no consultations registered."
+        "value": "This patient has no recorded consultations yet"
     },
     {
         "key": "clinical.patient_card.gender.male",
@@ -1313,7 +1313,7 @@
     },
     {
         "key": "clinical.medical_record.contact_error.description",
-        "value": "No phone number registered"
+        "value": "There is no phone number on record. Add it to the patient's details and try again."
     },
     {
         "key": "form.create_medical_record.title",
@@ -1342,6 +1342,10 @@
     {
         "key": "form.create_medical_record.motive.description",
         "value": "Maximum 100 characters."
+    },
+    {
+        "key": "form.medical_record.error.motive_too_long",
+        "value": "The reason allows up to 100 characters."
     },
     {
         "key": "form.create_medical_record.observation",
@@ -1422,6 +1426,10 @@
     {
         "key": "form.create_medical_record.tab.complementario",
         "value": "Additional"
+    },
+    {
+        "key": "form.create_medical_record.nav.step",
+        "value": "Step {step}: {name}"
     },
     {
         "key": "form.create_medical_record.prescription.title",
@@ -1601,11 +1609,11 @@
     },
     {
         "key": "clinical.patient.create.success",
-        "value": "Patient created successfully"
+        "value": "Patient record created."
     },
     {
         "key": "clinical.patient.update.success",
-        "value": "Patient updated successfully"
+        "value": "Patient record updated."
     },
     {
         "key": "clinical.patient.followup.success",
@@ -1613,7 +1621,7 @@
     },
     {
         "key": "clinical.patient.delete.success",
-        "value": "Patients deleted successfully"
+        "value": "Patient record deletion completed."
     },
     {
         "key": "clinical.patient.found",
@@ -1625,7 +1633,7 @@
     },
     {
         "key": "clinical.patient.critical.success",
-        "value": "Patient marked as critical"
+        "value": "Record marked as critical."
     },
     {
         "key": "clinical.patient.follow_up.update.success",
@@ -1681,7 +1689,7 @@
     },
     {
         "key": "clinical.patient.follow_up.months.help",
-        "value": "Used to estimate the next visit when the doctor sets no date."
+        "value": "Used to estimate the next visit when no date is set."
     },
     {
         "key": "clinical.patient.follow_up.enabled",
@@ -1713,7 +1721,7 @@
     },
     {
         "key": "clinical.patient.critical_revert.success",
-        "value": "Patient critical status reverted"
+        "value": "The critical mark was removed."
     },
     {
         "key": "clinical.patient.sort.recent",
@@ -1981,7 +1989,7 @@
     },
     {
         "key": "appointments.pending.empty",
-        "value": "No pending tentative dates"
+        "value": "Nothing to schedule. Patients with a suggested date and no upcoming appointment will appear here."
     },
     {
         "key": "appointments.patient",
@@ -2157,7 +2165,7 @@
     },
     {
         "key": "waiting_room.tv.load_error",
-        "value": "Couldn't load the link"
+        "value": "The link couldn't be loaded. Close this panel and open it again."
     },
     {
         "key": "waiting_room.tv.qr_alt",
@@ -2233,7 +2241,7 @@
     },
     {
         "key": "waiting_room.vital_signs.description",
-        "value": "Triage for {name}. The doctor will see them when opening the consultation."
+        "value": "Triage for {name}. These details will appear when the consultation is opened."
     },
     {
         "key": "waiting_room.advance.arrived",
@@ -2361,7 +2369,7 @@
     },
     {
         "key": "dashboard.recent_invoices.empty",
-        "value": "No recent invoices"
+        "value": "No invoices yet. The most recent ones will appear here."
     },
     {
         "key": "dashboard.chart.weekly_title",
@@ -2561,7 +2569,7 @@
     },
     {
         "key": "backoffice_user.create.success",
-        "value": "Backoffice user created successfully"
+        "value": "Backoffice account created."
     },
     {
         "key": "backoffice.companies.title",
@@ -2933,11 +2941,11 @@
     },
     {
         "key": "plan.limit.users",
-        "value": "You have reached the user limit for your current plan."
+        "value": "The clinic reached its plan's user limit. Let the clinic's administration know."
     },
     {
         "key": "plan.limit.patients",
-        "value": "You have reached the patient limit for your current plan."
+        "value": "You've reached your plan's patient limit. Upgrade your plan to add more."
     },
     {
         "key": "backoffice.plan.list.success",
@@ -3137,11 +3145,11 @@
     },
     {
         "key": "backoffice.users.update.success",
-        "value": "User updated successfully"
+        "value": "User account updated."
     },
     {
         "key": "backoffice.users.delete.success",
-        "value": "User deleted successfully"
+        "value": "User account deleted."
     },
     {
         "key": "backoffice.dashboard.stat.total_features",
@@ -3289,19 +3297,19 @@
     },
     {
         "key": "company.team.already_member",
-        "value": "You're already a member of this company"
+        "value": "Your account already belongs to this clinic. Sign in to enter."
     },
     {
         "key": "auth.signup.company.email_not_found",
-        "value": "We couldn't find an account with that email"
+        "value": "We couldn't find an account with that email. Check it and try again."
     },
     {
         "key": "E-TEAM-004",
-        "value": "The user already belongs to this company."
+        "value": "Your account already belongs to this clinic. Sign in to enter."
     },
     {
         "key": "E-AUTH-007",
-        "value": "The signup link is invalid or has expired."
+        "value": "The signup or invitation link isn't valid or has expired. Request a new one."
     },
     {
         "key": "backoffice.companies.generate_signup_link",
@@ -3325,7 +3333,7 @@
     },
     {
         "key": "user.company_signup.success",
-        "value": "User registered successfully"
+        "value": "Account created. Check your email to verify it before signing in."
     },
     {
         "key": "backoffice.company.signup_token.success",
@@ -3393,7 +3401,7 @@
     },
     {
         "key": "backoffice.company.user.delete.success",
-        "value": "User deleted successfully"
+        "value": "User account deleted."
     },
     {
         "key": "backoffice.company_users.delete.button_title",
@@ -3441,11 +3449,11 @@
     },
     {
         "key": "backoffice.company.users.update.success",
-        "value": "User updated successfully"
+        "value": "User account updated."
     },
     {
         "key": "backoffice.company.users.unlock.success",
-        "value": "User unlocked successfully"
+        "value": "User account unlocked."
     },
     {
         "key": "backoffice.company_users.locked",
@@ -3593,11 +3601,11 @@
     },
     {
         "key": "billing.invoice.delete.description",
-        "value": "Are you sure you want to delete the selected invoices? This action cannot be undone."
+        "value": "The selected invoices will be deleted. This action cannot be undone."
     },
     {
         "key": "billing.invoice.delete.success",
-        "value": "Invoice(s) successfully deleted"
+        "value": "Invoice deleted."
     },
     {
         "key": "billing.invoice.process.selected",
@@ -3621,7 +3629,7 @@
     },
     {
         "key": "billing.sri.info.p1",
-        "value": "Your signature and password are encrypted and stored safely."
+        "value": "Your signature password is stored encrypted."
     },
     {
         "key": "billing.sri.password.description",
@@ -3677,7 +3685,7 @@
     },
     {
         "key": "billing.status.failed.detail.unknown",
-        "value": "The SRI did not return a reason. Try again; if it happens again, check the voucher in the SRI portal."
+        "value": "The document could not be processed and no reason was recorded. Try again; if it happens again, contact support."
     },
     {
         "key": "billing.status.failed.retry",
@@ -3693,7 +3701,7 @@
     },
     {
         "key": "billing.status.connection_error.detail.unknown",
-        "value": "Could not connect to the SRI. This is a temporary service issue, not a problem with the document."
+        "value": "Could not connect to the SRI. This is a connection problem, not a problem with the document. Try again in a few minutes."
     },
     {
         "key": "billing.status.retry",
@@ -3733,11 +3741,11 @@
     },
     {
         "key": "billing.sri.logo.invalid_file",
-        "value": "Invalid file. Only PNG or JPG images are allowed"
+        "value": "The logo isn't valid. Upload a PNG or JPG image."
     },
     {
         "key": "billing.sri.logo.not_found",
-        "value": "No logo has been uploaded for this company"
+        "value": "There is no logo yet. Upload a PNG or JPG image."
     },
     {
         "key": "settings.logo.title",
@@ -3761,35 +3769,35 @@
     },
     {
         "key": "E-BILL-001",
-        "value": "Check the invoice data and try again."
+        "value": "Some details aren't valid. Check them and try again."
     },
     {
         "key": "E-BILL-002",
-        "value": "Invoice not found"
+        "value": "We couldn't find this document. Refresh the page and try again."
     },
     {
         "key": "E-BILL-003",
-        "value": "Product or service not found"
+        "value": "We couldn't find this product or service. Refresh the page and choose it again."
     },
     {
         "key": "E-BILL-004",
-        "value": "Error creating invoice"
+        "value": "The invoice couldn't be created. Try again."
     },
     {
         "key": "E-BILL-005",
-        "value": "The file is not a valid .p12 signature or is damaged."
+        "value": "The file isn't a valid .p12 signature or is damaged. Check it and upload it again."
     },
     {
         "key": "E-BILL-006",
-        "value": "Credit note not found"
+        "value": "We couldn't find this credit note. Refresh the page."
     },
     {
         "key": "E-BILL-007",
-        "value": "Error creating credit note"
+        "value": "The credit note couldn't be created. Try again."
     },
     {
         "key": "E-BILL-008",
-        "value": "Invoice must be authorized by the SRI before it can be credited"
+        "value": "The SRI hasn't authorized this invoice yet. You can issue credit or debit notes once it is authorized."
     },
     {
         "key": "billing.credit_note.create.success",
@@ -3797,11 +3805,11 @@
     },
     {
         "key": "billing.credit_note.error.invoice_not_authorized",
-        "value": "Invoice must be authorized by the SRI before it can be credited"
+        "value": "The SRI hasn't authorized this invoice yet. You can issue the credit note once it is authorized."
     },
     {
         "key": "billing.credit_note.error.create_failed",
-        "value": "Error creating credit note"
+        "value": "The credit note couldn't be created. Try again."
     },
     {
         "key": "billing.credit_notes.fetch.success",
@@ -3809,7 +3817,7 @@
     },
     {
         "key": "billing.credit_notes.error.fetch_failed",
-        "value": "Error fetching credit notes"
+        "value": "The credit notes couldn't be loaded. Try again."
     },
     {
         "key": "billing.credit_note.title",
@@ -3877,27 +3885,27 @@
     },
     {
         "key": "E-BILL-009",
-        "value": "Debit note not found"
+        "value": "We couldn't find this debit note. Refresh the page."
     },
     {
         "key": "E-BILL-010",
-        "value": "Error creating debit note"
+        "value": "The debit note couldn't be created. Try again."
     },
     {
         "key": "E-BILL-011",
-        "value": "Invoice must be authorized before the RIDE can be downloaded"
+        "value": "The SRI hasn't authorized this invoice yet. You can download the RIDE once it is authorized."
     },
     {
         "key": "E-BILL-012",
-        "value": "Error generating the RIDE PDF"
+        "value": "The RIDE PDF couldn't be generated. Try again."
     },
     {
         "key": "billing.invoice.error.ride_not_authorized",
-        "value": "Invoice must be authorized before the RIDE can be downloaded"
+        "value": "The SRI hasn't authorized this invoice yet. You can download the RIDE once it is authorized."
     },
     {
         "key": "billing.invoice.error.ride_generate_failed",
-        "value": "Error generating the RIDE PDF"
+        "value": "The RIDE PDF couldn't be generated. Try again."
     },
     {
         "key": "billing.invoice.ride.download",
@@ -3905,11 +3913,11 @@
     },
     {
         "key": "billing.document.error.not_authorized",
-        "value": "The document must be authorized by the SRI before its RIDE or XML can be downloaded"
+        "value": "The SRI hasn't authorized this document yet. You can download or send it once it is authorized."
     },
     {
         "key": "billing.document.error.xml_unavailable",
-        "value": "The authorized XML of this document is not available"
+        "value": "We couldn't get this document's authorized XML. Try again later."
     },
     {
         "key": "billing.document.email.success",
@@ -3917,23 +3925,23 @@
     },
     {
         "key": "billing.document.email.error.no_recipient",
-        "value": "The buyer has no email address. Enter one to send the document"
+        "value": "The buyer has no email address. Enter one to send the document."
     },
     {
         "key": "billing.document.email.error.invalid_recipient",
-        "value": "The recipient's email address is not valid"
+        "value": "The email address isn't valid. Correct it and try again."
     },
     {
         "key": "billing.document.email.error.too_soon",
-        "value": "The document was just sent. Wait a minute before sending it again"
+        "value": "The document was just sent. Wait a minute before sending it again."
     },
     {
         "key": "billing.document.email.error.send_failed",
-        "value": "The document could not be sent by email"
+        "value": "The document couldn't be sent by email. Try again later."
     },
     {
         "key": "billing.document.email.error.attachments",
-        "value": "The RIDE or the authorized XML of the document is not available to send it"
+        "value": "The email wasn't sent because we couldn't get the RIDE or the authorized XML. Try again later."
     },
     {
         "key": "billing.document.email.title.invoice",
@@ -3973,11 +3981,11 @@
     },
     {
         "key": "billing.credit_note.error.not_found",
-        "value": "Credit note not found"
+        "value": "We couldn't find this credit note. Refresh the page."
     },
     {
         "key": "billing.debit_note.error.not_found",
-        "value": "Debit note not found"
+        "value": "We couldn't find this debit note. Refresh the page."
     },
     {
         "key": "billing.document.xml.download",
@@ -4041,11 +4049,11 @@
     },
     {
         "key": "billing.debit_note.error.invoice_not_authorized",
-        "value": "Invoice must be authorized by the SRI before it can be debited"
+        "value": "The SRI hasn't authorized this invoice yet. You can issue the debit note once it is authorized."
     },
     {
         "key": "billing.debit_note.error.create_failed",
-        "value": "Error creating debit note"
+        "value": "The debit note couldn't be created. Try again."
     },
     {
         "key": "billing.debit_notes.fetch.success",
@@ -4053,7 +4061,7 @@
     },
     {
         "key": "billing.debit_notes.error.fetch_failed",
-        "value": "Error fetching debit notes"
+        "value": "The debit notes couldn't be loaded. Try again."
     },
     {
         "key": "billing.debit_note.list.title",
@@ -4137,7 +4145,7 @@
     },
     {
         "key": "billing.sri.invalid_file",
-        "value": "The file is not a valid .p12 signature or is damaged."
+        "value": "The file isn't a valid .p12 signature or is damaged. Check it and upload it again."
     },
     {
         "key": "billing.sri.status.configured",
@@ -4301,7 +4309,7 @@
     },
     {
         "key": "billing.catalog-item.delete.description",
-        "value": "Are you sure you want to delete the selected products and services? This action cannot be undone."
+        "value": "The selected products and services will be deleted. This action cannot be undone."
     },
     {
         "key": "billing.catalog-item.search.placeholder",
@@ -4349,7 +4357,7 @@
     },
     {
         "key": "dialog.description.user.delete",
-        "value": "The patient will be removed. Do you want to continue?"
+        "value": "The selected patients will be deleted."
     },
     {
         "key": "billing.catalog-item.form.ice.tax.placeholder",
@@ -4437,7 +4445,7 @@
     },
     {
         "key": "billing.invoices.processing.queued",
-        "value": "Processing queued"
+        "value": "Documents queued to be sent to the SRI."
     },
     {
         "key": "billing.sri.info.tax_id.label",
@@ -4509,7 +4517,7 @@
     },
     {
         "key": "tenant.sri.status.fetch.success",
-        "value": "Your SRI configuration is up to date"
+        "value": "Electronic invoicing details loaded."
     },
     {
         "key": "billing.invoice.establishment.code",
@@ -4565,31 +4573,31 @@
     },
     {
         "key": "billing.invoice.error.invalid_payload",
-        "value": "Check the invoice data and try again."
+        "value": "Some details aren't valid. Check them and try again."
     },
     {
         "key": "billing.invoice.error.product_not_found",
-        "value": "Product or service not found."
+        "value": "We couldn't find this product or service. Refresh the page and choose it again."
     },
     {
         "key": "billing.invoice.error.create_failed",
-        "value": "Failed to create invoice."
+        "value": "The invoice couldn't be created. Try again."
     },
     {
         "key": "billing.invoices.error.fetch_failed",
-        "value": "Failed to fetch invoices."
+        "value": "The invoices couldn't be loaded. Try again."
     },
     {
         "key": "billing.invoice.error.invalid_id",
-        "value": "The invoice was not found. Refresh the page and try again."
+        "value": "We couldn't find this document. Refresh the page and try again."
     },
     {
         "key": "billing.invoice.error.not_found",
-        "value": "Invoice not found."
+        "value": "We couldn't find this document. Refresh the page and try again."
     },
     {
         "key": "billing.invoice.error.delete_failed",
-        "value": "Failed to delete invoice."
+        "value": "The invoice couldn't be deleted. Try again."
     },
     {
         "key": "billing.invoice.error.rabbitmq_failed",
@@ -4601,7 +4609,7 @@
     },
     {
         "key": "billing.invoice.error.enqueue_failed",
-        "value": "The invoice could not be queued for processing. Try again."
+        "value": "We couldn't start sending to the SRI. What you issued is still saved; try again."
     },
     {
         "key": "clinical.vital_signs.save.success",
@@ -4613,7 +4621,7 @@
     },
     {
         "key": "clinical.vital_signs.not_found",
-        "value": "No vital signs found for this record."
+        "value": "No vital signs have been recorded yet."
     },
     {
         "key": "clinical.vital_signs.error.invalid_id",
@@ -4625,11 +4633,11 @@
     },
     {
         "key": "clinical.vital_signs.error.fetch_failed",
-        "value": "Failed to retrieve vital signs."
+        "value": "The vital signs couldn't be loaded. Try again."
     },
     {
         "key": "clinical.vital_signs.error.save_failed",
-        "value": "Failed to save vital signs."
+        "value": "The vital signs couldn't be saved. Try again."
     },
     {
         "key": "form.create_medical_record.vital_signs.title",
@@ -4701,7 +4709,27 @@
     },
     {
         "key": "form.create_medical_record.prescription.items.empty",
-        "value": "No medications added. Click \"Add Medication\" to start."
+        "value": "No medications yet. Add them with the \"Add Medication\" button."
+    },
+    {
+        "key": "form.create_medical_record.prescription.item.number",
+        "value": "Medication {number}"
+    },
+    {
+        "key": "form.create_medical_record.prescription.item.medication.placeholder",
+        "value": "E.g. Amoxicillin 500 mg"
+    },
+    {
+        "key": "form.create_medical_record.prescription.item.dose.placeholder",
+        "value": "E.g. 1 tablet"
+    },
+    {
+        "key": "form.create_medical_record.prescription.item.frequency.placeholder",
+        "value": "E.g. every 8 hours"
+    },
+    {
+        "key": "form.create_medical_record.prescription.item.notes.placeholder",
+        "value": "E.g. take with food"
     },
     {
         "key": "form.edit_patient.allergies",
@@ -4814,6 +4842,22 @@
     {
         "key": "form.create_medical_record.allergy_alert.description",
         "value": "Please verify before prescribing medications"
+    },
+    {
+        "key": "clinical.consultation_patient.loading",
+        "value": "Loading name and allergies…"
+    },
+    {
+        "key": "clinical.consultation_patient.error.title",
+        "value": "This person's details and allergies could not be loaded"
+    },
+    {
+        "key": "clinical.consultation_patient.error.description",
+        "value": "Anything you have written is still here and you can keep going. Retry or confirm the allergies before prescribing."
+    },
+    {
+        "key": "clinical.consultation_patient.error.retry",
+        "value": "Retry"
     },
     {
         "key": "clinical.medical_record.vital_signs",
@@ -5001,7 +5045,7 @@
     },
     {
         "key": "E-CLIN-011",
-        "value": "Error processing medical record draft."
+        "value": "The consultation draft couldn't be processed. Try again."
     },
     {
         "key": "clinical.medical_record.draft.saved",
@@ -5021,11 +5065,11 @@
     },
     {
         "key": "clinical.medical_record.draft.error",
-        "value": "Error processing draft."
+        "value": "The consultation draft couldn't be processed. Try again."
     },
     {
         "key": "clinical.medical_record.draft.invalid_patient",
-        "value": "We couldn't identify the patient. Reload the page and try again."
+        "value": "We couldn't identify the patient record. Reload the page and try again."
     },
     {
         "key": "pagination.showing",
@@ -5061,7 +5105,7 @@
     },
     {
         "key": "team.members.empty",
-        "value": "No members in this team yet."
+        "value": "No team members yet. People who accept an invitation will appear here."
     },
     {
         "key": "team.invite_dialog.title",
@@ -5141,7 +5185,7 @@
     },
     {
         "key": "team.role.own_locked",
-        "value": "Another administrator has to change your role."
+        "value": "Only another person with administrator access can change your role."
     },
     {
         "key": "team.role.change_label",
@@ -5185,7 +5229,7 @@
     },
     {
         "key": "auth.invalid_credentials",
-        "value": "Incorrect username or password"
+        "value": "The username or password isn't correct. Check them and try again."
     },
     {
         "key": "company.team.list.success",
@@ -5201,15 +5245,15 @@
     },
     {
         "key": "company.team.role.update.forbidden",
-        "value": "You don't have access to this team member"
+        "value": "We couldn't find this person in the clinic's team. Refresh the list."
     },
     {
         "key": "company.team.role.invalid",
-        "value": "Invalid or unavailable role"
+        "value": "The role isn't valid. Choose one from the list."
     },
     {
         "key": "company.team.role.last_admin",
-        "value": "You can't remove the admin role from the company's only admin"
+        "value": "The clinic needs at least one admin role. Assign it to someone else before changing this one."
     },
     {
         "key": "integrations.google.auth.url.success",
@@ -5317,11 +5361,11 @@
     },
     {
         "key": "tasks.task.invalid.id",
-        "value": "We couldn't find that task."
+        "value": "We couldn't find this task. Refresh the board."
     },
     {
         "key": "tasks.task.not.found",
-        "value": "Task not found"
+        "value": "We couldn't find this task. Refresh the board."
     },
     {
         "key": "tasks.task.fetch.error",
@@ -5565,7 +5609,7 @@
     },
     {
         "key": "company.payment.confirm.gateway_error",
-        "value": "The payment could not be verified with the payment gateway. Please try again in a few minutes."
+        "value": "We couldn't verify the payment. Don't pay again: refresh the page in a few minutes."
     },
     {
         "key": "backoffice.webhook.not_configured",
@@ -5609,7 +5653,7 @@
     },
     {
         "key": "subscription.plan.no_pending_change",
-        "value": "No pending plan change found"
+        "value": "There is no pending plan change. Refresh the page to see your plan."
     },
     {
         "key": "subscription.plan.change_already_paid",
@@ -5625,7 +5669,7 @@
     },
     {
         "key": "subscription.plan.cancel_change_error",
-        "value": "Error cancelling plan change"
+        "value": "The plan change couldn't be cancelled. Try again."
     },
     {
         "key": "subscription.plan.cancel_change_success",
@@ -5737,11 +5781,11 @@
     },
     {
         "key": "auth.register.email_taken",
-        "value": "This email is already registered."
+        "value": "This email is already registered. Use another email."
     },
     {
         "key": "auth.register.username_taken",
-        "value": "This username is already in use."
+        "value": "This username is already in use. Choose another one."
     },
     {
         "key": "auth.register.invalid_token",
@@ -5777,27 +5821,27 @@
     },
     {
         "key": "auth.verify_email.invalid_token",
-        "value": "The verification link is invalid or has expired."
+        "value": "The verification link isn't valid or has expired. Contact support to activate your account."
     },
     {
         "key": "auth.login.email_not_verified",
-        "value": "Your email has not been verified. Check your inbox."
+        "value": "Your email isn't verified yet. Open the link we emailed you."
     },
     {
         "key": "E-AUTH-009",
-        "value": "This email is already registered."
+        "value": "This email is already registered. Use another email."
     },
     {
         "key": "E-AUTH-010",
-        "value": "This username is already in use."
+        "value": "This username is already in use. Choose another one."
     },
     {
         "key": "E-AUTH-011",
-        "value": "Email not verified."
+        "value": "Your email isn't verified yet. Open the link we emailed you."
     },
     {
         "key": "E-AUTH-012",
-        "value": "The verification link isn't valid or has expired. Request a new one."
+        "value": "The verification link isn't valid or has expired. Contact support to activate your account."
     },
     {
         "key": "E-AUTH-013",
@@ -5809,7 +5853,7 @@
     },
     {
         "key": "E-AUTH-015",
-        "value": "Password is too short."
+        "value": "The password is too short. Use at least 10 characters."
     },
     {
         "key": "auth.password.too_short",
@@ -5957,7 +6001,7 @@
     },
     {
         "key": "login.connection_error",
-        "value": "Could not connect to the server. Check your connection and try again."
+        "value": "We couldn't connect to Gentoo. Check your internet connection and try again."
     },
     {
         "key": "login.or",
@@ -6053,11 +6097,11 @@
     },
     {
         "key": "backoffice.payment.request.invalid",
-        "value": "Invalid request"
+        "value": "The request isn't valid. Check the details and try again."
     },
     {
         "key": "backoffice.payment.fetch.error",
-        "value": "Error fetching payments"
+        "value": "The payments couldn't be loaded. Try again."
     },
     {
         "key": "backoffice.webhook.body.read.error",
@@ -6073,15 +6117,15 @@
     },
     {
         "key": "backoffice.payment.not_found",
-        "value": "Payment not found"
+        "value": "We couldn't find this payment. Refresh the page."
     },
     {
         "key": "company.not_found",
-        "value": "Company not found"
+        "value": "We couldn't find this clinic. Refresh the page and try again."
     },
     {
         "key": "company.subscription.not_found",
-        "value": "Subscription not found"
+        "value": "We couldn't find the company's subscription. Contact support."
     },
     {
         "key": "company.payment.create.error",
@@ -6089,11 +6133,11 @@
     },
     {
         "key": "company.payment.pending.not_found",
-        "value": "No pending payment found"
+        "value": "There are no pending payments. Refresh the page to see your subscription."
     },
     {
         "key": "company.payment.confirm.error",
-        "value": "The payment couldn't be confirmed. Try again."
+        "value": "We couldn't confirm your payment. Don't pay again: refresh the page in a few minutes."
     },
     {
         "key": "company.subscription.payments.fetch.error",
@@ -6105,7 +6149,7 @@
     },
     {
         "key": "contact.rate_limit",
-        "value": "Too many messages sent. Please try again in an hour."
+        "value": "Too many messages were sent from this connection. Try again in an hour."
     },
     {
         "key": "contact.send_error",
@@ -6121,11 +6165,11 @@
     },
     {
         "key": "error.unauthorized",
-        "value": "Your session expired or you do not have access. Sign in again."
+        "value": "We couldn't verify your access. Sign in again."
     },
     {
         "key": "error.not_found",
-        "value": "We couldn't find what you're looking for."
+        "value": "We couldn't find what you're looking for. Refresh the page and check that it still exists."
     },
     {
         "key": "audit.log.list.success",
@@ -6173,11 +6217,11 @@
     },
     {
         "key": "audit.empty",
-        "value": "No activity recorded yet."
+        "value": "No activity recorded yet"
     },
     {
         "key": "audit.empty.filtered",
-        "value": "No entries match these filters."
+        "value": "No entries match these filters"
     },
     {
         "key": "audit.column.date",
@@ -6301,7 +6345,7 @@
     },
     {
         "key": "E-NOTIF-001",
-        "value": "Notification not found."
+        "value": "We couldn't find this notification. Refresh the list."
     },
     {
         "key": "E-NOTIF-002",
@@ -6329,7 +6373,7 @@
     },
     {
         "key": "notification.error.not_found",
-        "value": "Notification not found."
+        "value": "We couldn't find this notification. Refresh the list."
     },
     {
         "key": "notification.error.fetch_failed",
@@ -6385,11 +6429,11 @@
     },
     {
         "key": "notification.page.empty",
-        "value": "You have no notifications."
+        "value": "You have no notifications"
     },
     {
         "key": "notification.page.empty_unread",
-        "value": "You have no unread notifications."
+        "value": "You have no unread notifications"
     },
     {
         "key": "notification.page.mark_read",
@@ -6505,15 +6549,15 @@
     },
     {
         "key": "billing.sri_document.error.internal",
-        "value": "An internal error occurred while processing the document."
+        "value": "We couldn't process the document. Retry; if it continues, contact support."
     },
     {
         "key": "billing.invoice.error.final_consumer_limit",
-        "value": "A Consumidor Final invoice cannot exceed 50 USD. Select a patient to identify the buyer."
+        "value": "A Consumidor Final invoice cannot exceed USD 50. Choose a patient record or a customer."
     },
     {
         "key": "tenant.error.forbidden",
-        "value": "You do not have access to this company."
+        "value": "You don't have access to this clinic. Request it from the clinic's administration."
     },
     {
         "key": "notification.announcement",
@@ -6533,23 +6577,23 @@
     },
     {
         "key": "E-ANN-001",
-        "value": "Announcement not found."
+        "value": "We couldn't find this announcement. Refresh the list."
     },
     {
         "key": "E-ANN-002",
-        "value": "The announcement target has no recipients."
+        "value": "The announcement wasn't created because the target has no recipients. Choose another target."
     },
     {
         "key": "E-ANN-003",
-        "value": "Only scheduled announcements can be cancelled."
+        "value": "This announcement is no longer scheduled and can't be cancelled. Refresh the list."
     },
     {
         "key": "E-ANN-004",
-        "value": "Error sending the announcement."
+        "value": "The announcement wasn't sent to anyone. Create it again."
     },
     {
         "key": "E-ANN-005",
-        "value": "Invalid announcement data."
+        "value": "The announcement details aren't valid. Check them and try again."
     },
     {
         "key": "backoffice.nav.announcements",
@@ -6953,19 +6997,19 @@
     },
     {
         "key": "signature.error.expired",
-        "value": "The electronic signature certificate is expired."
+        "value": "The electronic signature has expired. Upload a valid one to continue."
     },
     {
         "key": "signature.error.invalid_file",
-        "value": "Invalid signature file or password."
+        "value": "We couldn't read the electronic signature. Upload the .p12 file again with its password."
     },
     {
         "key": "signature.error.unavailable",
-        "value": "Electronic signature is not available on this server."
+        "value": "Electronic signature isn't available right now. Contact support."
     },
     {
         "key": "signature.error.sign_failed",
-        "value": "The document could not be signed."
+        "value": "We couldn't complete the electronic signature. Try again; if it continues, contact support."
     },
     {
         "key": "signature.error.already_signed",
@@ -6973,15 +7017,15 @@
     },
     {
         "key": "E-SIGN-001",
-        "value": "Invalid signature file or password."
+        "value": "We couldn't read the electronic signature. Upload the .p12 file again with its password."
     },
     {
         "key": "E-SIGN-002",
-        "value": "The electronic signature certificate is expired."
+        "value": "The electronic signature has expired. Upload a valid one to continue."
     },
     {
         "key": "E-SIGN-003",
-        "value": "You have not uploaded an electronic signature."
+        "value": "You don't have an electronic signature yet. Upload it in your profile before signing."
     },
     {
         "key": "E-SIGN-004",
@@ -6989,19 +7033,19 @@
     },
     {
         "key": "E-SIGN-005",
-        "value": "Error signing the document."
+        "value": "We couldn't complete the electronic signature. Try again; if it continues, contact support."
     },
     {
         "key": "E-SIGN-006",
-        "value": "Electronic signature is not available on this server."
+        "value": "Electronic signature isn't available right now. Contact support."
     },
     {
         "key": "signature.error.wrong_password",
-        "value": "The electronic signature password is incorrect."
+        "value": "The electronic signature password isn't correct. Upload the signature with its correct password."
     },
     {
         "key": "signature.error.not_yet_valid",
-        "value": "The electronic signature certificate is not valid yet."
+        "value": "The electronic signature isn't valid yet. Use another one or wait for its start date."
     },
     {
         "key": "signature.form.file_required",
@@ -7017,19 +7061,19 @@
     },
     {
         "key": "E-SIGN-007",
-        "value": "The electronic signature password is incorrect."
+        "value": "The electronic signature password isn't correct. Upload the signature with its correct password."
     },
     {
         "key": "E-SIGN-008",
-        "value": "The electronic signature certificate is not valid yet."
+        "value": "The electronic signature isn't valid yet. Use another one or wait for its start date."
     },
     {
         "key": "signature.error.ruc_mismatch",
-        "value": "The electronic signature does not belong to the company's RUC."
+        "value": "The electronic signature doesn't match the company's RUC. Upload the one issued for that RUC."
     },
     {
         "key": "E-SIGN-009",
-        "value": "The electronic signature does not belong to the clinic's RUC."
+        "value": "The electronic signature doesn't match the company's RUC. Upload the one issued for that RUC."
     },
     {
         "key": "billing.sri.error.signature_expired",
@@ -7041,11 +7085,11 @@
     },
     {
         "key": "E-BILL-014",
-        "value": "The document must be authorized by the SRI before its RIDE or XML can be downloaded"
+        "value": "The SRI hasn't authorized this document yet. You can download or send it once it is authorized."
     },
     {
         "key": "E-BILL-015",
-        "value": "The authorized XML of this document is not available"
+        "value": "We couldn't get this document's authorized XML. Try again later."
     },
     {
         "key": "billing.sri.error.missing_address",
@@ -7061,7 +7105,7 @@
     },
     {
         "key": "E-BILL-018",
-        "value": "The email address is not valid."
+        "value": "The email address isn't valid. Correct it and try again."
     },
     {
         "key": "E-BILL-019",
@@ -7073,31 +7117,31 @@
     },
     {
         "key": "E-BILL-021",
-        "value": "The RIDE or the authorized XML of the document is not available to send it."
+        "value": "The email wasn't sent because we couldn't get the RIDE or the authorized XML. Try again later."
     },
     {
         "key": "E-BILL-022",
-        "value": "Customer not found."
+        "value": "We couldn't find this customer. Refresh the page and choose again."
     },
     {
         "key": "E-BILL-023",
-        "value": "A customer with this identification already exists."
+        "value": "A customer with this identification already exists. Find it in the list or correct the number."
     },
     {
         "key": "E-BILL-024",
-        "value": "The customer's identification is not a valid cédula, RUC or passport."
+        "value": "The identification isn't a valid cédula, RUC or passport. Correct it and try again."
     },
     {
         "key": "E-BILL-025",
-        "value": "Invalid customer data."
+        "value": "Check the customer's details: name and identification are required."
     },
     {
         "key": "E-BILL-026",
-        "value": "The tax is not a valid SRI IVA code and rate."
+        "value": "The tax isn't a valid IVA for the SRI. Choose a current rate."
     },
     {
         "key": "E-BILL-027",
-        "value": "The payment method is not valid for the SRI."
+        "value": "The payment method isn't valid for the SRI. Choose another one."
     },
     {
         "key": "billing.catalog-item.error.invalid_tax",
@@ -7105,7 +7149,7 @@
     },
     {
         "key": "E-BILL-028",
-        "value": "The product code (SKU) is longer than 25 characters."
+        "value": "The product code (SKU) is longer than 25 characters. Shorten it and try again."
     },
     {
         "key": "billing.catalog-item.error.sku_too_long",
@@ -7149,11 +7193,11 @@
     },
     {
         "key": "billing.customer.error.not_found",
-        "value": "Customer not found"
+        "value": "We couldn't find this customer. Refresh the page and choose again."
     },
     {
         "key": "billing.customer.error.duplicate_identification",
-        "value": "A customer with this identification already exists"
+        "value": "A customer with this identification already exists. Find it in the list or correct the number."
     },
     {
         "key": "billing.customer.error.invalid_identification",
@@ -7161,15 +7205,15 @@
     },
     {
         "key": "billing.customer.error.invalid_payload",
-        "value": "Check the customer's data: name and identification are required"
+        "value": "Check the customer's details: name and identification are required."
     },
     {
         "key": "billing.invoice.error.customer_not_found",
-        "value": "The invoice's customer does not exist"
+        "value": "We couldn't find the invoice's customer. Choose it again."
     },
     {
         "key": "billing.invoice.error.patient_not_found",
-        "value": "The invoice's patient does not exist"
+        "value": "We couldn't find the invoice's patient record. Choose it again."
     },
     {
         "key": "signature.title",
@@ -7445,19 +7489,19 @@
     },
     {
         "key": "E-INT-002",
-        "value": "Invalid request."
+        "value": "The request isn't valid. Check the details and try again."
     },
     {
         "key": "E-INT-003",
-        "value": "Rate limit exceeded."
+        "value": "Too many requests were made in a row. Wait a few minutes and try again."
     },
     {
         "key": "E-INT-004",
-        "value": "Integration not configured."
+        "value": "The Google integration isn't available. Contact support."
     },
     {
         "key": "E-INT-005",
-        "value": "Integration not found."
+        "value": "Google Calendar isn't connected."
     },
     {
         "key": "E-TEN-002",
@@ -7465,15 +7509,15 @@
     },
     {
         "key": "E-TEN-003",
-        "value": "Invalid logo file. Only PNG or JPG images are allowed."
+        "value": "The logo isn't valid. Upload a PNG or JPG image."
     },
     {
         "key": "E-TEN-004",
-        "value": "No logo has been uploaded for this tenant."
+        "value": "There is no logo yet. Upload a PNG or JPG image."
     },
     {
         "key": "E-TEN-005",
-        "value": "User has no role in this tenant."
+        "value": "You don't have access to this clinic. Request it from the clinic's administration."
     },
     {
         "key": "E-CLIN-010",
@@ -7481,79 +7525,79 @@
     },
     {
         "key": "E-CLIN-012",
-        "value": "Error generating/saving the medical report."
+        "value": "The medical report couldn't be generated or saved. Try again."
     },
     {
         "key": "E-CLIN-013",
-        "value": "Error generating/saving the medical certificate."
+        "value": "The medical certificate couldn't be generated or saved. Try again."
     },
     {
         "key": "E-CLIN-014",
-        "value": "Error sending the document by email."
+        "value": "The document wasn't emailed, but it is still saved. Check the address and try again."
     },
     {
         "key": "E-PERM-001",
-        "value": "Error getting permissions."
+        "value": "The permissions couldn't be loaded. Try again."
     },
     {
         "key": "E-AUTH-008",
-        "value": "Invalid or expired password reset token."
+        "value": "The password reset link isn't valid or has expired. Request a new one."
     },
     {
         "key": "E-PLAN-001",
-        "value": "User limit reached for this plan."
+        "value": "The clinic reached its plan's user limit. Let the clinic's administration know."
     },
     {
         "key": "E-PLAN-002",
-        "value": "Patient limit reached for this plan."
+        "value": "You've reached your plan's patient limit. Upgrade your plan to add more."
     },
     {
         "key": "E-TEAM-001",
-        "value": "Team member not found in this company."
+        "value": "We couldn't find this person in the clinic's team. Refresh the list."
     },
     {
         "key": "E-TEAM-002",
-        "value": "Invalid or unsupported role."
+        "value": "The role isn't valid. Choose one from the list."
     },
     {
         "key": "E-TEAM-003",
-        "value": "Cannot remove the last admin from this company."
+        "value": "The clinic needs at least one admin role. Assign it to someone else before changing this one."
     },
     {
         "key": "E-BO-001",
-        "value": "Invalid backoffice request."
+        "value": "The request isn't valid. Check the details and try again."
     },
     {
         "key": "E-BO-002",
-        "value": "Error creating company."
+        "value": "The company couldn't be created. Try again."
     },
     {
         "key": "E-BO-003",
-        "value": "Error updating company."
+        "value": "The company couldn't be updated. Try again."
     },
     {
         "key": "E-BO-004",
-        "value": "Error deleting company."
+        "value": "The company couldn't be deleted. Try again."
     },
     {
         "key": "E-BO-005",
-        "value": "Feature not found."
+        "value": "We couldn't find this module. Refresh the list."
     },
     {
         "key": "E-BO-006",
-        "value": "Plan not found."
+        "value": "We couldn't find this plan. Refresh the page and choose another one."
     },
     {
         "key": "E-BO-007",
-        "value": "Subscription not found."
+        "value": "We couldn't find an active subscription. Check the company's plan."
     },
     {
         "key": "E-BO-008",
-        "value": "Payment creation failed."
+        "value": "We couldn't process the payment. Before paying again, check your subscription's status."
     },
     {
         "key": "E-BO-009",
-        "value": "Payment not found."
+        "value": "We couldn't find this payment. Refresh the page."
     },
     {
         "key": "E-BO-010",
@@ -7565,19 +7609,19 @@
     },
     {
         "key": "backoffice.announcement.no_recipients",
-        "value": "The announcement target has no recipients."
+        "value": "The announcement wasn't created because the target has no recipients. Choose another target."
     },
     {
         "key": "backoffice.announcement.not_cancellable",
-        "value": "Only scheduled announcements can be cancelled."
+        "value": "This announcement is no longer scheduled and can't be cancelled. Refresh the list."
     },
     {
         "key": "E-BO-011",
-        "value": "Role not found."
+        "value": "We couldn't find this role. Refresh the list."
     },
     {
         "key": "integrations.google.error.not_configured",
-        "value": "Google integration is not configured on the server. Please contact support."
+        "value": "The Google integration isn't available. Contact support."
     },
     {
         "key": "integrations.google.error.not_connected",
@@ -7585,11 +7629,11 @@
     },
     {
         "key": "clinical.appointment.delete.invalid_status",
-        "value": "Only scheduled, cancelled or completed appointments can be deleted."
+        "value": "The appointment is in the waiting room or in consultation and can't be deleted."
     },
     {
         "key": "clinical.prescription.error.not_found",
-        "value": "This medical record has no prescription."
+        "value": "This consultation has no prescription."
     },
     {
         "key": "clinical.icd11.error.unavailable",
@@ -7597,11 +7641,11 @@
     },
     {
         "key": "E-CLIN-015",
-        "value": "Appointment not found."
+        "value": "We couldn't find this appointment. Refresh the schedule and try again."
     },
     {
         "key": "E-CLIN-016",
-        "value": "This medical record has no prescription."
+        "value": "This consultation has no prescription."
     },
     {
         "key": "E-CLIN-017",
@@ -7617,15 +7661,15 @@
     },
     {
         "key": "permission.error.insufficient",
-        "value": "Your role does not have permission to perform this action."
+        "value": "Your role doesn't allow this action. Request the permission from the clinic's administration."
     },
     {
         "key": "E-PERM-002",
-        "value": "Your plan doesn't include this module."
+        "value": "Your plan doesn't include this module. Upgrade your plan to use it."
     },
     {
         "key": "E-PERM-003",
-        "value": "You do not have the required permissions."
+        "value": "Your role doesn't allow this action. Request the permission from the clinic's administration."
     },
     {
         "key": "billing.sri.logo.file_required",
@@ -7637,7 +7681,7 @@
     },
     {
         "key": "auth.signup.company.invalid_token",
-        "value": "The invitation link is invalid or has expired. Ask your company administrator for a new one."
+        "value": "The invitation link isn't valid or has expired. Request a new one from the clinic's administration."
     },
     {
         "key": "auth.reset_password.invalid_token",
@@ -7661,11 +7705,11 @@
     },
     {
         "key": "document_templates.error.not_found",
-        "value": "Document not found."
+        "value": "This document isn't available. Refresh the page and choose another one."
     },
     {
         "key": "document_templates.error.no_custom",
-        "value": "This document has no custom template."
+        "value": "This document has no custom template; it uses the default one."
     },
     {
         "key": "document_templates.error.file_required",
@@ -7673,63 +7717,63 @@
     },
     {
         "key": "document_templates.error.too_large",
-        "value": "The template exceeds the maximum allowed size."
+        "value": "The template exceeds the maximum allowed size. Upload a smaller file."
     },
     {
         "key": "document_templates.error.parse",
-        "value": "The template has a syntax error."
+        "value": "The template has a syntax error. Correct it and upload it again."
     },
     {
         "key": "document_templates.error.execute",
-        "value": "The template uses a field this document doesn't have."
+        "value": "The template uses a field this document doesn't have. Remove it and upload it again."
     },
     {
         "key": "document_templates.error.required",
-        "value": "The template doesn't show a required field of the document."
+        "value": "The template is missing a required field. Add it and upload it again."
     },
     {
         "key": "document_templates.error.external_url",
-        "value": "The template loads external resources (URLs). Embed images and fonts as data: URIs."
+        "value": "The template uses images or fonts from the internet. Include them in the file and upload it again."
     },
     {
         "key": "document_templates.error.preview",
-        "value": "The preview could not be generated."
+        "value": "We couldn't generate the preview. Try again."
     },
     {
         "key": "E-DOCTPL-001",
-        "value": "Document not found."
+        "value": "This document isn't available. Refresh the page and choose another one."
     },
     {
         "key": "E-DOCTPL-002",
-        "value": "There is no custom template for this document."
+        "value": "This document has no custom template; it uses the default one."
     },
     {
         "key": "E-DOCTPL-003",
-        "value": "A template file is required."
+        "value": "Select an HTML template file."
     },
     {
         "key": "E-DOCTPL-004",
-        "value": "The template is too large."
+        "value": "The template exceeds the maximum allowed size. Upload a smaller file."
     },
     {
         "key": "E-DOCTPL-005",
-        "value": "The template has a syntax error."
+        "value": "The template has a syntax error. Correct it and upload it again."
     },
     {
         "key": "E-DOCTPL-006",
-        "value": "The template uses a field the document doesn't have."
+        "value": "The template uses a field this document doesn't have. Remove it and upload it again."
     },
     {
         "key": "E-DOCTPL-007",
-        "value": "The template doesn't show a required field."
+        "value": "The template is missing a required field. Add it and upload it again."
     },
     {
         "key": "E-DOCTPL-008",
-        "value": "The template loads an external resource."
+        "value": "The template uses images or fonts from the internet. Include them in the file and upload it again."
     },
     {
         "key": "E-DOCTPL-009",
-        "value": "The preview could not be generated."
+        "value": "We couldn't generate the preview. Try again."
     },
     {
         "key": "document_templates.doc.prescription",
@@ -7825,11 +7869,11 @@
     },
     {
         "key": "E-CLIN-018",
-        "value": "Attachment not found."
+        "value": "We couldn't find this file. Refresh the page."
     },
     {
         "key": "E-CLIN-019",
-        "value": "The file exceeds the 15 MB limit."
+        "value": "The file exceeds the 15 MB limit. Upload a smaller one."
     },
     {
         "key": "E-CLIN-020",
@@ -7837,27 +7881,27 @@
     },
     {
         "key": "E-CLIN-021",
-        "value": "Invalid attachment category."
+        "value": "The file category isn't valid. Choose one from the list."
     },
     {
         "key": "E-CLIN-022",
-        "value": "Patient files are not available on this server."
+        "value": "Patient files aren't available right now. Contact support."
     },
     {
         "key": "E-CLIN-023",
-        "value": "The file could not be saved."
+        "value": "We couldn't save the file changes. Try again."
     },
     {
         "key": "E-CLIN-024",
-        "value": "The file could not be read."
+        "value": "We couldn't open the file. Try again; if it continues, contact support."
     },
     {
         "key": "clinical.attachment.unavailable",
-        "value": "Patient files are not available on this server."
+        "value": "Patient files aren't available right now. Contact support."
     },
     {
         "key": "clinical.attachment.too_large",
-        "value": "The file exceeds the 15 MB limit."
+        "value": "The file exceeds the 15 MB limit. Upload a smaller one."
     },
     {
         "key": "clinical.attachment.file.required",
@@ -7869,11 +7913,11 @@
     },
     {
         "key": "clinical.attachment.category.invalid",
-        "value": "Invalid file category."
+        "value": "The file category isn't valid. Choose one from the list."
     },
     {
         "key": "clinical.attachment.taken_at.invalid",
-        "value": "Invalid exam date."
+        "value": "The exam date isn't valid. Correct it and try again."
     },
     {
         "key": "clinical.attachment.description.too_long",
@@ -7881,7 +7925,7 @@
     },
     {
         "key": "clinical.attachment.upload.error",
-        "value": "The file could not be saved."
+        "value": "We couldn't save the file. Try again."
     },
     {
         "key": "clinical.attachment.upload.success",
@@ -7921,7 +7965,7 @@
     },
     {
         "key": "clinical.attachment.empty.filtered",
-        "value": "There are no files in this category."
+        "value": "There are no files in this category"
     },
     {
         "key": "clinical.attachment.no_read",
@@ -8061,7 +8105,7 @@
     },
     {
         "key": "clinical.attachment.viewer.error",
-        "value": "The file could not be loaded."
+        "value": "The file could not be loaded. Close the preview and open it again."
     },
     {
         "key": "clinical.attachment.delete.reason.required",
@@ -8073,7 +8117,7 @@
     },
     {
         "key": "clinical.attachment.delete.error",
-        "value": "The attachment could not be updated."
+        "value": "We couldn't update the file; it is still as it was. Try again."
     },
     {
         "key": "clinical.attachment.delete.success",
@@ -8225,7 +8269,7 @@
     },
     {
         "key": "clinical.attachment.upload.error.convert",
-        "value": "Could not convert the HEIC photo to JPEG"
+        "value": "The HEIC photo couldn't be converted, so it wasn't uploaded. Save it as JPG and upload it again."
     },
     {
         "key": "clinical.attachment.upload.summary.success.one",
@@ -8245,15 +8289,15 @@
     },
     {
         "key": "E-CLIN-025",
-        "value": "The consultation belongs to another patient."
+        "value": "The consultation belongs to another patient record. Link the file to a consultation on the same record."
     },
     {
         "key": "clinical.attachment.medical_record.not_found",
-        "value": "The consultation was not found."
+        "value": "We couldn't find this consultation. Refresh the page and try again."
     },
     {
         "key": "clinical.attachment.medical_record.other_patient",
-        "value": "The consultation belongs to another patient; a file can only be linked to a consultation of the same patient."
+        "value": "The consultation belongs to another patient record. Link the file to a consultation on the same record."
     },
     {
         "key": "clinical.attachment.linked_consultation",
@@ -8305,11 +8349,11 @@
     },
     {
         "key": "clinical.exam_catalog.fetch.error",
-        "value": "Could not retrieve the exam catalog."
+        "value": "The exam catalog couldn't be loaded. Try again."
     },
     {
         "key": "clinical.exam_catalog.save.error",
-        "value": "Could not save the exam catalog."
+        "value": "The exam catalog couldn't be saved. Try again."
     },
     {
         "key": "clinical.exam_catalog.create.success",
@@ -8329,7 +8373,7 @@
     },
     {
         "key": "clinical.exam_catalog.error.not_found",
-        "value": "The exam is not in the catalog."
+        "value": "We couldn't find this exam in the catalog. Refresh the page."
     },
     {
         "key": "clinical.exam_profile.fetch.success",
@@ -8349,7 +8393,7 @@
     },
     {
         "key": "clinical.exam_profile.error.not_found",
-        "value": "The profile does not exist."
+        "value": "We couldn't find this exam profile. Refresh the page."
     },
     {
         "key": "clinical.exam_order.fetch.success",
@@ -8357,7 +8401,7 @@
     },
     {
         "key": "clinical.exam_order.fetch.error",
-        "value": "Could not retrieve the exam orders."
+        "value": "The exam orders couldn't be loaded. Try again."
     },
     {
         "key": "clinical.exam_order.create.success",
@@ -8381,23 +8425,23 @@
     },
     {
         "key": "clinical.exam_order.save.error",
-        "value": "Could not save the exam order."
+        "value": "The exam order couldn't be saved. Try again."
     },
     {
         "key": "clinical.exam_order.pdf.error",
-        "value": "Could not generate the exam order PDF."
+        "value": "The exam order PDF couldn't be generated. Try again."
     },
     {
         "key": "clinical.exam_order.error.not_found",
-        "value": "The exam order does not exist."
+        "value": "We couldn't find this exam order. Refresh the page."
     },
     {
         "key": "clinical.exam_order.error.voided",
-        "value": "The exam order is voided."
+        "value": "This exam order is voided and can no longer change. If you need it, create a new one."
     },
     {
         "key": "clinical.exam_order.error.invalid_items",
-        "value": "Some exams do not belong to the order or to the catalog."
+        "value": "Some exams don't belong to the order or the catalog. Remove them and try again."
     },
     {
         "key": "clinical.exam_order.error.locked",
@@ -8433,23 +8477,23 @@
     },
     {
         "key": "E-CLIN-040",
-        "value": "Exam not found in the catalog."
+        "value": "We couldn't find this exam in the catalog. Refresh the page."
     },
     {
         "key": "E-CLIN-041",
-        "value": "Error saving the exam catalog."
+        "value": "The exam catalog couldn't be saved. Try again."
     },
     {
         "key": "E-CLIN-042",
-        "value": "Exam profile not found."
+        "value": "We couldn't find this exam profile. Refresh the page."
     },
     {
         "key": "E-CLIN-043",
-        "value": "Exam order not found."
+        "value": "We couldn't find this exam order. Refresh the page."
     },
     {
         "key": "E-CLIN-044",
-        "value": "Error saving the exam order."
+        "value": "The exam order couldn't be saved. Try again."
     },
     {
         "key": "E-CLIN-045",
@@ -8457,11 +8501,11 @@
     },
     {
         "key": "E-CLIN-046",
-        "value": "This exam order is voided."
+        "value": "This exam order is voided and can no longer change. If you need it, create a new one."
     },
     {
         "key": "E-CLIN-047",
-        "value": "Some exams do not belong to this order or to the catalog."
+        "value": "Some exams don't belong to the order or the catalog. Remove them and try again."
     },
     {
         "key": "E-CLIN-048",
@@ -8473,7 +8517,7 @@
     },
     {
         "key": "E-CLIN-050",
-        "value": "Error generating the exam order PDF."
+        "value": "The exam order PDF couldn't be generated. Try again."
     },
     {
         "key": "E-CLIN-051",
@@ -8485,27 +8529,27 @@
     },
     {
         "key": "E-CLIN-053",
-        "value": "The file exceeds the 5000-row limit."
+        "value": "The file exceeds the 5000-row limit. Split it into smaller files."
     },
     {
         "key": "E-CLIN-054",
-        "value": "The file has no rows with data."
+        "value": "The file has no rows with data. Check its content and upload it again."
     },
     {
         "key": "E-CLIN-055",
-        "value": "The column mapping is not valid."
+        "value": "The column mapping isn't valid. Check which column matches each field."
     },
     {
         "key": "E-CLIN-056",
-        "value": "No row of the file can be imported."
+        "value": "Nothing was imported: no row is valid. Check each row's errors."
     },
     {
         "key": "E-CLIN-057",
-        "value": "The import could not be saved. Please try again."
+        "value": "We couldn't complete the operation and your data didn't change. Try again."
     },
     {
         "key": "E-CLIN-058",
-        "value": "Import not found."
+        "value": "We couldn't find this import. Refresh the history."
     },
     {
         "key": "E-CLIN-059",
@@ -8517,7 +8561,7 @@
     },
     {
         "key": "E-CLIN-061",
-        "value": "The file exceeds the 100-column limit."
+        "value": "The file exceeds the 100-column limit. Remove the ones you don't need to import."
     },
     {
         "key": "clinical.import.file.too_many_columns",
@@ -8541,15 +8585,15 @@
     },
     {
         "key": "clinical.import.file.empty",
-        "value": "The file has no rows with data."
+        "value": "The file has no rows with data. Check its content and upload it again."
     },
     {
         "key": "clinical.import.kind.invalid",
-        "value": "The import type is not valid."
+        "value": "The import type isn't valid. Choose one from the list."
     },
     {
         "key": "clinical.import.mapping.invalid",
-        "value": "The column mapping is not valid."
+        "value": "The column mapping isn't valid. Check which column matches each field."
     },
     {
         "key": "clinical.import.mapping.required_missing",
@@ -8569,11 +8613,11 @@
     },
     {
         "key": "clinical.import.nothing_to_import",
-        "value": "No row of the file can be imported."
+        "value": "Nothing was imported: no row is valid. Check each row's errors."
     },
     {
         "key": "clinical.import.save.error",
-        "value": "The import could not be saved. Please try again."
+        "value": "We couldn't save the import and no data was added. Try again."
     },
     {
         "key": "clinical.import.create.success",
@@ -8585,7 +8629,7 @@
     },
     {
         "key": "clinical.import.not_found",
-        "value": "Import not found."
+        "value": "We couldn't find this import. Refresh the history."
     },
     {
         "key": "clinical.import.undo.success",
@@ -8757,7 +8801,7 @@
     },
     {
         "key": "clinical.import.row.patient_not_found",
-        "value": "No patient has this document. Import or register the patient first."
+        "value": "There is no patient record with this document. Import or register it first."
     },
     {
         "key": "clinical.import.row.invalid.date",
@@ -8961,7 +9005,7 @@
     },
     {
         "key": "clinical.import.plan.exceeded",
-        "value": "This import exceeds your plan limit: {limit} patients allowed, {current} registered and {incoming} to add. Nothing will be saved."
+        "value": "This import exceeds your plan limit: {limit} patients allowed, {current} registered and {incoming} to add. Nothing will be saved. Import fewer patients or upgrade your plan."
     },
     {
         "key": "clinical.import.row.number",
@@ -9013,7 +9057,7 @@
     },
     {
         "key": "clinical.import.history.empty",
-        "value": "There are no imports yet."
+        "value": "No imports yet. Each file you import will appear here."
     },
     {
         "key": "clinical.import.history.file",
@@ -9205,11 +9249,11 @@
     },
     {
         "key": "clinical.exam_orders.empty",
-        "value": "There are no exam orders."
+        "value": "There are no exam orders"
     },
     {
         "key": "clinical.exam_orders.not_found",
-        "value": "The exam order was not found."
+        "value": "The exam order couldn't be opened. Go back to the list and try again."
     },
     {
         "key": "clinical.exam_orders.back",
@@ -9689,47 +9733,47 @@
     },
     {
         "key": "E-WA-001",
-        "value": "WhatsApp is not connected."
+        "value": "The clinic doesn't have WhatsApp connected. It is connected in Settings."
     },
     {
         "key": "E-WA-002",
-        "value": "Invalid WhatsApp request."
+        "value": "Some details aren't valid. Check them and try again."
     },
     {
         "key": "E-WA-003",
-        "value": "The WhatsApp credentials are not valid."
+        "value": "Meta didn't accept the WhatsApp connection details. Contact support before connecting the number again."
     },
     {
         "key": "E-WA-004",
-        "value": "WhatsApp (Meta) returned an error."
+        "value": "Meta didn't complete the WhatsApp operation. Try again in a few minutes."
     },
     {
         "key": "E-WA-005",
-        "value": "Connecting through Meta is not available yet."
+        "value": "Connecting through Meta isn't available yet. Use the manual connection."
     },
     {
         "key": "E-WA-006",
-        "value": "WhatsApp credentials cannot be stored on this server."
+        "value": "The WhatsApp connection details can't be saved. Contact support."
     },
     {
         "key": "E-WA-007",
-        "value": "This WhatsApp number is connected to another clinic."
+        "value": "This WhatsApp number is already connected to another clinic. Use another number or contact support."
     },
     {
         "key": "E-WA-008",
-        "value": "Reminder times must be between 1 and 168 hours, at most 3."
+        "value": "Choose between 1 and 3 reminder times, from 1 to 168 hours before."
     },
     {
         "key": "E-WA-009",
-        "value": "The reminder template is not approved yet."
+        "value": "Meta hasn't approved the reminder template yet. You can send it once it is approved."
     },
     {
         "key": "E-WA-010",
-        "value": "Invalid phone number."
+        "value": "The phone number isn't valid. Correct it and try again."
     },
     {
         "key": "E-WA-011",
-        "value": "WhatsApp internal error."
+        "value": "The WhatsApp operation couldn't be completed. Try again in a few minutes."
     },
     {
         "key": "E-WA-012",
@@ -9737,7 +9781,7 @@
     },
     {
         "key": "E-WA-013",
-        "value": "The WhatsApp message could not be sent."
+        "value": "The WhatsApp message wasn't sent. Check the reason in the sent messages list, in Settings."
     },
     {
         "key": "E-WA-014",
@@ -9781,19 +9825,19 @@
     },
     {
         "key": "whatsapp.error.not_connected",
-        "value": "WhatsApp is not connected."
+        "value": "The clinic doesn't have WhatsApp connected. It is connected in Settings."
     },
     {
         "key": "whatsapp.error.invalid_request",
-        "value": "Check the data you sent."
+        "value": "Some details aren't valid. Check them and try again."
     },
     {
         "key": "whatsapp.error.invalid_credentials",
-        "value": "Meta rejected the credentials. Check the token and the IDs."
+        "value": "Meta didn't accept the WhatsApp connection details. Contact support before connecting the number again."
     },
     {
         "key": "whatsapp.error.graph",
-        "value": "Meta returned an error. Try again in a few minutes."
+        "value": "Meta didn't complete the WhatsApp operation. Try again in a few minutes."
     },
     {
         "key": "whatsapp.error.embedded_unavailable",
@@ -9809,15 +9853,15 @@
     },
     {
         "key": "E-WA-027",
-        "value": "The WhatsApp number of the connected account could not be determined."
+        "value": "We couldn't determine the account's WhatsApp number. Check the account in Meta."
     },
     {
         "key": "whatsapp.error.encryption_unavailable",
-        "value": "This server cannot store WhatsApp credentials. Contact support."
+        "value": "The WhatsApp connection details can't be saved. Contact support."
     },
     {
         "key": "whatsapp.error.phone_in_use",
-        "value": "This WhatsApp number is already connected to another clinic."
+        "value": "This WhatsApp number is already connected to another clinic. Use another number or contact support."
     },
     {
         "key": "whatsapp.error.invalid_offsets",
@@ -9825,15 +9869,15 @@
     },
     {
         "key": "whatsapp.error.template_not_approved",
-        "value": "The reminder template is not approved by Meta yet."
+        "value": "Meta hasn't approved the reminder template yet. You can send it once it is approved."
     },
     {
         "key": "whatsapp.error.invalid_phone",
-        "value": "The phone number is not valid."
+        "value": "The phone number isn't valid. Correct it and try again."
     },
     {
         "key": "whatsapp.error.internal",
-        "value": "Something went wrong with WhatsApp."
+        "value": "The WhatsApp operation couldn't be completed. Try again in a few minutes."
     },
     {
         "key": "whatsapp.error.webhook_signature",
@@ -9841,7 +9885,7 @@
     },
     {
         "key": "whatsapp.error.send_failed",
-        "value": "The message could not be sent. Check the message log."
+        "value": "The WhatsApp message wasn't sent. Check the reason in the sent messages list, in Settings."
     },
     {
         "key": "whatsapp.error.webhook_verify",
@@ -9861,11 +9905,11 @@
     },
     {
         "key": "whatsapp.message.error.token_unusable",
-        "value": "The stored token could not be used. Connect WhatsApp again."
+        "value": "The saved connection could not be used. Connect WhatsApp again."
     },
     {
         "key": "whatsapp.message.error.internal",
-        "value": "Internal error while sending."
+        "value": "The message could not be sent. Try again."
     },
     {
         "key": "whatsapp.message.error.appointment_inactive",
@@ -9897,7 +9941,7 @@
     },
     {
         "key": "whatsapp.message.error.131049",
-        "value": "Meta did not deliver the message to protect the user experience."
+        "value": "Meta did not deliver the message because the patient already received other business messages. Try again later."
     },
     {
         "key": "whatsapp.message.error.132001",
@@ -9905,7 +9949,7 @@
     },
     {
         "key": "whatsapp.message.error.190",
-        "value": "The WhatsApp token expired or was revoked."
+        "value": "The WhatsApp connection expired or was revoked. Connect WhatsApp again."
     },
     {
         "key": "notification.whatsapp.appointment.confirmed",
@@ -10149,7 +10193,7 @@
     },
     {
         "key": "settings.whatsapp.log.empty",
-        "value": "No messages sent yet."
+        "value": "No messages sent yet. The ones the clinic sends will appear here."
     },
     {
         "key": "settings.whatsapp.log.column.date",
@@ -10229,47 +10273,47 @@
     },
     {
         "key": "E-WA-015",
-        "value": "WhatsApp conversation not found."
+        "value": "We couldn't find this conversation. Refresh the list."
     },
     {
         "key": "E-WA-016",
-        "value": "The message is longer than 4096 characters."
+        "value": "The message is longer than 4096 characters. Shorten it and try again."
     },
     {
         "key": "E-WA-017",
-        "value": "The patient has to write first: more than 24 hours passed since their last message."
+        "value": "More than 24 hours have passed since this person's last message. Send a template to write to them."
     },
     {
         "key": "E-WA-018",
-        "value": "Patient not found."
+        "value": "We couldn't find this patient record. Search for it again."
     },
     {
         "key": "whatsapp.error.conversation_not_found",
-        "value": "Conversation not found."
+        "value": "We couldn't find this conversation. Refresh the list."
     },
     {
         "key": "whatsapp.error.message_too_long",
-        "value": "The message is too long (4096 characters at most)."
+        "value": "The message is longer than 4096 characters. Shorten it and try again."
     },
     {
         "key": "whatsapp.error.window_closed",
-        "value": "You can only reply within 24 hours of the patient's last message."
+        "value": "More than 24 hours have passed since this person's last message. Send a template to write to them."
     },
     {
         "key": "whatsapp.error.patient_not_found",
-        "value": "Patient not found."
+        "value": "We couldn't find this patient record. Search for it again."
     },
     {
         "key": "whatsapp.error.conversation_already_linked",
-        "value": "This conversation is already linked to a patient."
+        "value": "This conversation is already linked to a patient record. Refresh the page to see it."
     },
     {
         "key": "E-WA-028",
-        "value": "This conversation is already linked to a patient."
+        "value": "This conversation is already linked to a patient record. Refresh the page to see it."
     },
     {
         "key": "E-WA-029",
-        "value": "Meta did not allow the app to create WhatsApp templates."
+        "value": "Meta didn't allow WhatsApp templates to be created. Check the app's permissions in Meta."
     },
     {
         "key": "whatsapp.error.template_permission",
@@ -10277,7 +10321,7 @@
     },
     {
         "key": "E-WA-030",
-        "value": "The WhatsApp account's template list could not be read completely."
+        "value": "We couldn't read all the WhatsApp templates and none was created. Create them in Meta."
     },
     {
         "key": "whatsapp.error.template_list_incomplete",
@@ -10329,7 +10373,7 @@
     },
     {
         "key": "whatsapp.conversation.patient.create.success",
-        "value": "Patient created and linked to the conversation."
+        "value": "Patient record created and linked to the conversation."
     },
     {
         "key": "whatsapp.conversations.list.success",
@@ -10357,7 +10401,7 @@
     },
     {
         "key": "whatsapp.conversation.patient.success",
-        "value": "Conversation linked to the patient."
+        "value": "Conversation linked to the patient record."
     },
     {
         "key": "nav.item.whatsapp",
@@ -10429,7 +10473,7 @@
     },
     {
         "key": "whatsapp.inbox.list.no_results",
-        "value": "No conversations match."
+        "value": "No conversations match the search or filter."
     },
     {
         "key": "whatsapp.inbox.list.more",
@@ -10585,43 +10629,43 @@
     },
     {
         "key": "E-WA-019",
-        "value": "Unknown WhatsApp template."
+        "value": "This WhatsApp template isn't available. Choose another one."
     },
     {
         "key": "E-WA-020",
-        "value": "The patient has not agreed to receive WhatsApp messages."
+        "value": "There is no record that this person accepts WhatsApp messages. If they agree, record it on their file."
     },
     {
         "key": "E-WA-021",
-        "value": "This WhatsApp template is not approved yet."
+        "value": "The message wasn't sent because Meta hasn't approved this template. Check its status in Settings."
     },
     {
         "key": "E-WA-022",
-        "value": "Pick an appointment of this patient."
+        "value": "The appointment isn't valid for this person. Choose one of their appointments."
     },
     {
         "key": "E-WA-023",
-        "value": "Your plan's monthly WhatsApp message limit was reached."
+        "value": "The clinic reached its plan's monthly WhatsApp message limit. It can send more next month."
     },
     {
         "key": "whatsapp.error.template_unknown",
-        "value": "Unknown WhatsApp template."
+        "value": "This WhatsApp template isn't available. Choose another one."
     },
     {
         "key": "whatsapp.error.no_opt_in",
-        "value": "The patient has not agreed to receive WhatsApp messages."
+        "value": "There is no record that this person accepts WhatsApp messages. If they agree, record it on their file."
     },
     {
         "key": "whatsapp.error.template_unavailable",
-        "value": "This template is not approved by Meta yet."
+        "value": "The message wasn't sent because Meta hasn't approved this template. Check its status in Settings."
     },
     {
         "key": "whatsapp.error.appointment_invalid",
-        "value": "Pick an appointment of this patient."
+        "value": "The appointment isn't valid for this person. Choose one of their appointments."
     },
     {
         "key": "plan.limit.whatsapp_messages",
-        "value": "You reached your plan's monthly WhatsApp message limit."
+        "value": "The clinic reached its plan's monthly WhatsApp message limit. It can send more next month."
     },
     {
         "key": "whatsapp.templates.list.success",
@@ -10653,15 +10697,15 @@
     },
     {
         "key": "notification.whatsapp.message",
-        "value": "{name}: {preview}"
+        "value": "New WhatsApp message from {name}."
     },
     {
         "key": "notification.whatsapp.message.one",
-        "value": "{name}: {preview}"
+        "value": "New WhatsApp message from {name}."
     },
     {
         "key": "notification.whatsapp.message.other",
-        "value": "{name} ({count} messages): {preview}"
+        "value": "{count} new WhatsApp messages from {name}."
     },
     {
         "key": "notification.whatsapp.usage.warning",
@@ -10673,11 +10717,11 @@
     },
     {
         "key": "notification.portal.code_budget.day",
-        "value": "The portal's daily sign-in code limit was reached; it may be an abuse attempt."
+        "value": "The portal's daily access code limit was reached and some codes weren't sent. It may be misuse."
     },
     {
         "key": "notification.portal.code_budget.hour",
-        "value": "The portal's hourly sign-in code limit was reached; it may be an abuse attempt."
+        "value": "The portal's hourly access code limit was reached and some codes weren't sent. It may be misuse."
     },
     {
         "key": "clinical.patient.whatsapp_opt_in.bulk.success",
@@ -10685,11 +10729,15 @@
     },
     {
         "key": "clinical.patient.whatsapp_opt_in.bulk.skipped_opted_out",
-        "value": "Consent updated. Some patients opted out by replying STOP and were not checked: if they agree again, check it on their record."
+        "value": "Consent updated, except for people who replied STOP. If they agree again, check it on their record."
     },
     {
         "key": "whatsapp.alert.open",
         "value": "Open"
+    },
+    {
+        "key": "whatsapp.alert.new_message",
+        "value": "New WhatsApp message"
     },
     {
         "key": "whatsapp.new_message.open",
@@ -10937,27 +10985,27 @@
     },
     {
         "key": "doctors.create.success",
-        "value": "Doctor created successfully."
+        "value": "Doctor profile registered."
     },
     {
         "key": "doctors.update.success",
-        "value": "Doctor updated successfully."
+        "value": "Doctor profile updated."
     },
     {
         "key": "doctors.link.success",
-        "value": "Doctor account link updated."
+        "value": "Doctor profile account updated."
     },
     {
         "key": "doctors.activate.success",
-        "value": "Doctor activated."
+        "value": "Doctor profile activated."
     },
     {
         "key": "doctors.deactivate.success",
-        "value": "Doctor deactivated."
+        "value": "Doctor profile deactivated."
     },
     {
         "key": "doctors.delete.success",
-        "value": "Doctor deleted."
+        "value": "Doctor profile deleted."
     },
     {
         "key": "doctors.review.success",
@@ -10985,15 +11033,15 @@
     },
     {
         "key": "doctors.error.not_found",
-        "value": "Doctor not found."
+        "value": "We couldn't find this doctor profile. Refresh the page."
     },
     {
         "key": "doctors.error.invalid_request",
-        "value": "Invalid doctor data."
+        "value": "The doctor profile details aren't valid. Check them and try again."
     },
     {
         "key": "doctors.error.invalid_specialty",
-        "value": "Invalid specialty."
+        "value": "The specialty isn't valid. Choose one from the list."
     },
     {
         "key": "doctors.error.specialty_other_required",
@@ -11001,63 +11049,63 @@
     },
     {
         "key": "doctors.error.invalid_color",
-        "value": "Invalid color."
+        "value": "The color isn't valid. Choose another one."
     },
     {
         "key": "doctors.error.user_not_in_tenant",
-        "value": "The user does not belong to this clinic."
+        "value": "This user account doesn't belong to the clinic. Choose another one."
     },
     {
         "key": "doctors.error.user_already_linked",
-        "value": "This user is already linked to another doctor."
+        "value": "This account is already linked to another doctor profile. Choose another one."
     },
     {
         "key": "doctors.error.in_use",
-        "value": "The doctor has records; deactivate it instead of deleting it."
+        "value": "This doctor profile has records and can't be deleted. You can deactivate it."
     },
     {
         "key": "doctors.error.profile_not_found",
-        "value": "You do not have a doctor profile."
+        "value": "Your account doesn't have a doctor profile yet."
     },
     {
         "key": "doctors.error.profile_exists",
-        "value": "You already have a doctor profile."
+        "value": "Your account already has a doctor profile. Refresh the page to see it."
     },
     {
         "key": "E-DR-001",
-        "value": "Doctor not found."
+        "value": "We couldn't find this doctor profile. Refresh the page."
     },
     {
         "key": "E-DR-002",
-        "value": "Invalid doctor data."
+        "value": "The doctor profile details aren't valid. Check them and try again."
     },
     {
         "key": "E-DR-003",
-        "value": "Invalid specialty."
+        "value": "The specialty isn't valid. Choose one from the list."
     },
     {
         "key": "E-DR-004",
-        "value": "Invalid color."
+        "value": "The color isn't valid. Choose another one."
     },
     {
         "key": "E-DR-005",
-        "value": "The user does not belong to this clinic."
+        "value": "This user account doesn't belong to the clinic. Choose another one."
     },
     {
         "key": "E-DR-006",
-        "value": "This user is already linked to another doctor."
+        "value": "This account is already linked to another doctor profile. Choose another one."
     },
     {
         "key": "E-DR-007",
-        "value": "The doctor has records; deactivate it instead."
+        "value": "This doctor profile has records and can't be deleted. You can deactivate it."
     },
     {
         "key": "E-DR-008",
-        "value": "You do not have a doctor profile."
+        "value": "Your account doesn't have a doctor profile yet."
     },
     {
         "key": "E-DR-009",
-        "value": "You already have a doctor profile."
+        "value": "Your account already has a doctor profile. Refresh the page to see it."
     },
     {
         "key": "doctors.specialty.general_medicine",
@@ -11209,43 +11257,43 @@
     },
     {
         "key": "doctors.error.register_first",
-        "value": "Register a doctor before creating medical records or documents."
+        "value": "There is no active doctor profile yet. Register it in Doctors before creating consultations or documents."
     },
     {
         "key": "doctors.error.selection_required",
-        "value": "Select the doctor."
+        "value": "Select who is attending."
     },
     {
         "key": "doctors.error.not_available",
-        "value": "The doctor does not exist or is inactive."
+        "value": "This doctor profile doesn't exist or is inactive. Choose another one."
     },
     {
         "key": "doctors.error.sign_not_owner",
-        "value": "Only the document's doctor can sign it."
+        "value": "Only the doctor named on this document can sign it. Sign in with that account."
     },
     {
         "key": "doctors.error.sign_no_account",
-        "value": "The document's doctor has no user account; print it and sign it by hand."
+        "value": "The document's doctor profile has no user account. Print the document to sign it by hand."
     },
     {
         "key": "E-DR-010",
-        "value": "Register a doctor before creating medical records or documents."
+        "value": "There is no active doctor profile yet. Register it in Doctors before creating consultations or documents."
     },
     {
         "key": "E-DR-011",
-        "value": "Select the doctor."
+        "value": "Select who is attending."
     },
     {
         "key": "E-DR-012",
-        "value": "The doctor does not exist or is inactive."
+        "value": "This doctor profile doesn't exist or is inactive. Choose another one."
     },
     {
         "key": "E-DR-013",
-        "value": "Only the document's doctor can sign it."
+        "value": "Only the doctor named on this document can sign it. Sign in with that account."
     },
     {
         "key": "E-DR-014",
-        "value": "The document's doctor has no user account; print it and sign it by hand."
+        "value": "The document's doctor profile has no user account. Print the document to sign it by hand."
     },
     {
         "key": "appointments.filter.all_doctors",
@@ -11277,7 +11325,7 @@
     },
     {
         "key": "doctors.empty",
-        "value": "No doctors registered yet."
+        "value": "No doctors registered yet"
     },
     {
         "key": "doctors.column.name",
@@ -11349,7 +11397,7 @@
     },
     {
         "key": "doctors.in_use.description",
-        "value": "{name} has associated records. You can deactivate them instead: they stop appearing in selectors but stay in their history."
+        "value": "{name} has associated records. You can deactivate their profile: it stops appearing in selectors, but the history is kept."
     },
     {
         "key": "doctors.review.mark",
@@ -11361,7 +11409,7 @@
     },
     {
         "key": "doctors.link.description",
-        "value": "Choose {name}'s team account. Only the linked user can sign their documents."
+        "value": "Choose {name}'s team account. Only the linked person can sign their documents."
     },
     {
         "key": "doctors.form.create.title",
@@ -11429,7 +11477,7 @@
     },
     {
         "key": "doctors.form.user.description",
-        "value": "Link it if the doctor uses the system: they can then sign their documents and see their appointments."
+        "value": "Link the account if this person uses the system: they can then sign their documents and see their appointments."
     },
     {
         "key": "doctors.form.user.none",
@@ -11489,7 +11537,7 @@
     },
     {
         "key": "doctors.notice.register.ask_admin",
-        "value": "Ask an administrator to register the clinic's doctors."
+        "value": "Ask whoever manages the clinic to register its doctors."
     },
     {
         "key": "doctors.notice.register.cta",
@@ -11561,7 +11609,7 @@
     },
     {
         "key": "doctors.in_use.description_inactive",
-        "value": "{name} has associated records, so they can't be deleted. They're already inactive: they don't appear in selectors."
+        "value": "{name} has associated records, so the profile can't be deleted. It is already inactive: it doesn't appear in selectors."
     },
     {
         "key": "doctors.member.action",
@@ -11601,7 +11649,7 @@
     },
     {
         "key": "doctors.member.invite_hint",
-        "value": "Once they accept the invitation, you can link them to an existing doctor profile or create a new one from this page (\"Doctor profile\" button)."
+        "value": "Once the person accepts the invitation, you can link their account to an existing doctor profile or create a new one from this page (\"Doctor profile\" button)."
     },
     {
         "key": "agenda.schedule.fetch.success",
@@ -11653,15 +11701,15 @@
     },
     {
         "key": "agenda.error.invalid_request",
-        "value": "Invalid schedule data."
+        "value": "The schedule details aren't valid. Check them and try again."
     },
     {
         "key": "agenda.error.invalid_time",
-        "value": "Times must be HH:MM in 5-minute steps, with the start before the end."
+        "value": "Check the times: they must be in 5-minute steps, and the end must be later than the start."
     },
     {
         "key": "agenda.error.schedule_overlap",
-        "value": "Two time ranges of the same day overlap."
+        "value": "Two time ranges on the same day overlap. Adjust the times and try again."
     },
     {
         "key": "agenda.error.invalid_date_range",
@@ -11669,11 +11717,11 @@
     },
     {
         "key": "agenda.error.block_not_found",
-        "value": "Schedule block not found."
+        "value": "We couldn't find this schedule block. Refresh the schedule."
     },
     {
         "key": "agenda.error.type_not_found",
-        "value": "Appointment type not found."
+        "value": "We couldn't find this appointment type. Refresh the page and choose another one."
     },
     {
         "key": "agenda.error.invalid_duration",
@@ -11681,27 +11729,27 @@
     },
     {
         "key": "agenda.error.type_inactive",
-        "value": "The appointment type is inactive."
+        "value": "This appointment type is inactive. Choose another one."
     },
     {
         "key": "agenda.error.type_doctor_not_allowed",
-        "value": "The doctor does not attend this appointment type."
+        "value": "This appointment type isn't enabled for the chosen doctor profile. Choose another type or profile."
     },
     {
         "key": "agenda.error.range_too_long",
-        "value": "The date range is too long."
+        "value": "The date range is too long. Choose a shorter one."
     },
     {
         "key": "E-AG-001",
-        "value": "Invalid schedule data."
+        "value": "The schedule details aren't valid. Check them and try again."
     },
     {
         "key": "E-AG-002",
-        "value": "Times must be HH:MM in 5-minute steps, with the start before the end."
+        "value": "Check the times: they must be in 5-minute steps, and the end must be later than the start."
     },
     {
         "key": "E-AG-003",
-        "value": "Two time ranges of the same day overlap."
+        "value": "Two time ranges on the same day overlap. Adjust the times and try again."
     },
     {
         "key": "E-AG-004",
@@ -11709,11 +11757,11 @@
     },
     {
         "key": "E-AG-005",
-        "value": "Schedule block not found."
+        "value": "We couldn't find this schedule block. Refresh the schedule."
     },
     {
         "key": "E-AG-006",
-        "value": "Appointment type not found."
+        "value": "We couldn't find this appointment type. Refresh the page and choose another one."
     },
     {
         "key": "E-AG-007",
@@ -11721,15 +11769,15 @@
     },
     {
         "key": "E-AG-008",
-        "value": "The appointment type is inactive."
+        "value": "This appointment type is inactive. Choose another one."
     },
     {
         "key": "E-AG-009",
-        "value": "The doctor does not attend this appointment type."
+        "value": "This appointment type isn't enabled for the chosen doctor profile. Choose another type or profile."
     },
     {
         "key": "E-AG-010",
-        "value": "The date range is too long."
+        "value": "The date range is too long. Choose a shorter one."
     },
     {
         "key": "agenda.availability.blocked",
@@ -11737,11 +11785,11 @@
     },
     {
         "key": "agenda.availability.day_off",
-        "value": "The doctor doesn't work this day per their schedule. You can still book it."
+        "value": "There are no working hours on this day per the schedule. You can still book it."
     },
     {
         "key": "agenda.availability.outside",
-        "value": "Outside the doctor's hours ({ranges}). You can still book it."
+        "value": "Outside working hours ({ranges}). You can still book it."
     },
     {
         "key": "agenda.blocks.affected.description.one",
@@ -11789,7 +11837,7 @@
     },
     {
         "key": "agenda.blocks.empty",
-        "value": "No upcoming blocks."
+        "value": "No upcoming blocks. Days or hours off will appear here."
     },
     {
         "key": "agenda.blocks.error.date_order",
@@ -12125,11 +12173,11 @@
     },
     {
         "key": "clinical.medical_record.delete.success",
-        "value": "Medical record deleted."
+        "value": "Consultation deleted."
     },
     {
         "key": "clinical.medical_record.delete.bulk.success",
-        "value": "Medical records deleted."
+        "value": "Consultations deleted."
     },
     {
         "key": "clinical.medical_record.delete.bulk.title",
@@ -12153,7 +12201,7 @@
     },
     {
         "key": "clinical.medical_record.restore.success",
-        "value": "Medical record restored."
+        "value": "Consultation restored."
     },
     {
         "key": "clinical.medical_record.delete",
@@ -12193,7 +12241,7 @@
     },
     {
         "key": "clinical.medical_record.deleted.hide",
-        "value": "Show records"
+        "value": "Show consultations"
     },
     {
         "key": "clinical.medical_record.deleted.title",
@@ -12201,7 +12249,7 @@
     },
     {
         "key": "clinical.medical_record.deleted.empty",
-        "value": "There are no deleted medical records."
+        "value": "There are no deleted consultations"
     },
     {
         "key": "clinical.medical_record.deleted.column.consultation",
@@ -12237,11 +12285,11 @@
     },
     {
         "key": "E-PORTAL-001",
-        "value": "The patient portal is not available."
+        "value": "The portal or this section isn't available right now. Contact the clinic."
     },
     {
         "key": "E-PORTAL-002",
-        "value": "The code is invalid or has expired."
+        "value": "The code isn't correct or has expired. Check it or request a new one."
     },
     {
         "key": "E-PORTAL-003",
@@ -12249,19 +12297,19 @@
     },
     {
         "key": "E-PORTAL-004",
-        "value": "Not found."
+        "value": "We couldn't find what you're looking for. Refresh the page and try again."
     },
     {
         "key": "E-PORTAL-005",
-        "value": "Invalid request."
+        "value": "We couldn't process your request. Check the details and try again."
     },
     {
         "key": "E-PORTAL-006",
-        "value": "Something went wrong. Try again later."
+        "value": "We couldn't complete the operation. Try again in a few minutes."
     },
     {
         "key": "E-PORTAL-007",
-        "value": "The file is not available."
+        "value": "This file isn't available right now. If you need it, contact the clinic."
     },
     {
         "key": "E-PORTAL-008",
@@ -12269,7 +12317,7 @@
     },
     {
         "key": "E-PORTAL-009",
-        "value": "Online booking is not available."
+        "value": "Online booking isn't available. Contact the clinic to book."
     },
     {
         "key": "E-PORTAL-010",
@@ -12285,11 +12333,11 @@
     },
     {
         "key": "E-PORTAL-013",
-        "value": "The appointment request is no longer pending."
+        "value": "This appointment request is no longer pending. Refresh the page to see its status."
     },
     {
         "key": "E-PORTAL-014",
-        "value": "Check the online booking settings."
+        "value": "The online booking settings aren't valid. Check the values and try again."
     },
     {
         "key": "portal.settings.get.success",
@@ -12341,11 +12389,11 @@
     },
     {
         "key": "portal.error.not_available",
-        "value": "The patient portal is not available."
+        "value": "The portal or this section isn't available right now. Contact the clinic."
     },
     {
         "key": "portal.error.invalid_code",
-        "value": "The code is invalid or has expired."
+        "value": "The code isn't correct or has expired. Check it or request a new one."
     },
     {
         "key": "portal.error.unauthorized",
@@ -12353,15 +12401,15 @@
     },
     {
         "key": "portal.error.not_found",
-        "value": "Not found."
+        "value": "We couldn't find what you're looking for. Refresh the page and try again."
     },
     {
         "key": "portal.error.invalid_request",
-        "value": "Invalid request."
+        "value": "We couldn't process your request. Check the details and try again."
     },
     {
         "key": "portal.error.internal",
-        "value": "Something went wrong. Try again later."
+        "value": "We couldn't complete the operation. Try again in a few minutes."
     },
     {
         "key": "portal.error.captcha_failed",
@@ -12369,7 +12417,7 @@
     },
     {
         "key": "portal.error.file_unavailable",
-        "value": "The file is not available."
+        "value": "This file isn't available right now. If you need it, contact the clinic."
     },
     {
         "key": "portal.email.code.subject",
@@ -12641,11 +12689,11 @@
     },
     {
         "key": "portal.error.invalid_booking_settings",
-        "value": "Check the online booking settings."
+        "value": "The online booking settings aren't valid. Check the values and try again."
     },
     {
         "key": "portal.error.booking_not_available",
-        "value": "Online booking is not available."
+        "value": "Online booking isn't available. Contact the clinic to book."
     },
     {
         "key": "portal.error.slot_taken",
@@ -12653,11 +12701,11 @@
     },
     {
         "key": "portal.error.request_not_pending",
-        "value": "The appointment request is no longer pending."
+        "value": "This appointment request is no longer pending. Refresh the page to see its status."
     },
     {
         "key": "portal.error.too_many_requests",
-        "value": "You already have too many pending appointment requests."
+        "value": "You already have 3 pending appointment requests. Wait for the clinic to answer or cancel one."
     },
     {
         "key": "portal.error.cancel_too_late",
@@ -12697,11 +12745,11 @@
     },
     {
         "key": "appointment_requests.approve.success",
-        "value": "Appointment approved. The patient has been notified."
+        "value": "Appointment approved. We'll send a notice by WhatsApp or email if a contact is available."
     },
     {
         "key": "appointment_requests.reject.success",
-        "value": "Request rejected. The patient has been notified."
+        "value": "Request rejected. We'll send a notice by WhatsApp or email if a contact is available."
     },
     {
         "key": "notification.portal.booking.request",
@@ -13025,11 +13073,11 @@
     },
     {
         "key": "appointment_requests.empty.pending",
-        "value": "No pending requests."
+        "value": "No pending requests"
     },
     {
         "key": "appointment_requests.empty.all",
-        "value": "No appointment requests from the portal yet."
+        "value": "No appointment requests from the portal yet"
     },
     {
         "key": "appointment_requests.reject.title",
@@ -13177,11 +13225,11 @@
     },
     {
         "key": "E-PORTAL-015",
-        "value": "This clinic does not take first-appointment requests online."
+        "value": "This clinic doesn't take first-appointment requests online. Contact the clinic to book."
     },
     {
         "key": "E-PORTAL-016",
-        "value": "Check your personal details."
+        "value": "Some personal details aren't valid. Check them and try again."
     },
     {
         "key": "E-PORTAL-017",
@@ -13193,15 +13241,15 @@
     },
     {
         "key": "portal.error.new_patients_not_available",
-        "value": "This clinic does not take first-appointment requests online."
+        "value": "This clinic doesn't take first-appointment requests online. Contact the clinic to book."
     },
     {
         "key": "portal.error.invalid_personal_data",
-        "value": "Check your personal details."
+        "value": "Some personal details aren't valid. Check them and try again."
     },
     {
         "key": "portal.error.request_already_pending",
-        "value": "You already have a pending appointment request."
+        "value": "You already have a pending appointment request. Wait for the clinic to answer."
     },
     {
         "key": "portal.error.too_many_new_patient_requests",
@@ -13233,7 +13281,7 @@
     },
     {
         "key": "notification.portal.booking.new_patient_request",
-        "value": "New patient: {patient_name} requested a first appointment from the portal on {date} at {time}."
+        "value": "First appointment: {patient_name} requested an appointment from the portal for {date} at {time}."
     },
     {
         "key": "portal.new_patient.signin_prompt",
@@ -13548,12 +13596,20 @@
         "value": "Remove video"
     },
     {
+        "key": "waiting_room.video.show",
+        "value": "Show video"
+    },
+    {
+        "key": "waiting_room.video.hide",
+        "value": "Hide video"
+    },
+    {
         "key": "appointments.no_shows.fetch.success",
         "value": "No-show history retrieved"
     },
     {
         "key": "tenant.settings.agenda.invalid_no_show_minutes",
-        "value": "The minutes before marking a no-show must be between 5 and 240"
+        "value": "The minutes before marking a no-show must be between 5 and 240."
     },
     {
         "key": "appointments.status.no_show",
@@ -13625,7 +13681,7 @@
     },
     {
         "key": "agenda.no_show.warning",
-        "value": "Use it only if reception records arrivals or the doctor records the consultation: otherwise, patients who did come will be marked as no-shows. You can always correct the status from the appointment."
+        "value": "Use it only if reception records arrivals or the consultation is recorded that day: otherwise, patients who did come will be marked as no-shows. You can always correct the status from the appointment."
     },
     {
         "key": "settings.whatsapp.log.kind.no_show",
@@ -13665,7 +13721,7 @@
     },
     {
         "key": "waitlist.create.success",
-        "value": "Patient added to the waitlist."
+        "value": "Entry added to the waitlist."
     },
     {
         "key": "waitlist.update.success",
@@ -13673,7 +13729,7 @@
     },
     {
         "key": "waitlist.remove.success",
-        "value": "Patient removed from the waitlist."
+        "value": "Entry removed from the waitlist."
     },
     {
         "key": "waitlist.candidates.success",
@@ -13689,67 +13745,67 @@
     },
     {
         "key": "waitlist.error.invalid_request",
-        "value": "Invalid waitlist data."
+        "value": "The waitlist details aren't valid. Check them and try again."
     },
     {
         "key": "waitlist.error.not_found",
-        "value": "Waitlist entry not found."
+        "value": "We couldn't find this waitlist entry. Refresh the list."
     },
     {
         "key": "waitlist.error.duplicate",
-        "value": "The patient is already on the waitlist for this doctor and appointment type."
+        "value": "This person is already on the waitlist for that schedule and appointment type."
     },
     {
         "key": "waitlist.error.not_active",
-        "value": "The entry is no longer on the waitlist."
+        "value": "This entry is no longer active on the waitlist. Refresh the list."
     },
     {
         "key": "waitlist.error.already_offered",
-        "value": "This slot was already offered to the patient."
+        "value": "This slot was already offered to this person. Choose another slot or person."
     },
     {
         "key": "waitlist.error.slot_mismatch",
-        "value": "The slot does not match what the patient is waiting for."
+        "value": "This slot can't be offered to this person. Choose another slot or person."
     },
     {
         "key": "waitlist.error.whatsapp_unavailable",
-        "value": "Your plan does not include WhatsApp: call the patient."
+        "value": "Your plan doesn't include WhatsApp. Offer the slot by phone."
     },
     {
         "key": "waitlist.error.internal",
-        "value": "Waitlist internal error."
+        "value": "The operation couldn't be completed. Try again in a few minutes."
     },
     {
         "key": "E-WL-001",
-        "value": "Invalid waitlist data."
+        "value": "The waitlist details aren't valid. Check them and try again."
     },
     {
         "key": "E-WL-002",
-        "value": "Waitlist entry not found."
+        "value": "We couldn't find this waitlist entry. Refresh the list."
     },
     {
         "key": "E-WL-003",
-        "value": "The patient is already on the waitlist for this doctor and appointment type."
+        "value": "This person is already on the waitlist for that schedule and appointment type."
     },
     {
         "key": "E-WL-004",
-        "value": "The entry is no longer on the waitlist."
+        "value": "This entry is no longer active on the waitlist. Refresh the list."
     },
     {
         "key": "E-WL-005",
-        "value": "This slot was already offered to the patient."
+        "value": "This slot was already offered to this person. Choose another slot or person."
     },
     {
         "key": "E-WL-006",
-        "value": "The slot does not match what the patient is waiting for."
+        "value": "This slot can't be offered to this person. Choose another slot or person."
     },
     {
         "key": "E-WL-007",
-        "value": "Your plan does not include WhatsApp: call the patient."
+        "value": "Your plan doesn't include WhatsApp. Offer the slot by phone."
     },
     {
         "key": "E-WL-008",
-        "value": "Waitlist internal error."
+        "value": "The operation couldn't be completed. Try again in a few minutes."
     },
     {
         "key": "portal.waitlist.list.success",
@@ -13853,11 +13909,11 @@
     },
     {
         "key": "waitlist.empty.active",
-        "value": "No patients on the waitlist."
+        "value": "No patients on the waitlist"
     },
     {
         "key": "waitlist.empty.all",
-        "value": "The waitlist has no entries yet."
+        "value": "The waitlist is still empty"
     },
     {
         "key": "waitlist.column.patient",
@@ -13937,7 +13993,7 @@
     },
     {
         "key": "waitlist.offer.whatsapp_unavailable",
-        "value": "The patient has not agreed to WhatsApp or has no valid phone: call them."
+        "value": "This person hasn't agreed to WhatsApp messages or their phone isn't valid. Contact them another way."
     },
     {
         "key": "waitlist.range.between",
@@ -13973,7 +14029,7 @@
     },
     {
         "key": "waitlist.slot.error",
-        "value": "The candidates could not be loaded."
+        "value": "The waitlist for this slot couldn't be loaded. Reload the page to try again."
     },
     {
         "key": "waitlist.slot.empty",
@@ -14093,31 +14149,31 @@
     },
     {
         "key": "E-AI-001",
-        "value": "AI is not configured on this server."
+        "value": "AI features aren't available right now. Contact support."
     },
     {
         "key": "E-AI-002",
-        "value": "The clinic has not enabled AI functions."
+        "value": "The clinic hasn't turned on AI features. They are turned on in Settings."
     },
     {
         "key": "E-AI-003",
-        "value": "The plan's monthly AI quota has been reached."
+        "value": "The clinic reached its plan's monthly AI limit. It can use AI again next month."
     },
     {
         "key": "E-AI-004",
-        "value": "The AI service did not answer. Try again later."
+        "value": "The AI service didn't answer. Wait a few minutes and try again."
     },
     {
         "key": "E-AI-005",
-        "value": "The patient has no clinical history to summarize yet."
+        "value": "There is no clinical information to summarize yet. You can generate the summary once it is recorded."
     },
     {
         "key": "E-AI-006",
-        "value": "Invalid AI settings."
+        "value": "The AI settings aren't valid. Check the details and try again."
     },
     {
         "key": "E-AI-007",
-        "value": "AI internal error."
+        "value": "We couldn't complete the AI operation. Try again in a few minutes."
     },
     {
         "key": "ai.status.fetch.success",
@@ -14125,7 +14181,7 @@
     },
     {
         "key": "ai.status.error",
-        "value": "Could not fetch the AI status."
+        "value": "We couldn't check the AI status. Refresh the page."
     },
     {
         "key": "ai.summary.fetch.success",
@@ -14137,19 +14193,19 @@
     },
     {
         "key": "ai.summary.error",
-        "value": "Could not generate the summary."
+        "value": "We couldn't complete the AI operation. Try again in a few minutes."
     },
     {
         "key": "ai.error.not_enabled",
-        "value": "The clinic has not enabled AI functions."
+        "value": "The clinic hasn't turned on AI features. They are turned on in Settings."
     },
     {
         "key": "ai.error.not_configured",
-        "value": "AI is not configured yet."
+        "value": "AI features aren't available right now. Contact support."
     },
     {
         "key": "ai.error.quota_exceeded",
-        "value": "This month's AI budget of your plan has run out."
+        "value": "The clinic reached its plan's monthly AI limit. It can use AI again next month."
     },
     {
         "key": "ai.budget.title",
@@ -14157,7 +14213,7 @@
     },
     {
         "key": "ai.budget.hint",
-        "value": "Shared by the summary, the scribe and the WhatsApp assistant. Renews on {date}."
+        "value": "Shared by the summary, the notes organizer and the WhatsApp assistant. Renews on {date}."
     },
     {
         "key": "ai.budget.low",
@@ -14165,7 +14221,7 @@
     },
     {
         "key": "ai.budget.reached",
-        "value": "This month's AI usage has run out. It renews on {date}."
+        "value": "This month's AI usage limit has been reached. It renews on {date}."
     },
     {
         "key": "backoffice.plans.limits.max_ai_budget_usd",
@@ -14177,11 +14233,11 @@
     },
     {
         "key": "ai.error.no_history",
-        "value": "There is no clinical history to summarize."
+        "value": "There is no clinical information to summarize yet. You can generate the summary once it is recorded."
     },
     {
         "key": "ai.error.provider",
-        "value": "The AI service did not answer."
+        "value": "The AI service didn't answer. Wait a few minutes and try again."
     },
     {
         "key": "ai.summary.title",
@@ -14269,7 +14325,7 @@
     },
     {
         "key": "settings.ai.description",
-        "value": "AI functions that write drafts for the doctor to review."
+        "value": "AI functions that write drafts for the medical team to review."
     },
     {
         "key": "settings.ai.enabled",
@@ -14289,7 +14345,7 @@
     },
     {
         "key": "backoffice.ai.settings.invalid",
-        "value": "Invalid AI settings."
+        "value": "The AI settings aren't valid. Check the details and try again."
     },
     {
         "key": "backoffice.ai.usage.fetch.success",
@@ -14297,7 +14353,7 @@
     },
     {
         "key": "backoffice.ai.usage.invalid_month",
-        "value": "Invalid month (use YYYY-MM)."
+        "value": "The month isn't valid. Use the YYYY-MM format."
     },
     {
         "key": "backoffice.nav.ai",
@@ -14357,11 +14413,11 @@
     },
     {
         "key": "ai.scribe.error",
-        "value": "Could not organize the notes."
+        "value": "The notes couldn't be organized. They are still here; try again."
     },
     {
         "key": "ai.scribe.error.empty",
-        "value": "The AI found nothing for the SOAP in the notes."
+        "value": "The AI didn't find information in the notes to fill in the SOAP. Add more detail and try again."
     },
     {
         "key": "ai.scribe.applied",
@@ -14533,15 +14589,15 @@
     },
     {
         "key": "E-WA-024",
-        "value": "The WhatsApp assistant can't be enabled yet."
+        "value": "The WhatsApp assistant can't be turned on yet. Check the pending requirements."
     },
     {
         "key": "E-WA-025",
-        "value": "Invalid frequently asked questions."
+        "value": "The FAQ isn't valid. Check that each entry has a question and an answer."
     },
     {
         "key": "E-WA-026",
-        "value": "Too many tests: wait a minute."
+        "value": "Too many tests were run in a row. Wait a minute and try again."
     },
     {
         "key": "whatsapp.bot.fetch.success",
@@ -14557,7 +14613,7 @@
     },
     {
         "key": "whatsapp.bot.error.plan",
-        "value": "Your plan does not include WhatsApp with AI."
+        "value": "Your plan doesn't include WhatsApp with AI. Upgrade your plan to use the assistant."
     },
     {
         "key": "whatsapp.bot.error.not_connected",
@@ -14573,7 +14629,7 @@
     },
     {
         "key": "whatsapp.bot.error.office_hours",
-        "value": "Load the office hours (doctors' schedules in Agenda) before turning on the assistant."
+        "value": "Enter the office hours in Schedule before turning on the assistant."
     },
     {
         "key": "whatsapp.bot.error.address",
@@ -14589,7 +14645,7 @@
     },
     {
         "key": "whatsapp.bot.error.rate_limited",
-        "value": "Too many tests in a row: wait a minute."
+        "value": "Too many tests were run in a row. Wait a minute and try again."
     },
     {
         "key": "whatsapp.bot.error.test_message",
@@ -14653,11 +14709,11 @@
     },
     {
         "key": "whatsapp.bot.reason.unparseable",
-        "value": "The AI service gave no usable answer."
+        "value": "The AI service gave no valid answer."
     },
     {
         "key": "whatsapp.bot.reason.quota",
-        "value": "This month's AI usage has run out."
+        "value": "This month's AI usage limit has been reached."
     },
     {
         "key": "whatsapp.bot.reason.not_configured",
@@ -14697,7 +14753,7 @@
     },
     {
         "key": "whatsapp.bot.reason.internal",
-        "value": "Internal error."
+        "value": "There was a problem processing the message."
     },
     {
         "key": "whatsapp.inbox.bot_label",
@@ -14805,7 +14861,7 @@
     },
     {
         "key": "settings.whatsapp.bot.faq.empty",
-        "value": "No questions yet. Add the ones you get most (prices, payment methods, parking, insurance...)."
+        "value": "No questions yet. Add the most frequent ones (prices, payment methods, parking, insurance)."
     },
     {
         "key": "settings.whatsapp.bot.faq.add",
@@ -14845,7 +14901,7 @@
     },
     {
         "key": "settings.whatsapp.bot.test.hint",
-        "value": "Write a message as if you were a patient and see what it would answer. Nothing is sent or counted in your plan."
+        "value": "Write a message as a patient would and review the answer."
     },
     {
         "key": "settings.whatsapp.bot.test.placeholder",
@@ -14893,11 +14949,11 @@
     },
     {
         "key": "E-CASH-002",
-        "value": "A cash session is already open."
+        "value": "A cash session is already open. Close it before opening another."
     },
     {
         "key": "E-CASH-003",
-        "value": "Cash session not found."
+        "value": "We couldn't find this cash session. Refresh the page."
     },
     {
         "key": "E-CASH-004",
@@ -14909,11 +14965,11 @@
     },
     {
         "key": "E-CASH-006",
-        "value": "The payments exceed the invoice total."
+        "value": "The change wasn't saved: the payments would exceed the invoice total. Check the recorded payments."
     },
     {
         "key": "E-CASH-007",
-        "value": "Payment not found."
+        "value": "We couldn't find this payment. Refresh the page."
     },
     {
         "key": "E-CASH-008",
@@ -14929,15 +14985,15 @@
     },
     {
         "key": "E-CASH-011",
-        "value": "The refund exceeds what is left of the payment."
+        "value": "The refund exceeds what is left of the payment. Reduce the amount."
     },
     {
         "key": "E-CASH-012",
-        "value": "Invalid cash data."
+        "value": "The cash details aren't valid. Check them and try again."
     },
     {
         "key": "E-CASH-013",
-        "value": "Invoice not found."
+        "value": "We couldn't find this invoice. Refresh the page and try again."
     },
     {
         "key": "E-CASH-014",
@@ -14945,15 +15001,15 @@
     },
     {
         "key": "E-CASH-015",
-        "value": "Cash internal error."
+        "value": "We couldn't complete the cash operation. Refresh and check whether it was recorded before repeating it."
     },
     {
         "key": "E-CASH-016",
-        "value": "Only valid payments can be refunded."
+        "value": "This entry can't be refunded: it is voided or already a refund. Choose a valid payment."
     },
     {
         "key": "cash.error.internal",
-        "value": "The cash operation could not be completed."
+        "value": "We couldn't complete the cash operation. Refresh and check whether it was recorded before repeating it."
     },
     {
         "key": "cash.session.current.fetch.success",
@@ -14977,11 +15033,11 @@
     },
     {
         "key": "cash.session.error.invalid_payload",
-        "value": "Invalid cash session data."
+        "value": "The cash session details aren't valid. Check them and try again."
     },
     {
         "key": "cash.session.error.invalid_id",
-        "value": "Invalid cash session ID."
+        "value": "We couldn't identify the cash session. Refresh the page and try again."
     },
     {
         "key": "cash.session.error.invalid_float",
@@ -14993,7 +15049,7 @@
     },
     {
         "key": "cash.session.error.already_open",
-        "value": "A cash session is already open."
+        "value": "A cash session is already open. Close it before opening another."
     },
     {
         "key": "cash.session.error.no_open",
@@ -15001,7 +15057,7 @@
     },
     {
         "key": "cash.session.error.not_found",
-        "value": "Cash session not found."
+        "value": "We couldn't find this cash session. Refresh the page."
     },
     {
         "key": "cash.session.error.closed",
@@ -15017,7 +15073,7 @@
     },
     {
         "key": "cash.session.error.report_failed",
-        "value": "The closing report could not be generated."
+        "value": "We couldn't generate the closing report. The cash desk is still closed; try again."
     },
     {
         "key": "cash.payment.create.success",
@@ -15037,15 +15093,15 @@
     },
     {
         "key": "cash.payment.error.invalid_payload",
-        "value": "Invalid payment data."
+        "value": "The payment details aren't valid. Check them and try again."
     },
     {
         "key": "cash.payment.error.invalid_id",
-        "value": "Invalid payment ID."
+        "value": "We couldn't identify the payment. Refresh the page and try again."
     },
     {
         "key": "cash.payment.error.invalid_method",
-        "value": "Invalid payment method."
+        "value": "The payment method isn't valid. Choose another one."
     },
     {
         "key": "cash.payment.error.invalid_amount",
@@ -15057,15 +15113,15 @@
     },
     {
         "key": "cash.payment.error.invoice_not_found",
-        "value": "Invoice not found."
+        "value": "We couldn't find this invoice. Refresh the page and try again."
     },
     {
         "key": "cash.payment.error.not_found",
-        "value": "Payment not found."
+        "value": "We couldn't find this payment. Refresh the page."
     },
     {
         "key": "cash.payment.error.overpayment",
-        "value": "The payments exceed the invoice balance."
+        "value": "The change wasn't saved: the payments would exceed the invoice total. Check the recorded payments."
     },
     {
         "key": "cash.payment.error.reason_required",
@@ -15081,7 +15137,7 @@
     },
     {
         "key": "cash.payment.error.not_refundable",
-        "value": "Only valid payments can be refunded."
+        "value": "This entry can't be refunded: it is voided or already a refund. Choose a valid payment."
     },
     {
         "key": "cash.payment.error.refund_use_void",
@@ -15089,7 +15145,7 @@
     },
     {
         "key": "cash.payment.error.refund_exceeds",
-        "value": "The refund exceeds what is left of the payment."
+        "value": "The refund exceeds what is left of the payment. Reduce the amount."
     },
     {
         "key": "cash.movement.create.success",
@@ -15097,7 +15153,7 @@
     },
     {
         "key": "cash.movement.error.invalid_payload",
-        "value": "Invalid cash movement data."
+        "value": "The movement details aren't valid. Check them and try again."
     },
     {
         "key": "cash.movement.error.reason_required",
@@ -15105,7 +15161,7 @@
     },
     {
         "key": "cash.movement.error.invalid_type",
-        "value": "The type does not match the movement category."
+        "value": "The type doesn't match the movement's category. Choose another category."
     },
     {
         "key": "cash.movement.error.invalid_amount",
@@ -15173,7 +15229,7 @@
     },
     {
         "key": "cash.closed.no_permission",
-        "value": "The cash desk is closed. Ask a user with permission to open it."
+        "value": "The cash desk is closed. To take payments, ask someone with permission to open it."
     },
     {
         "key": "cash.session.open.title",
@@ -15193,7 +15249,7 @@
     },
     {
         "key": "cash.session.payments.empty",
-        "value": "No payments in this session yet."
+        "value": "No payments in this session yet"
     },
     {
         "key": "cash.session.movements",
@@ -15201,7 +15257,7 @@
     },
     {
         "key": "cash.session.movements.empty",
-        "value": "No cash movements."
+        "value": "No cash movements"
     },
     {
         "key": "cash.session.report.download",
@@ -15305,7 +15361,7 @@
     },
     {
         "key": "cash.summary.no_payments",
-        "value": "No payments in this session."
+        "value": "No payments in this session"
     },
     {
         "key": "cash.summary.method_count.one",
@@ -15325,7 +15381,7 @@
     },
     {
         "key": "cash.history.empty",
-        "value": "No closed sessions yet."
+        "value": "No closed sessions yet"
     },
     {
         "key": "cash.history.view",
@@ -15361,7 +15417,7 @@
     },
     {
         "key": "cash.detail.not_found",
-        "value": "Cash session not found."
+        "value": "Cash session not found"
     },
     {
         "key": "cash.movement.button",
@@ -15477,7 +15533,7 @@
     },
     {
         "key": "cash.payment.fully_paid",
-        "value": "This invoice is already paid."
+        "value": "This invoice is already paid"
     },
     {
         "key": "cash.payment.later",
@@ -15733,43 +15789,43 @@
     },
     {
         "key": "E-REPORTS-001",
-        "value": "Invalid report filters: use from/to as YYYY-MM-DD and a numeric doctor_id."
+        "value": "The report filters aren't valid. Check the dates and the other filters."
     },
     {
         "key": "E-REPORTS-002",
-        "value": "The date range cannot exceed 366 days."
+        "value": "The date range cannot exceed 366 days. Choose a shorter one."
     },
     {
         "key": "E-REPORTS-003",
-        "value": "Invalid format: use csv or pdf."
+        "value": "The requested format isn't valid. Choose CSV or PDF."
     },
     {
         "key": "E-REPORTS-004",
-        "value": "Reports internal error."
+        "value": "We couldn't load the report. Try again."
     },
     {
         "key": "E-REPORTS-005",
-        "value": "The report PDF could not be generated."
+        "value": "We couldn't generate the report PDF. Try again."
     },
     {
         "key": "reports.error.invalid_filters",
-        "value": "The report filters are not valid."
+        "value": "The report filters aren't valid. Check the dates and the other filters."
     },
     {
         "key": "reports.error.range_too_long",
-        "value": "The date range cannot exceed 366 days."
+        "value": "The date range cannot exceed 366 days. Choose a shorter one."
     },
     {
         "key": "reports.error.invalid_format",
-        "value": "The requested format is not valid."
+        "value": "The requested format isn't valid. Choose CSV or PDF."
     },
     {
         "key": "reports.error.internal",
-        "value": "The report could not be generated."
+        "value": "We couldn't load the report. Try again."
     },
     {
         "key": "reports.error.render_failed",
-        "value": "The report PDF could not be generated."
+        "value": "We couldn't generate the report PDF. Try again."
     },
     {
         "key": "reports.revenue.fetch.success",
@@ -16069,7 +16125,7 @@
     },
     {
         "key": "reports.empty",
-        "value": "No data in this period."
+        "value": "No data in this period. Try other dates."
     },
     {
         "key": "reports.error",
@@ -16265,31 +16321,31 @@
     },
     {
         "key": "auth.change_password.wrong_current",
-        "value": "The current password is incorrect"
+        "value": "The current password isn't correct. Check it and try again."
     },
     {
         "key": "auth.change_password.same_password",
-        "value": "The new password must differ from the current one"
+        "value": "The new password must be different from the current one. Choose another."
     },
     {
         "key": "E-AUTH-016",
-        "value": "The current password is incorrect."
+        "value": "The current password isn't correct. Check it and try again."
     },
     {
         "key": "E-AUTH-017",
-        "value": "The new password must differ from the current one."
+        "value": "The new password must be different from the current one. Choose another."
     },
     {
         "key": "E-AUTH-018",
-        "value": "Account temporarily locked after too many failed attempts."
+        "value": "For security, we blocked access after several failed attempts. Wait a few minutes and try again."
     },
     {
         "key": "auth.account_locked",
-        "value": "Your account is locked after too many failed attempts. Wait a few minutes and try again, or contact your clinic's administrator."
+        "value": "For security, we blocked access after several failed attempts. Wait a few minutes and try again."
     },
     {
         "key": "E-AUTH-019",
-        "value": "Invalid two-factor authentication code."
+        "value": "The code isn't correct or was already used. Try with a new code."
     },
     {
         "key": "E-AUTH-020",
@@ -16305,15 +16361,15 @@
     },
     {
         "key": "E-AUTH-023",
-        "value": "Passkey verification failed."
+        "value": "The passkey couldn't be verified. Try again."
     },
     {
         "key": "E-AUTH-024",
-        "value": "Passkey limit reached."
+        "value": "You've reached the passkey limit. Delete one to add another."
     },
     {
         "key": "E-AUTH-025",
-        "value": "Passkey not found."
+        "value": "We couldn't find this passkey. Refresh the page."
     },
     {
         "key": "auth.login.two_factor_required",
@@ -16325,11 +16381,11 @@
     },
     {
         "key": "auth.two_factor.invalid_code",
-        "value": "The code is incorrect or has already been used."
+        "value": "The code isn't correct or was already used. Try with a new code."
     },
     {
         "key": "auth.two_factor.wrong_password",
-        "value": "The current password is incorrect."
+        "value": "The current password isn't correct. Check it and try again."
     },
     {
         "key": "auth.two_factor.already_enabled",
@@ -16369,7 +16425,7 @@
     },
     {
         "key": "auth.passkey.not_found",
-        "value": "Passkey not found."
+        "value": "We couldn't find this passkey. Refresh the page."
     },
     {
         "key": "auth.passkey.list.success",
@@ -16393,11 +16449,11 @@
     },
     {
         "key": "backoffice.company.users.two_factor_reset.success",
-        "value": "Two-factor authentication reset. The user must sign in again."
+        "value": "Two-step verification reset. This person must sign in again."
     },
     {
         "key": "backoffice.company.users.passkeys_reset.success",
-        "value": "User passkeys removed."
+        "value": "The account's passkeys were removed."
     },
     {
         "key": "profile.section.security",
@@ -16761,7 +16817,7 @@
     },
     {
         "key": "tenant.security.mfa_required",
-        "value": "Your clinic requires two-step verification to continue."
+        "value": "Your clinic requires two-step verification. Set it up in your profile to continue."
     },
     {
         "key": "tenant.security.require_mfa.own_mfa_missing",
@@ -16837,7 +16893,7 @@
     },
     {
         "key": "E-BO-012",
-        "value": "You can't reset your own second factor. Ask another admin."
+        "value": "You can't reset your own second factor. Ask someone else with backoffice access."
     },
     {
         "key": "E-BO-013",
@@ -16849,11 +16905,11 @@
     },
     {
         "key": "E-BO-015",
-        "value": "Passkeys are not configured for the backoffice."
+        "value": "Passkeys aren't available in the backoffice. Use an authenticator app."
     },
     {
         "key": "E-AUTH-028",
-        "value": "Password is too common or matches the user name."
+        "value": "The password is too common or matches the username. Choose another one."
     },
     {
         "key": "auth.password.too_weak",
@@ -16877,15 +16933,15 @@
     },
     {
         "key": "backoffice.users.cannot_reset_self",
-        "value": "You can't reset your own second factor. Ask another admin."
+        "value": "You can't reset your own second factor. Ask someone else with backoffice access."
     },
     {
         "key": "backoffice.users.two_factor_reset.success",
-        "value": "Two-step verification reset. The admin will have to set it up again."
+        "value": "Two-step verification reset. This person will have to set it up again."
     },
     {
         "key": "backoffice.users.passkeys_reset.success",
-        "value": "Passkeys removed. The admin will have to enroll a second factor if none is left."
+        "value": "Passkeys removed. This person will have to register a second factor if none is left."
     },
     {
         "key": "backoffice.passkey.unavailable",
@@ -17257,7 +17313,7 @@
     },
     {
         "key": "E-BILL-032",
-        "value": "The credit note includes a product that is not on the invoice."
+        "value": "The credit note includes a product that isn't on the invoice. Remove it and try again."
     },
     {
         "key": "billing.credit_note.error.item_not_in_invoice",
@@ -17265,7 +17321,7 @@
     },
     {
         "key": "E-BILL-033",
-        "value": "The credited quantity exceeds what the invoice billed minus earlier credit notes."
+        "value": "The quantity exceeds what is left to credit for that product. Reduce the quantity."
     },
     {
         "key": "billing.credit_note.error.quantity_exceeded",
@@ -17273,7 +17329,7 @@
     },
     {
         "key": "E-BILL-034",
-        "value": "The credit note total exceeds the invoice total minus what was already credited."
+        "value": "The total exceeds what is left to credit on the invoice. Reduce the quantities."
     },
     {
         "key": "billing.credit_note.error.total_exceeded",
@@ -17281,7 +17337,7 @@
     },
     {
         "key": "E-BILL-035",
-        "value": "The tax rate does not match the SRI rate of the IVA code."
+        "value": "The rate doesn't match the SRI's IVA code. Choose the IVA again."
     },
     {
         "key": "billing.debit_note.error.tax_rate_mismatch",
@@ -17289,7 +17345,7 @@
     },
     {
         "key": "E-BILL-036",
-        "value": "None of the selected documents could be sent to the SRI."
+        "value": "None of the selected documents could be sent to the SRI. Check the details of each one."
     },
     {
         "key": "billing.invoices.processing.partial",
@@ -17437,11 +17493,11 @@
     },
     {
         "key": "billing.readiness.action.ask_admin",
-        "value": "Ask your administrator to complete the SRI settings."
+        "value": "Ask whoever manages the clinic to complete the SRI settings."
     },
     {
         "key": "billing.send.blocked.permission",
-        "value": "You do not have permission to send documents to the SRI."
+        "value": "You do not have permission to send documents to the SRI. Ask whoever manages the clinic for it."
     },
     {
         "key": "billing.send.blocked.not_ready",
@@ -17465,7 +17521,7 @@
     },
     {
         "key": "billing.document.batch.send.unknown_error",
-        "value": "Could not send to the SRI."
+        "value": "Could not send to the SRI. Try again."
     },
     {
         "key": "billing.document.batch.send.already_authorized",
@@ -17505,7 +17561,7 @@
     },
     {
         "key": "billing.invoice_picker.empty",
-        "value": "No authorized invoices found."
+        "value": "No invoices found. Only those authorized by the SRI are listed."
     },
     {
         "key": "billing.credit_note.items.desc",
@@ -17517,7 +17573,7 @@
     },
     {
         "key": "billing.credit_note.items.unavailable",
-        "value": "The lines of this invoice could not be loaded."
+        "value": "The lines of this invoice could not be loaded. Choose another one or try again later."
     },
     {
         "key": "billing.credit_note.line.available",
@@ -17725,7 +17781,7 @@
     },
     {
         "key": "E-BILL-038",
-        "value": "The invoice was issued in an SRI environment other than the company's current one."
+        "value": "The invoice was issued in another SRI environment. Choose one from the company's current environment."
     },
     {
         "key": "E-BILL-039",
@@ -17737,15 +17793,15 @@
     },
     {
         "key": "E-BO-017",
-        "value": "The company has no valid RUC, so it cannot issue in the SRI production environment."
+        "value": "The company has no valid RUC. Enter it in its SRI details before moving to production."
     },
     {
         "key": "E-BO-018",
-        "value": "The payment gateway does not report this payment as paid."
+        "value": "The payment doesn't show as paid. If you were charged, contact support."
     },
     {
         "key": "E-BO-019",
-        "value": "Could not check the payment with the payment gateway."
+        "value": "We couldn't verify the payment. Don't pay again: refresh the page in a few minutes."
     },
     {
         "key": "E-BO-020",
@@ -17753,7 +17809,7 @@
     },
     {
         "key": "E-BO-021",
-        "value": "The payment was received and is under review."
+        "value": "We received the payment, but it needs a review before it is applied. Our team will contact you."
     },
     {
         "key": "company.payment.confirm.review",
@@ -17833,11 +17889,11 @@
     },
     {
         "key": "billing.readiness.production.error.not_eligible",
-        "value": "The company does not meet the conditions to move to production yet."
+        "value": "The company can't issue in production yet. Check the pending requirements and try again."
     },
     {
         "key": "billing.readiness.production.error.confirmation",
-        "value": "The RUC entered does not match the company's."
+        "value": "The RUC entered doesn't match the company's. Type it exactly to confirm."
     },
     {
         "key": "billing.readiness.production.error.already",
@@ -17845,7 +17901,7 @@
     },
     {
         "key": "E-TEN-011",
-        "value": "The company does not meet the conditions to move to the SRI production environment yet."
+        "value": "The company can't issue in production yet. Check the pending requirements and try again."
     },
     {
         "key": "E-TEN-012",
@@ -17861,11 +17917,11 @@
     },
     {
         "key": "backoffice.company.sri_environment.error.confirmation",
-        "value": "The RUC typed does not match the company's."
+        "value": "The RUC entered doesn't match the company's. Type it exactly to confirm."
     },
     {
         "key": "backoffice.company.sri_environment.error.no_ruc",
-        "value": "The company has no valid RUC. It must be entered in its SRI settings before moving to production."
+        "value": "The company has no valid RUC. Enter it in its SRI details before moving to production."
     },
     {
         "key": "backoffice.companies.sri_environment.title",
@@ -17929,7 +17985,7 @@
     },
     {
         "key": "billing.sri_document.error.final_consumer_limit",
-        "value": "An invoice to Consumidor Final cannot exceed USD 50. Record the ID (cédula, RUC or passport) of this invoice's patient or customer and retry: it will be resent in their name with the same number."
+        "value": "An invoice to Consumidor Final cannot exceed USD 50. Record the cédula, RUC or passport on the patient or customer record and retry: it will be resent in that name with the same number."
     },
     {
         "key": "billing.sri_document.error.final_consumer_note",
@@ -17937,7 +17993,7 @@
     },
     {
         "key": "billing.sri_document.error.invalid_buyer_id",
-        "value": "The buyer's ID has 10 digits but is not a valid cédula. Correct the patient's ID (or record it as a passport) and retry."
+        "value": "The buyer's ID has 10 digits but is not a valid cédula. Correct it on their record (or record it as a passport) and retry."
     },
     {
         "key": "billing.sri_document.error.authorization_overdue",
@@ -17977,7 +18033,7 @@
     },
     {
         "key": "billing.sri_document.error.sri.69",
-        "value": "The SRI rejected the buyer's identification (error 69). A sale to Consumidor Final cannot exceed USD 50: record the ID of this invoice's patient or customer and retry."
+        "value": "The SRI rejected the buyer's identification (error 69). A sale to Consumidor Final cannot exceed USD 50: record the ID on the patient or customer record and retry."
     },
     {
         "key": "billing.sri_document.error.sri.70",
@@ -17985,7 +18041,7 @@
     },
     {
         "key": "billing.invoice.error.invalid_buyer_id",
-        "value": "The patient's ID has 10 digits but is not a valid cédula. Correct it (or record it as a passport) before invoicing."
+        "value": "The ID on the patient record isn't a valid cédula. Correct it or record it as a passport."
     },
     {
         "key": "billing.note.error.final_consumer",
@@ -17997,7 +18053,7 @@
     },
     {
         "key": "E-BILL-040",
-        "value": "The patient's ID has 10 digits but is not a valid cédula."
+        "value": "The ID on the patient record has 10 digits but isn't a valid cédula. Correct it on the record."
     },
     {
         "key": "E-BILL-041",
@@ -18005,7 +18061,7 @@
     },
     {
         "key": "E-TEN-010",
-        "value": "The RUC is not valid."
+        "value": "The RUC isn't valid. Check that it has 13 digits and ends in 001."
     },
     {
         "key": "billing.status.validated.detail.title",

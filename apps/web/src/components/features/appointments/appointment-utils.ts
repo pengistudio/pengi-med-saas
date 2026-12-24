@@ -271,12 +271,12 @@ export function getEventPosition(startTime: string, endTime: string) {
 // ─── Appointment Form Schema ─────────────────────────────────────────────────
 
 export const appointmentSchema = z.object({
-	title: z.string().min(1, "Requerido"),
+	title: z.string().min(1, "form.validation.required"),
 	doctor_id: z.number().nullable().optional(),
 	appointment_type_id: z.number().nullable().optional(),
 	date: z.date(),
-	start_time: z.string().min(1, "Requerido"),
-	end_time: z.string().min(1, "Requerido"),
+	start_time: z.string().min(1, "form.validation.required"),
+	end_time: z.string().min(1, "form.validation.required"),
 	location: z.string().optional(),
 	notes: z.string().optional(),
 	color_id: z.string().optional(),

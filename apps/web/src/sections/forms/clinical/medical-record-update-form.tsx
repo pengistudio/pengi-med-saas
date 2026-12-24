@@ -42,16 +42,18 @@ import { FormCalendar } from "@/components/forms/form-calendar";
 // force the user to make content up.
 function buildFormSchema(imported: boolean) {
 	const motive = z
-		.string({ error: "Campo requerido" })
-		.min(1, "Campo requerido");
+		.string({ error: "form.validation.required" })
+		.min(1, "form.validation.required");
 	const soapText = z
-		.string({ error: "Campo requerido" })
-		.min(imported ? 0 : 1, "Campo requerido");
+		.string({ error: "form.validation.required" })
+		.min(imported ? 0 : 1, "form.validation.required");
 
 	return z
 		.object({
-			date: z.date({ error: "Campo requerido" }),
-			motive: imported ? motive : motive.max(100, "Máximo 100 caracteres"),
+			date: z.date({ error: "form.validation.required" }),
+			motive: imported
+				? motive
+				: motive.max(100, "form.medical_record.error.motive_too_long"),
 			observation: z.string().optional(),
 			// "" is an imported consultation: it has no next-appointment state.
 			next_appointment_status: z.enum([
@@ -74,7 +76,7 @@ function buildFormSchema(imported: boolean) {
 				data.next_appointment_status !== "scheduled" ||
 				!!data.next_appointment_date,
 			{
-				message: "Campo requerido",
+				message: "form.validation.required",
 				path: ["next_appointment_date"],
 			},
 		);

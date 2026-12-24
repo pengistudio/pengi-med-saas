@@ -362,7 +362,11 @@ const WaitingRoomDisplayPage = () => {
 								type="button"
 								onClick={toggleVideo}
 								className="p-2 rounded-lg text-muted-foreground hover:text-foreground hover:bg-muted transition-colors"
-								title={videoVisible ? "Ocultar video" : "Mostrar video"}
+								title={textGet(
+									videoVisible
+										? "waiting_room.video.hide"
+										: "waiting_room.video.show",
+								)}
 							>
 								<Tv
 									className={`h-5 w-5 ${videoVisible ? "text-primary" : "opacity-50"}`}
