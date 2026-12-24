@@ -21,9 +21,30 @@
             box-sizing: border-box;
         }
 
+        /* The bottom margin is the colored band. It is outside the content area,
+           so nothing can overlap it, and it repeats on every sheet. Each half
+           has its own sheet count because the halves are cut apart. */
         @page {
             size: A5 landscape;
-            margin: 0;
+            margin: 15px 0 28px;
+
+            @bottom-left {
+                content: "Hoja " counter(page) " de " counter(pages);
+                width: 50%;
+                text-align: center;
+                font: bold 7pt Arial, sans-serif;
+                color: white;
+                background-color: #0ea5e9;
+            }
+
+            @bottom-right {
+                content: "Hoja " counter(page) " de " counter(pages);
+                width: 50%;
+                text-align: center;
+                font: bold 7pt Arial, sans-serif;
+                color: white;
+                background-color: #0ea5e9;
+            }
         }
 
         body {
@@ -34,20 +55,47 @@
             background: white;
         }
 
+        /* A table only because its footer repeats on every sheet: a second
+           sheet must say whose prescription it is. */
+        .sheets {
+            width: 210mm;
+            border-collapse: collapse;
+        }
+
+        .sheet-id {
+            width: 50%;
+            height: 18px;
+            padding: 0 10px;
+            font-size: 6.5pt;
+            text-align: center;
+        }
+
+        /* Fills one sheet; longer content continues on the next one. */
         .page {
             width: 210mm;
-            height: 148mm;
+            min-height: 130mm;
             display: flex;
-            padding: 0;
-            page-break-after: always;
+            flex-direction: column;
+        }
+
+        .columns {
+            flex: 1 0 auto;
+            display: flex;
+        }
+
+        /* After the text, never over it; at the bottom when there is room. Both
+           halves are one block so neither signature is split between sheets. */
+        .signatures {
+            display: flex;
+            break-inside: avoid;
+        }
+
+        .signatures .column {
+            padding-top: 12px;
         }
 
         .column {
             width: 50%;
-            padding-top: 15px;
-            position: relative;
-            display: flex;
-            flex-direction: column;
         }
 
         .row-padding {
@@ -146,7 +194,6 @@
 
         .prescription-section {
             margin-top: 10px;
-            min-height: 250px;
         }
 
         .section-title {
@@ -156,19 +203,19 @@
             margin-bottom: 8px;
             border-bottom: 1px solid var(--border-color);
             padding-bottom: 2px;
+            break-after: avoid;
         }
 
         .content {
+            orphans: 2;
+            widows: 2;
             white-space: pre-wrap;
             word-wrap: break-word;
             font-size: 9pt;
         }
 
         .signature-section {
-            position: absolute;
-            bottom: 44px;
-            left: 50%;
-            transform: translateX(-50%);
+            margin: 0 auto;
             text-align: center;
             width: 60%;
         }
@@ -219,31 +266,6 @@
             line-height: 1.25;
         }
 
-        .footer {
-            background-color: var(--primary-color);
-            font-family: Arial, sans-serif;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 10px 15px;
-            font-size: 7pt;
-            color: white;
-            position: absolute;
-            bottom: 0;
-            width: 100%;
-            height: 40px;
-        }
-
-        .title {
-            font-weight: bold;
-            text-transform: uppercase;
-        }
-
-        .footer-right {
-            text-align: right;
-            flex: 1;
-        }
-
         @media print {
             body {
                 -webkit-print-color-adjust: exact;
@@ -254,7 +276,16 @@
 </head>
 
 <body>
+    <table class="sheets">
+    <tfoot>
+        <tr>
+            <td class="sheet-id">{{if .PatientName}}Paciente: {{.PatientName}}{{with .PatientDocument}} · CI: {{.}}{{end}} · Receta N.º {{.MedicalRecordID}}{{end}}</td>
+            <td class="sheet-id">{{if .PatientName}}Paciente: {{.PatientName}}{{with .PatientDocument}} · CI: {{.}}{{end}} · Receta N.º {{.MedicalRecordID}}{{end}}</td>
+        </tr>
+    </tfoot>
+    <tbody><tr><td colspan="2">
     <div class="page">
+        <div class="columns">
         <!-- LEFT COLUMN: Prescription Content -->
         <div class="column column-left">
             <div class="letterhead">
@@ -300,29 +331,6 @@
             <div class="prescription-section row-padding">
                 <div class="section-title">Rp.</div>
                 <div class="content">{{.PrescriptionContent}}</div>
-            </div>
-
-            <div class="signature-section row-padding">
-                {{if .Signature}}
-                <div class="e-signature">
-                    <img class="e-signature-qr" src="{{.Signature.QR}}" alt="">
-                    <div>
-                        <div class="e-signature-label">Firmado electrónicamente por:</div>
-                        <div class="e-signature-name">{{.Signature.Name}}</div>
-                        <div class="e-signature-meta">{{.Signature.SignedAt}}</div>
-                    </div>
-                </div>
-                {{end}}
-                <div class="signature-line"></div>
-                <div class="signature-text">Dr(a). {{.DoctorName}}</div>
-                {{if .DoctorSpecialty}}<div class="signature-detail">{{.DoctorSpecialty}}</div>{{end}}
-                {{if or .DoctorIDNumber .DoctorRegistry}}<div class="signature-detail">{{with .DoctorIDNumber}}Cédula: {{.}}{{end}}{{if and .DoctorIDNumber .DoctorRegistry}} · {{end}}{{with .DoctorRegistry}}Reg. prof.: {{.}}{{end}}</div>{{end}}
-            </div>
-
-            <div class="footer">
-                <div class="footer-right">
-                    {{if .DoctorPhone}}<span class="title">Teléfono:</span> {{.DoctorPhone}}{{end}}
-                </div>
             </div>
         </div>
 
@@ -372,7 +380,11 @@
                 <div class="section-title">Indicaciones</div>
                 <div class="content">{{.Indications}}</div>
             </div>
+        </div>
+        </div>
 
+        <div class="signatures">
+        <div class="column column-left">
             <div class="signature-section row-padding">
                 {{if .Signature}}
                 <div class="e-signature">
@@ -388,15 +400,32 @@
                 <div class="signature-text">Dr(a). {{.DoctorName}}</div>
                 {{if .DoctorSpecialty}}<div class="signature-detail">{{.DoctorSpecialty}}</div>{{end}}
                 {{if or .DoctorIDNumber .DoctorRegistry}}<div class="signature-detail">{{with .DoctorIDNumber}}Cédula: {{.}}{{end}}{{if and .DoctorIDNumber .DoctorRegistry}} · {{end}}{{with .DoctorRegistry}}Reg. prof.: {{.}}{{end}}</div>{{end}}
-            </div>
-
-            <div class="footer">
-                <div class="footer-right">
-                    {{if .DoctorPhone}}<span class="title">Teléfono:</span> {{.DoctorPhone}}{{end}}
-                </div>
+                {{with .DoctorPhone}}<div class="signature-detail">Teléfono: {{.}}</div>{{end}}
             </div>
         </div>
+        <div class="column">
+            <div class="signature-section row-padding">
+                {{if .Signature}}
+                <div class="e-signature">
+                    <img class="e-signature-qr" src="{{.Signature.QR}}" alt="">
+                    <div>
+                        <div class="e-signature-label">Firmado electrónicamente por:</div>
+                        <div class="e-signature-name">{{.Signature.Name}}</div>
+                        <div class="e-signature-meta">{{.Signature.SignedAt}}</div>
+                    </div>
+                </div>
+                {{end}}
+                <div class="signature-line"></div>
+                <div class="signature-text">Dr(a). {{.DoctorName}}</div>
+                {{if .DoctorSpecialty}}<div class="signature-detail">{{.DoctorSpecialty}}</div>{{end}}
+                {{if or .DoctorIDNumber .DoctorRegistry}}<div class="signature-detail">{{with .DoctorIDNumber}}Cédula: {{.}}{{end}}{{if and .DoctorIDNumber .DoctorRegistry}} · {{end}}{{with .DoctorRegistry}}Reg. prof.: {{.}}{{end}}</div>{{end}}
+                {{with .DoctorPhone}}<div class="signature-detail">Teléfono: {{.}}</div>{{end}}
+            </div>
+        </div>
+        </div>
     </div>
+    </td></tr></tbody>
+    </table>
 </body>
 
 </html>
