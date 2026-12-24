@@ -57,7 +57,7 @@ export function SriTestBadge({ className }: { className?: string }) {
 	const { textGet } = useText();
 	return (
 		<Badge
-			className={cn("bg-amber-500 text-white hover:bg-amber-600", className)}
+			className={cn("bg-warning/10 text-warning", className)}
 			title={textGet("billing.readiness.environment.test.desc")}
 		>
 			<FlaskConical />

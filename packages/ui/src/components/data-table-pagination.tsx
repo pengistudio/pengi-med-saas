@@ -27,14 +27,14 @@ export function DataTablePagination<TData extends RowData>({
 }: DataTablePaginationProps<TData>) {
 	const { textGet } = useUiText();
 	return (
-		<div className="flex items-center justify-between px-2">
-			<div className="flex-1 text-sm text-muted-foreground">
+		<div className="flex flex-wrap items-center justify-between gap-y-2 px-2">
+			<div className="flex-auto text-sm text-muted-foreground">
 				{table.getFilteredSelectedRowModel().rows.length}
 				{textGet("table.pagination.of")}
 				{table.getFilteredRowModel().rows.length}
 				{textGet("table.pagination.rows_selected")}
 			</div>
-			<div className="flex items-center space-x-6 lg:space-x-8">
+			<div className="flex flex-wrap items-center gap-x-6 gap-y-2 lg:gap-x-8">
 				{!serverSide && (
 					<div className="flex items-center space-x-2">
 						<p className="text-sm font-medium">

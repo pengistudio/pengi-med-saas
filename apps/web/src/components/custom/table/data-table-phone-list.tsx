@@ -113,7 +113,7 @@ export function DataTablePhoneList<TData extends RowData>({
 								key={row.id}
 								data-state={row.getIsSelected() ? "selected" : undefined}
 								className={cn(
-									"flex gap-3 px-3 py-3 data-[state=selected]:bg-muted",
+									"flex flex-wrap gap-3 px-3 py-3 data-[state=selected]:bg-muted",
 									"animate-in fade-in-0 slide-in-from-bottom-1 duration-(--motion-base) ease-out-soft [animation-fill-mode:backwards]",
 									rowClassName?.(row),
 								)}
@@ -124,7 +124,7 @@ export function DataTablePhoneList<TData extends RowData>({
 										{renderAll(slots.select)}
 									</div>
 								)}
-								<div className="min-w-0 flex-1 space-y-1">
+								<div className="min-w-0 flex-[1_1_11rem] space-y-1">
 									<div className="flex items-start justify-between gap-3">
 										<div className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm font-medium">
 											{renderAll(slots.title)}
@@ -136,7 +136,7 @@ export function DataTablePhoneList<TData extends RowData>({
 										)}
 									</div>
 									{(slots.subtitle || slots.status) && (
-										<div className="flex items-center justify-between gap-3 text-sm text-muted-foreground">
+										<div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm text-muted-foreground">
 											<div className="flex min-w-0 flex-wrap items-center gap-x-2">
 												{renderAll(slots.subtitle)}
 											</div>
@@ -166,7 +166,7 @@ export function DataTablePhoneList<TData extends RowData>({
 									)}
 								</div>
 								{slots.actions && (
-									<div className="-my-1 -mr-1 flex shrink-0 items-start">
+									<div className="-my-1 -mr-1 ml-auto flex max-w-full items-start [&_div]:flex-wrap [&_div]:justify-end">
 										{renderAll(slots.actions)}
 									</div>
 								)}

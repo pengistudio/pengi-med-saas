@@ -9,72 +9,81 @@
 @custom-variant dark (&:is(.dark *));
 
 :root {
-	--background: oklch(1 0 0);
-	--foreground: oklch(0.141 0.005 285.823);
-	--card: oklch(1 0 0);
-	--card-foreground: oklch(0.141 0.005 285.823);
-	--popover: oklch(1 0 0);
-	--popover-foreground: oklch(0.141 0.005 285.823);
-	--primary: oklch(59.929% 0.0998 185.282);
-	--primary-foreground: oklch(0.98 0.01 181);
-	--secondary: oklch(0.967 0.001 286.375);
-	--secondary-foreground: oklch(0.21 0.006 285.885);
-	--muted: oklch(0.967 0.001 286.375);
-	--muted-foreground: oklch(0.552 0.016 285.938);
-	--accent: oklch(0.967 0.001 286.375);
-	--accent-foreground: oklch(0.21 0.006 285.885);
-	--destructive: oklch(0.577 0.245 27.325);
-	--border: oklch(0.92 0.004 286.32);
-	--input: oklch(0.92 0.004 286.32);
-	--ring: oklch(0.705 0.015 286.067);
-	--chart-1: oklch(0.85 0.13 181);
-	--chart-2: oklch(0.78 0.13 182);
-	--chart-3: oklch(0.7 0.12 183);
-	--chart-4: oklch(0.6 0.1 185);
-	--chart-5: oklch(0.51 0.09 186);
+	/* the logo and the ring around a person, nothing else */
+	--plumaje: #1b9388;
+	--background: #fcfefd;
+	--foreground: #0f3f3c;
+	--card: #ffffff;
+	--card-foreground: #0f3f3c;
+	--popover: #ffffff;
+	--popover-foreground: #0f3f3c;
+	--primary: #006e65;
+	--primary-foreground: #fcfefd;
+	--secondary: #e6f1ef;
+	--secondary-foreground: #0f3f3c;
+	--muted: #e6f1ef;
+	--muted-foreground: #4c6462;
+	--accent: #e6f1ef;
+	--accent-foreground: #0f3f3c;
+	--destructive: #b3261e;
+	--success: #146c43;
+	--warning: #8a5300;
+	--info: #1f5e8c;
+	--border: #c9dcd9;
+	--input: #6b8784;
+	--ring: #006e65;
+	--chart-1: #4ba393;
+	--chart-2: #0e8a86;
+	--chart-3: #0b6f73;
+	--chart-4: #11535c;
+	--chart-5: #0c3540;
 	--radius: 0.625rem;
-	--sidebar: oklch(0.985 0 0);
-	--sidebar-foreground: oklch(0.141 0.005 285.823);
-	--sidebar-primary: oklch(0.6 0.1 185);
-	--sidebar-primary-foreground: oklch(0.98 0.01 181);
-	--sidebar-accent: oklch(0.967 0.001 286.375);
-	--sidebar-accent-foreground: oklch(0.21 0.006 285.885);
-	--sidebar-border: oklch(0.92 0.004 286.32);
-	--sidebar-ring: oklch(0.705 0.015 286.067);
+	--sidebar: #fcfefd;
+	--sidebar-foreground: #0f3f3c;
+	--sidebar-primary: #006e65;
+	--sidebar-primary-foreground: #fcfefd;
+	--sidebar-accent: #e6f1ef;
+	--sidebar-accent-foreground: #0f3f3c;
+	--sidebar-border: #c9dcd9;
+	--sidebar-ring: #006e65;
 }
 
 .dark {
-	--background: oklch(0.141 0.005 285.823);
-	--foreground: oklch(0.985 0 0);
-	--card: oklch(0.21 0.006 285.885);
-	--card-foreground: oklch(0.985 0 0);
-	--popover: oklch(0.21 0.006 285.885);
-	--popover-foreground: oklch(0.985 0 0);
-	--primary: oklch(0.7 0.12 183);
-	--primary-foreground: oklch(0.28 0.04 193);
-	--secondary: oklch(0.274 0.006 286.033);
-	--secondary-foreground: oklch(0.985 0 0);
-	--muted: oklch(0.274 0.006 286.033);
-	--muted-foreground: oklch(0.705 0.015 286.067);
-	--accent: oklch(0.274 0.006 286.033);
-	--accent-foreground: oklch(0.985 0 0);
-	--destructive: oklch(0.704 0.191 22.216);
-	--border: oklch(1 0 0 / 10%);
-	--input: oklch(1 0 0 / 15%);
-	--ring: oklch(0.552 0.016 285.938);
-	--chart-1: oklch(0.85 0.13 181);
-	--chart-2: oklch(0.78 0.13 182);
-	--chart-3: oklch(0.7 0.12 183);
-	--chart-4: oklch(0.6 0.1 185);
-	--chart-5: oklch(0.51 0.09 186);
-	--sidebar: oklch(0.21 0.006 285.885);
-	--sidebar-foreground: oklch(0.985 0 0);
-	--sidebar-primary: oklch(0.78 0.13 182);
-	--sidebar-primary-foreground: oklch(0.28 0.04 193);
-	--sidebar-accent: oklch(0.274 0.006 286.033);
-	--sidebar-accent-foreground: oklch(0.985 0 0);
-	--sidebar-border: oklch(1 0 0 / 10%);
-	--sidebar-ring: oklch(0.552 0.016 285.938);
+	--plumaje: #1b9388;
+	--background: #0b2523;
+	--foreground: #e6f1ef;
+	--card: #12322f;
+	--card-foreground: #e6f1ef;
+	--popover: #173b38;
+	--popover-foreground: #e6f1ef;
+	--primary: #5cc4b8;
+	--primary-foreground: #0b2523;
+	--secondary: #1b433f;
+	--secondary-foreground: #e6f1ef;
+	--muted: #1b433f;
+	--muted-foreground: #abc4c0;
+	--accent: #1b433f;
+	--accent-foreground: #e6f1ef;
+	--destructive: #ffaaa0;
+	--success: #6fcf9c;
+	--warning: #f0b65a;
+	--info: #8cc1e8;
+	--border: #2b534f;
+	--input: #628884;
+	--ring: #5cc4b8;
+	--chart-1: #d0f5e8;
+	--chart-2: #93dccb;
+	--chart-3: #5cbfb6;
+	--chart-4: #3a9ea3;
+	--chart-5: #2f8391;
+	--sidebar: #12322f;
+	--sidebar-foreground: #e6f1ef;
+	--sidebar-primary: #5cc4b8;
+	--sidebar-primary-foreground: #0b2523;
+	--sidebar-accent: #1b433f;
+	--sidebar-accent-foreground: #e6f1ef;
+	--sidebar-border: #2b534f;
+	--sidebar-ring: #5cc4b8;
 }
 
 @theme inline {
@@ -96,6 +105,10 @@
 	--color-input: var(--input);
 	--color-border: var(--border);
 	--color-destructive: var(--destructive);
+	--color-plumaje: var(--plumaje);
+	--color-success: var(--success);
+	--color-warning: var(--warning);
+	--color-info: var(--info);
 	--color-accent-foreground: var(--accent-foreground);
 	--color-accent: var(--accent);
 	--color-muted-foreground: var(--muted-foreground);
@@ -143,5 +156,174 @@
 		padding-bottom: env(safe-area-inset-bottom);
 		padding-left: env(safe-area-inset-left);
 		padding-right: env(safe-area-inset-right);
+	}
+}
+
+/* illustration.css derives the drawings from --primary: keep them in Plumaje
+   while the interface uses Mar. */
+.illustration {
+	--primary: oklch(59.929% 0.0998 185.282);
+}
+.dark .illustration {
+	--primary: oklch(0.7 0.12 183);
+}
+
+/* Control sizes, bigger than the ones in @pengi/ui (shared with backoffice and
+   portal). Buttons are matched by their `group/button` class because a trigger
+   rendered as a Button replaces its data-slot, and by the size class left after
+   tailwind-merge, so a bigger local size (h-11) is never matched. They are
+   minimums: nothing here shrinks a control. */
+@layer components {
+	.group\/button:where(.h-8, .h-9, .size-8, .size-9),
+	[data-slot="input"],
+	[data-slot="input-group"],
+	[data-slot="combobox-chips"],
+	[data-slot="select-trigger"][data-size="default"],
+	:is([data-slot="toggle"], [data-slot="toggle-group-item"]):is(.h-8, .h-9) {
+		min-height: 2.5rem;
+	}
+	.group\/button:where(.size-8, .size-9, .h-8.w-8, .h-9.w-9) {
+		min-width: 2.5rem;
+	}
+	.group\/button:where(.h-7, .size-7),
+	/* size="sm" with a local h-8 */
+	.group\/button.h-8.text-\[0\.8rem\],
+	[data-slot="select-trigger"][data-size="sm"],
+	:is([data-slot="toggle"], [data-slot="toggle-group-item"]).h-7 {
+		min-height: 2rem;
+	}
+	.group\/button:where(.size-7, .h-7.w-7) {
+		min-width: 2rem;
+	}
+	/* fills the group inside its 1px borders */
+	input[data-slot="input-group-control"] {
+		min-height: calc(2.5rem - 2px);
+	}
+	/* sits in the calendar's fixed-height caption */
+	[data-slot="calendar"] [data-slot="select-trigger"] {
+		min-height: 0;
+	}
+}
+
+@layer utilities {
+	.group\/button.font-medium {
+		font-weight: 600;
+	}
+	/* @pengi/ui tints it 20% (30% on hover) in dark: too light under its text. */
+	.dark .group\/button.dark\:bg-destructive\/20 {
+		background-color: color-mix(in oklab, var(--destructive) 10%, transparent);
+	}
+	.dark .group\/button.dark\:bg-destructive\/20:hover {
+		background-color: color-mix(in oklab, var(--destructive) 20%, transparent);
+	}
+}
+
+/* Fingers: targets of 48px. Controls grow; the ones that can't (inside a field,
+   on a corner, checkboxes) keep their size and get a transparent ::after. */
+@media (pointer: coarse) {
+	@layer components {
+		.group\/button:not(.h-6, .size-6, .size-auto, .absolute),
+		[data-slot="input"],
+		[data-slot="input-group"],
+		[data-slot="combobox-chips"],
+		[data-slot="select-trigger"]:is([data-size="default"], [data-size="sm"]),
+		:is([data-slot="toggle"], [data-slot="toggle-group-item"]):is(
+				.h-7,
+				.h-8,
+				.h-9
+			),
+		[data-slot="tabs-list"][data-orientation="horizontal"],
+		[data-slot="otp-input"] > input {
+			min-height: 3rem;
+		}
+		.group\/button:not(.h-6, .size-6, .size-auto, .absolute) {
+			min-width: 3rem;
+		}
+		input[data-slot="input-group-control"] {
+			min-height: calc(3rem - 2px);
+		}
+		[data-slot="input-group"] .group\/button {
+			min-width: 0;
+			min-height: 0;
+		}
+
+		.group\/button:is(.h-6, .size-6),
+		[data-slot="input-group"] .group\/button {
+			position: relative;
+		}
+		.group\/button:is(.h-6, .size-6, .absolute)::after,
+		[data-slot="input-group"] .group\/button::after,
+		[data-slot="tabs-trigger"]::after {
+			content: "";
+			position: absolute;
+			inset: min(0px, calc((100% - 3rem) / 2));
+		}
+		/* tabs touch each other: only taller */
+		[data-slot="tabs-trigger"]::after {
+			inset-inline: 0;
+		}
+		/* A chip's target covers its own text, not the next chip. */
+		[data-slot="combobox-chips"] {
+			row-gap: 0.5rem;
+		}
+		[data-slot="combobox-chip"] {
+			min-height: 2.5rem;
+		}
+		[data-slot="combobox-chip"] .group\/button::after {
+			inset-inline: auto 0;
+			width: 3rem;
+		}
+
+		/* Room for the targets of checkboxes, radios and switches, so two rows never overlap. */
+		:not(span):has(
+				> :is(
+						[data-slot="checkbox"],
+						[data-slot="radio-group-item"],
+						[data-slot="switch"]
+					)
+			),
+		[data-slot="radio-group"] {
+			min-height: 3rem;
+		}
+		/* aligned to the top of its text, right under the previous field */
+		[data-slot="field"]:has(> [data-slot="checkbox"]):has(
+				> [data-slot="field-content"]
+			) {
+			padding-top: 0.5rem;
+		}
+	}
+
+	@layer utilities {
+		.group\/button.min-h-8 {
+			min-height: 3rem;
+		}
+		:is([data-slot="table-cell"], [data-slot="table-head"]):has(
+				> :is([data-slot="checkbox"], [data-slot="switch"])
+			) {
+			height: 3rem;
+		}
+		:is([data-slot="toggle"], [data-slot="toggle-group-item"]) {
+			min-width: 3rem;
+		}
+		:is(
+				[data-slot="checkbox"],
+				[data-slot="radio-group-item"],
+				[data-slot="switch"]
+			)::after {
+			inset: calc((100% - 3rem) / 2);
+		}
+		/* Days touch each other, so the cells grow, as far as the screen allows. */
+		[data-slot="calendar"] {
+			--cell-size: min(3rem, calc((100vw - 2rem) / 7));
+		}
+		[data-slot="calendar"] .rdp-week {
+			margin-top: 0;
+		}
+		.group\/button:is(.text-sm, .text-\[0\.8rem\]),
+		[data-slot="select-trigger"].text-sm,
+		[data-slot="combobox-chips"].text-sm,
+		:is(input, textarea).text-base {
+			font-size: 1rem;
+		}
 	}
 }

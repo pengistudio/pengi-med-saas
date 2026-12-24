@@ -28,13 +28,13 @@ export function InvoiceStatusBadge({
 	switch (status) {
 		case "pending":
 			return (
-				<Badge className="bg-amber-500 hover:bg-amber-600 text-white">
+				<Badge className="bg-warning/10 text-warning">
 					<Text uuid="billing.status.pending" />
 				</Badge>
 			);
 		case "processing":
 			return (
-				<Badge className="bg-slate-500 hover:bg-slate-600 text-white">
+				<Badge className="bg-muted text-muted-foreground">
 					<Loader2 className="animate-spin" />
 					<Text uuid="billing.status.processing" />
 				</Badge>
@@ -45,7 +45,7 @@ export function InvoiceStatusBadge({
 			if (errorCode)
 				return (
 					<RetryableStatusBadge
-						badgeClassName="cursor-pointer bg-blue-500 hover:bg-blue-600 text-white"
+						badgeClassName="cursor-pointer bg-info/10 text-info hover:bg-info/20"
 						statusKey="billing.status.validated"
 						detailTitleKey="billing.status.validated.detail.title"
 						detailUnknownKey="billing.status.validated.detail.title"
@@ -55,26 +55,26 @@ export function InvoiceStatusBadge({
 					/>
 				);
 			return (
-				<Badge className="bg-blue-500 hover:bg-blue-600 text-white">
+				<Badge className="bg-info/10 text-info">
 					<Text uuid="billing.status.validated" />
 				</Badge>
 			);
 		case "signed":
 			return (
-				<Badge className="bg-blue-500 hover:bg-blue-600 text-white">
+				<Badge className="bg-info/10 text-info">
 					<Text uuid={`billing.status.${status}`} />
 				</Badge>
 			);
 		case "authorized":
 			return (
-				<Badge className="bg-emerald-500 hover:bg-emerald-600 text-white">
+				<Badge className="bg-success/10 text-success">
 					<Text uuid="billing.status.authorized" />
 				</Badge>
 			);
 		case "failed":
 			return (
 				<RetryableStatusBadge
-					badgeClassName="cursor-pointer"
+					badgeClassName="cursor-pointer dark:bg-destructive/10"
 					badgeVariant="destructive"
 					statusKey="billing.status.failed"
 					detailTitleKey="billing.status.failed.detail.title"
@@ -87,7 +87,7 @@ export function InvoiceStatusBadge({
 		case "connection_error":
 			return (
 				<RetryableStatusBadge
-					badgeClassName="cursor-pointer bg-amber-500 hover:bg-amber-600 text-white"
+					badgeClassName="cursor-pointer bg-warning/10 text-warning hover:bg-warning/20"
 					statusKey="billing.status.connection_error"
 					detailTitleKey="billing.status.connection_error.detail.title"
 					detailUnknownKey="billing.status.connection_error.detail.unknown"
@@ -100,7 +100,7 @@ export function InvoiceStatusBadge({
 		case "rejected":
 			return (
 				<RetryableStatusBadge
-					badgeClassName="cursor-pointer"
+					badgeClassName="cursor-pointer dark:bg-destructive/10"
 					badgeVariant="destructive"
 					statusKey="billing.status.rejected"
 					detailTitleKey="billing.status.rejected.detail.title"
