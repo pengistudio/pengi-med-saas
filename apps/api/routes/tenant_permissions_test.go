@@ -140,6 +140,26 @@ func TestTenantRoutes_LogoNotGatedOnPlan(t *testing.T) {
 	}
 }
 
+// The letterhead's contact data has the logo's gate: MANAGE_CLINIC_BRANDING,
+// on any plan, to read and to write.
+func TestTenantRoutes_ContactNeedsManageClinicBranding(t *testing.T) {
+	const body = `{"office_address":"","city":"Quito","contact_phone":"","contact_email":""}`
+	for _, roleName := range []string{role_data.RoleRecepcionista, role_data.RoleDoctor, role_data.RoleContador} {
+		router := tenantSettingsRouter(t, role_data.RolePermissionMatrix[roleName])
+		for _, method := range []string{http.MethodGet, http.MethodPut} {
+			if w := serve(router, method, "/tenants/contact", body); w.Code != http.StatusForbidden {
+				t.Errorf("%s %s /tenants/contact = %d, want 403: %s", roleName, method, w.Code, w.Body.String())
+			}
+		}
+	}
+	router := tenantSettingsRouter(t, []string{"MANAGE_CLINIC_BRANDING"})
+	for _, method := range []string{http.MethodPut, http.MethodGet} {
+		if w := serve(router, method, "/tenants/contact", body); w.Code != http.StatusOK {
+			t.Errorf("%s /tenants/contact = %d, want 200: %s", method, w.Code, w.Body.String())
+		}
+	}
+}
+
 // Only the SRI routes load the plan: without an active subscription they are
 // rejected, while the clinic's settings keep working.
 func TestTenantRoutes_ExpiredSubscriptionBlocksOnlySri(t *testing.T) {

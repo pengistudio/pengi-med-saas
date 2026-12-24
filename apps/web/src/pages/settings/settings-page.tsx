@@ -28,6 +28,7 @@ import usePermission from "@/hooks/use-permission";
 import useTenantSettings from "@/hooks/use-tenant-settings";
 import { PERMISSIONS } from "@/lib/constants";
 import { cn } from "@/lib/utils";
+import { ClinicContactForm } from "@/sections/settings/clinic-contact-form";
 import { DocumentTemplatesSettings } from "@/sections/settings/document-templates-settings";
 import { KanbanSettings } from "@/sections/settings/kanban-settings";
 import { LogoUploadForm } from "@/sections/settings/logo-upload-form";
@@ -209,6 +210,15 @@ const SettingsPage = () => {
 					description={<Text uuid="settings.logo.description" />}
 				>
 					<LogoUploadForm />
+				</SettingsSection>
+			)}
+
+			{canManageLogo && (
+				<SettingsSection
+					title={<Text uuid="settings.contact.title" />}
+					description={<Text uuid="settings.contact.description" />}
+				>
+					<ClinicContactForm />
 				</SettingsSection>
 			)}
 

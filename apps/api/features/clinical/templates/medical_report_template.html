@@ -25,26 +25,46 @@
             background: #fff;
         }
 
-        .header {
+        .letterhead {
             display: flex;
-            justify-content: space-between;
-            align-items: baseline;
+            align-items: center;
+            gap: 14px;
             border-bottom: 1px solid #000;
             padding-bottom: 8px;
             margin-bottom: 18px;
+            font-family: Arial, Helvetica, sans-serif;
+            line-height: 1.35;
+            color: #000;
         }
 
-        .header-title {
-            font-size: 15pt;
+        .letterhead-logo {
+            flex: none;
+            max-width: 150px;
+            max-height: 64px;
+        }
+
+        .letterhead-clinic {
+            flex: 1;
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+
+        .letterhead-name {
+            font-size: 13pt;
             font-weight: bold;
-            letter-spacing: 1px;
-            color: #000;
             text-transform: uppercase;
         }
 
-        .header-date {
-            font-size: 10pt;
-            color: #444;
+        .letterhead-line {
+            font-size: 8.5pt;
+        }
+
+        .letterhead-document {
+            flex: none;
+            max-width: 34%;
+            font-size: 9pt;
+            text-align: right;
+            overflow-wrap: anywhere;
         }
 
         .field-label {
@@ -199,6 +219,10 @@
             font-weight: bold;
         }
 
+        .signature-detail {
+            font-size: 8pt;
+        }
+
         .signature-caption {
             font-size: 8pt;
             color: #444;
@@ -224,9 +248,17 @@
 </head>
 
 <body>
-    <div class="header">
-        <div class="header-title">{{.TradeName}}</div>
-        <div class="header-date">Fecha de creación: {{.Date}}</div>
+    <div class="letterhead">
+        {{if .Letterhead.Logo}}<img class="letterhead-logo" src="{{.Letterhead.Logo}}" alt="">{{end}}
+        <div class="letterhead-clinic">
+            <div class="letterhead-name">{{.TradeName}}</div>
+            {{with .Letterhead.AddressLine}}<div class="letterhead-line">{{.}}</div>{{end}}
+            {{if or .Letterhead.Phone .Letterhead.Email}}<div class="letterhead-line">{{with .Letterhead.Phone}}Tel.: {{.}}{{end}}{{if and .Letterhead.Phone .Letterhead.Email}} · {{end}}{{.Letterhead.Email}}</div>{{end}}
+        </div>
+        <div class="letterhead-document">
+            <div>Fecha de creación:</div>
+            <div><strong>{{.Date}}</strong></div>
+        </div>
     </div>
 
     <div class="section-title">Datos del paciente</div>
@@ -344,7 +376,8 @@
         {{else}}<div class="signature-box"></div>{{end}}
         <div class="signature-line"></div>
         <div class="signature-text">Dr(a). {{.DoctorName}}</div>
-        {{if .DoctorRegistry}}<div class="signature-registry" style="font-size: 8pt;">Reg. prof.: {{.DoctorRegistry}}</div>{{end}}
+        {{if .DoctorSpecialty}}<div class="signature-detail">{{.DoctorSpecialty}}</div>{{end}}
+        {{if or .DoctorIDNumber .DoctorRegistry}}<div class="signature-detail">{{with .DoctorIDNumber}}Cédula: {{.}}{{end}}{{if and .DoctorIDNumber .DoctorRegistry}} · {{end}}{{with .DoctorRegistry}}Reg. prof.: {{.}}{{end}}</div>{{end}}
         <div class="signature-caption">Firma y sello</div>
     </div>
 

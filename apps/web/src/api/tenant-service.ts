@@ -95,3 +95,30 @@ export const updateSriInfo = async (payload: UpdateSriInfoPayload) => {
 		notifyError: true,
 	});
 };
+
+/** Contact data printed on the medical documents ("" = not set). */
+export type ClinicContact = {
+	office_address: string;
+	city: string;
+	contact_phone: string;
+	contact_email: string;
+	/** SRI address, printed while office_address is empty. Read-only here. */
+	registered_address: string;
+};
+
+/** Every key is required by the API; "" clears it. */
+export type UpdateClinicContactPayload = Omit<
+	ClinicContact,
+	"registered_address"
+>;
+
+export const getClinicContact = async () =>
+	tenantService.get<ClinicContact>("/tenants/contact", { notifyError: true });
+
+export const updateClinicContact = async (
+	payload: UpdateClinicContactPayload,
+) =>
+	tenantService.put<ClinicContact>("/tenants/contact", payload, {
+		notifySuccess: true,
+		notifyError: true,
+	});

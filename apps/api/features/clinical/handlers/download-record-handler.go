@@ -25,10 +25,8 @@ import (
 	"pengi-med-saas/core/tenantfiles"
 	clinical_models "pengi-med-saas/features/clinical/models"
 	clinical_templates "pengi-med-saas/features/clinical/templates"
-	company_models "pengi-med-saas/features/companies/models"
 	doctor_services "pengi-med-saas/features/doctors/services"
 	signature_services "pengi-med-saas/features/signatures/services"
-	tenant_models "pengi-med-saas/features/tenants/models"
 	auth_middleware "pengi-med-saas/features/users/middleware"
 )
 
@@ -83,7 +81,7 @@ func (h *DownloadRecordHandler) DownloadPrescription(c *gin.Context) {
 
 	// 3. Generate PDF
 	pdfBytes, err := storedOrRendered(c, h.files, record.Prescription.DocumentSignature, func() ([]byte, error) {
-		return generatePrescriptionPDF(h.db, h.renderer, c, &record, &patient, nil)
+		return h.generatePrescriptionPDF(c, &record, &patient, nil)
 	})
 	if err != nil {
 		envelope.Write(c, envelope.ErrorResponse(http.StatusInternalServerError, "error.internal", core_errors.ErrClinicalReportGenerateError))
@@ -101,17 +99,13 @@ func (h *DownloadRecordHandler) DownloadPrescription(c *gin.Context) {
 	c.Data(http.StatusOK, "application/pdf", pdfBytes)
 }
 
-func generatePrescriptionPDF(db *gorm.DB, renderer *pdfrender.Renderer, c *gin.Context, record *clinical_models.MedicalRecord, patient *clinical_models.Patient, stamp *pdfsign.Stamp) ([]byte, error) {
-	// Attempt to find company information (for header & footer)
-	var company company_models.Company
-	tenantdb.For(c, db).First(&company)
-
-	tradeName := "Consultorio Médico"
-	if company.TradeName != "" {
-		tradeName = company.TradeName
+func (h *DownloadRecordHandler) generatePrescriptionPDF(c *gin.Context, record *clinical_models.MedicalRecord, patient *clinical_models.Patient, stamp *pdfsign.Stamp) ([]byte, error) {
+	letterhead, err := documentLetterhead(tenantdb.For(c, h.db), h.files, h.logger, tenantdb.TenantID(c))
+	if err != nil {
+		return nil, err
 	}
 
-	doctorName, doctorRegistry := documentDoctor(tenantdb.For(c, db), patient, prescriptionDoctorID(record), record.DoctorID)
+	doctor := documentDoctor(tenantdb.For(c, h.db), patient, prescriptionDoctorID(record), record.DoctorID)
 
 	fullName := "No especificado"
 	if patient.FullName != nil && *patient.FullName != "" {
@@ -129,16 +123,6 @@ func generatePrescriptionPDF(db *gorm.DB, renderer *pdfrender.Renderer, c *gin.C
 		diagnosis = "___________________________"
 	}
 
-	// The office contact data; the template hides what is empty.
-	var tenant tenant_models.Tenant
-	if err := db.Select("id", "address").Limit(1).Find(&tenant, tenantdb.TenantID(c)).Error; err != nil {
-		return nil, err
-	}
-	doctorPhone := ""
-	if d := doctor_services.First(tenantdb.For(c, db), prescriptionDoctorID(record), record.DoctorID, patient.DoctorID); d != nil {
-		doctorPhone = strings.TrimSpace(d.Phone)
-	}
-
 	// Calculate age
 	age := calculateAge(patient.BirthDate)
 	if patient.BirthDate.IsZero() {
@@ -146,8 +130,11 @@ func generatePrescriptionPDF(db *gorm.DB, renderer *pdfrender.Renderer, c *gin.C
 	}
 
 	data := clinical_templates.PrescriptionData{
-		DoctorName:          doctorName,
-		DoctorRegistry:      doctorRegistry,
+		Letterhead:          letterhead,
+		DoctorName:          doctor.Name,
+		DoctorRegistry:      doctor.Registry,
+		DoctorSpecialty:     doctor.Specialty,
+		DoctorIDNumber:      doctor.IDNumber,
 		Date:                record.Date.Format("02/01/2006"),
 		PatientName:         fullName,
 		PatientDocument:     patient.Document,
@@ -157,13 +144,13 @@ func generatePrescriptionPDF(db *gorm.DB, renderer *pdfrender.Renderer, c *gin.C
 		PrescriptionContent: record.Prescription.Content,
 		Indications:         prescriptionIndications(record.Prescription),
 		Phone:               patient.Phone,
-		DoctorPhone:         doctorPhone,
-		TradeName:           tradeName,
-		Address:             strings.TrimSpace(tenant.Address),
+		DoctorPhone:         doctor.Phone,
+		TradeName:           letterhead.TradeName,
+		Address:             letterhead.Address,
 		Signature:           stamp,
 	}
 
-	return renderer.Render(tenantdb.TenantID(c), clinical_templates.Prescription, data)
+	return h.renderer.Render(tenantdb.TenantID(c), clinical_templates.Prescription, data)
 }
 
 // SignPrescription signs the record's prescription with the current user's certificate.
@@ -193,7 +180,7 @@ func (h *DownloadRecordHandler) SignPrescription(c *gin.Context) envelope.Respon
 
 	sig, err := signDocument(c, h.db, h.signer, h.files, &clinical_models.Prescription{}, "prescription", record.Prescription.ID, "Receta médica",
 		func(stamp *pdfsign.Stamp) ([]byte, error) {
-			return generatePrescriptionPDF(h.db, h.renderer, c, &record, &patient, stamp)
+			return h.generatePrescriptionPDF(c, &record, &patient, stamp)
 		})
 	if err != nil {
 		if errors.Is(err, errAlreadySigned) {
