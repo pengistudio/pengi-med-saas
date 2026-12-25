@@ -22,7 +22,7 @@ const formSchema = z.object({
 	user_name: z.string().min(2),
 	password: z
 		.string()
-		.regex(/^\S+$/, { message: "form.validation.no_spaces" })
+		.regex(/^\S*$/, { message: "form.validation.no_spaces" })
 		.refine((v) => !v || v.length >= 10, {
 			message: "auth.password.too_short",
 		})
