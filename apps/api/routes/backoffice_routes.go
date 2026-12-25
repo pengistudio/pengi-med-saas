@@ -20,6 +20,7 @@ func RegisterBackofficeRoutes(router *gin.RouterGroup, db *gorm.DB) {
 	// group all of them hang from.
 	router = router.Group("", backoffice_middleware.BackofficeAuditMiddleware(db, logger.Log))
 	backofficeAuth := backoffice_middleware.BackofficeAuthMiddleware(db)
+	numericIDs := backoffice_middleware.NumericIDs
 	backofficeUserHandler := backoffice_handlers.NewBackofficeUserHandler(db, logger.Log)
 	backofficeCompanyHandler := backoffice_handlers.NewBackofficeCompanyHandler(db, logger.Log)
 	backofficeFeatureHandler := backoffice_handlers.NewBackofficeFeatureHandler(db, logger.Log)
@@ -38,7 +39,7 @@ func RegisterBackofficeRoutes(router *gin.RouterGroup, db *gorm.DB) {
 		backofficeRoutes.GET("/audit-logs", backofficeAuth, envelope.Handle(backofficeAuditHandler.GetAuditLogs))
 	}
 
-	backofficeUserRoutes := router.Group("/backoffice/users", backofficeAuth)
+	backofficeUserRoutes := router.Group("/backoffice/users", backofficeAuth, numericIDs)
 	{
 		backofficeUserRoutes.GET("", envelope.Handle(backofficeUserHandler.GetUsers))
 		backofficeUserRoutes.GET("/:id", envelope.Handle(backofficeUserHandler.GetUserByID))
@@ -51,7 +52,7 @@ func RegisterBackofficeRoutes(router *gin.RouterGroup, db *gorm.DB) {
 	}
 
 	// The signed-in admin's own second factors.
-	backofficeMeRoutes := router.Group("/backoffice/me", backofficeAuth)
+	backofficeMeRoutes := router.Group("/backoffice/me", backofficeAuth, numericIDs)
 	{
 		backofficeMeRoutes.GET("/2fa", envelope.Handle(backofficeUserHandler.GetTwoFactorStatus))
 		backofficeMeRoutes.POST("/2fa/setup", envelope.Handle(backofficeUserHandler.SetupTwoFactor))
@@ -81,7 +82,7 @@ func RegisterBackofficeRoutes(router *gin.RouterGroup, db *gorm.DB) {
 		backofficeAuthRoutes.POST("/logout", envelope.Handle(backofficeUserHandler.Logout))
 	}
 
-	backofficeCompanyRoutes := router.Group("/backoffice/companies", backofficeAuth)
+	backofficeCompanyRoutes := router.Group("/backoffice/companies", backofficeAuth, numericIDs)
 	{
 		backofficeCompanyRoutes.GET("", envelope.Handle(backofficeCompanyHandler.GetCompanies))
 		backofficeCompanyRoutes.GET("/:id", envelope.Handle(backofficeCompanyHandler.GetCompanyByID))
@@ -100,7 +101,7 @@ func RegisterBackofficeRoutes(router *gin.RouterGroup, db *gorm.DB) {
 		backofficeCompanyRoutes.DELETE("/:id/users/:user_id", envelope.Handle(backofficeCompanyHandler.DeleteCompanyUser))
 	}
 
-	backofficeAnnouncementRoutes := router.Group("/backoffice/announcements", backofficeAuth)
+	backofficeAnnouncementRoutes := router.Group("/backoffice/announcements", backofficeAuth, numericIDs)
 	{
 		backofficeAnnouncementRoutes.GET("", envelope.Handle(backofficeAnnouncementHandler.GetAnnouncements))
 		backofficeAnnouncementRoutes.POST("", envelope.Handle(backofficeAnnouncementHandler.CreateAnnouncement))
@@ -109,14 +110,14 @@ func RegisterBackofficeRoutes(router *gin.RouterGroup, db *gorm.DB) {
 
 	// AI: model and prices per function, usage with tokens and cost.
 	backofficeAIHandler := ai_handlers.NewBackofficeAIHandler(db, logger.Log)
-	backofficeAIRoutes := router.Group("/backoffice/ai", backofficeAuth)
+	backofficeAIRoutes := router.Group("/backoffice/ai", backofficeAuth, numericIDs)
 	{
 		backofficeAIRoutes.GET("/settings", envelope.Handle(backofficeAIHandler.GetSettings))
 		backofficeAIRoutes.PUT("/settings", envelope.Handle(backofficeAIHandler.UpdateSettings))
 		backofficeAIRoutes.GET("/usage", envelope.Handle(backofficeAIHandler.GetUsage))
 	}
 
-	backofficeRoleRoutes := router.Group("/backoffice/roles", backofficeAuth)
+	backofficeRoleRoutes := router.Group("/backoffice/roles", backofficeAuth, numericIDs)
 	{
 		backofficeRoleRoutes.GET("", envelope.Handle(backofficeRoleHandler.GetRoles))
 		backofficeRoleRoutes.GET("/:id", envelope.Handle(backofficeRoleHandler.GetRoleByID))
@@ -125,7 +126,7 @@ func RegisterBackofficeRoutes(router *gin.RouterGroup, db *gorm.DB) {
 		backofficeRoleRoutes.DELETE("/:id", envelope.Handle(backofficeRoleHandler.DeleteRole))
 	}
 
-	backofficeFeatureRoutes := router.Group("/backoffice/features", backofficeAuth)
+	backofficeFeatureRoutes := router.Group("/backoffice/features", backofficeAuth, numericIDs)
 	{
 		backofficeFeatureRoutes.GET("", envelope.Handle(backofficeFeatureHandler.GetFeatures))
 		backofficeFeatureRoutes.GET("/:id", envelope.Handle(backofficeFeatureHandler.GetFeatureByID))
@@ -134,7 +135,7 @@ func RegisterBackofficeRoutes(router *gin.RouterGroup, db *gorm.DB) {
 		backofficeFeatureRoutes.DELETE("/:id", envelope.Handle(backofficeFeatureHandler.DeleteFeature))
 	}
 
-	backofficePlanRoutes := router.Group("/backoffice/plans", backofficeAuth)
+	backofficePlanRoutes := router.Group("/backoffice/plans", backofficeAuth, numericIDs)
 	{
 		backofficePlanRoutes.GET("", envelope.Handle(backofficePlanHandler.GetPlans))
 		backofficePlanRoutes.GET("/:id", envelope.Handle(backofficePlanHandler.GetPlanByID))
@@ -144,13 +145,13 @@ func RegisterBackofficeRoutes(router *gin.RouterGroup, db *gorm.DB) {
 	}
 
 	backofficePaymentHandler := backoffice_handlers.NewBackofficePaymentHandler(db, logger.Log)
-	backofficePaymentRoutes := router.Group("/backoffice/payments", backofficeAuth)
+	backofficePaymentRoutes := router.Group("/backoffice/payments", backofficeAuth, numericIDs)
 	{
 		backofficePaymentRoutes.POST("/generate", envelope.Handle(backofficePaymentHandler.GeneratePayments))
 		backofficePaymentRoutes.GET("", envelope.Handle(backofficePaymentHandler.GetPayments))
 	}
 
-	backofficeSubscriptionRoutes := router.Group("/backoffice/subscriptions", backofficeAuth)
+	backofficeSubscriptionRoutes := router.Group("/backoffice/subscriptions", backofficeAuth, numericIDs)
 	{
 		backofficeSubscriptionRoutes.GET("", envelope.Handle(backofficeSubscriptionHandler.GetSubscriptions))
 		backofficeSubscriptionRoutes.GET("/:id", envelope.Handle(backofficeSubscriptionHandler.GetSubscriptionByID))
