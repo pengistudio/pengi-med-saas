@@ -6,10 +6,8 @@ E2E tests para flujos críticos del usuario usando Playwright.
 
 ```
 e2e/
-├── auth.spec.ts              # Login, logout, error handling
-├── patients.spec.ts          # Create, search, list patients
+├── auth.spec.ts              # Login, error handling
 ├── invoices.spec.ts          # Create, view, manage invoices
-├── multi-tenant.spec.ts      # Tenant isolation verification
 └── fixtures.ts               # Shared test utilities
 ```
 
@@ -99,29 +97,16 @@ pnpm run test:e2e
 
 ## Tests Incluidos
 
-### 1. **auth.spec.ts** (3 tests)
+### 1. **auth.spec.ts** (2 tests)
 
 - ✅ Login con credenciales válidas
-- ✅ Logout functionality
 - ✅ Error con credenciales inválidas
 
-### 2. **patients.spec.ts** (3 tests)
-
-- ✅ Navegar a lista de pacientes
-- ✅ Crear nuevo paciente
-- ✅ Buscar pacientes
-
-### 3. **invoices.spec.ts** (3 tests)
+### 2. **invoices.spec.ts** (3 tests)
 
 - ✅ Navegar a lista de facturas
 - ✅ Ver facturas
 - ✅ Crear nueva factura
-
-### 4. **multi-tenant.spec.ts** (3 tests)
-
-- ✅ Verificar aislamiento de datos
-- ✅ Mostrar nombre del tenant
-- ✅ Mantener aislamiento al navegar
 
 ## Configuración (playwright.config.ts)
 

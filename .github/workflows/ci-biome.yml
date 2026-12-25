@@ -27,12 +27,19 @@ jobs:
         run: node scripts/check-env.mjs
 
   typecheck:
-    name: "TypeScript y tests (${{ matrix.package }})"
+    name: "TypeScript y tests (${{ matrix.name }})"
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      # web va en dos mitades porque sus tests marcaban la duración del CI;
+      # backoffice y portal van juntos porque son cortos y cada job extra repite
+      # la preparación y puede tardar en conseguir runner.
       matrix:
-        package: [web, backoffice, portal, "@pengi/shared"]
+        include:
+          - { name: "web 1/2", filter: "--filter web", args: "--shard=1/2" }
+          - { name: "web 2/2", filter: "--filter web", args: "--shard=2/2" }
+          - { name: "backoffice y portal", filter: "--filter backoffice --filter portal" }
+          - { name: "@pengi/shared", filter: "--filter @pengi/shared" }
     steps:
       - name: Descargar Código
         uses: actions/checkout@v7
@@ -49,10 +56,10 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: TypeScript check
-        run: pnpm --filter ${{ matrix.package }} typecheck
+        run: pnpm ${{ matrix.filter }} typecheck
 
       - name: Tests
-        run: pnpm --filter ${{ matrix.package }} test:run
+        run: pnpm --workspace-concurrency=1 ${{ matrix.filter }} test:run ${{ matrix.args }}
 
   backend-go:
     name: "Validar Código Backend (Go)"
@@ -63,6 +70,13 @@ jobs:
     steps:
       - name: Descargar Código
         uses: actions/checkout@v7
+
+      # xmllint validates the generated SRI XML against the official XSDs
+      # (features/billing/sri/services/xsd_contract_test.go). apt tarda entre 7 y
+      # 21 s, así que corre en segundo plano; se espera antes de las pruebas.
+      - name: Instalar xmllint (en segundo plano)
+        run: |
+          nohup sh -c 'sudo apt-get update && sudo apt-get install -y libxml2-utils' > "$RUNNER_TEMP/xmllint.log" 2>&1 &
 
       - name: Setup Go
         id: setup-go
@@ -90,10 +104,14 @@ jobs:
       - name: Análisis Estático (go vet)
         run: go vet ./...
 
-      # xmllint validates the generated SRI XML against the official XSDs
-      # (features/billing/sri/services/xsd_contract_test.go).
-      - name: Instalar xmllint
-        run: sudo apt-get update && sudo apt-get install -y libxml2-utils
+      - name: Esperar a xmllint
+        run: |
+          for _ in $(seq 90); do
+            xmllint --version >/dev/null 2>&1 && exit 0
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/xmllint.log"
+          exit 1
 
       - name: Ejecutar Pruebas
         run: go test ./...

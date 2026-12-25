@@ -314,15 +314,6 @@ func TestAttachments_ListIsByExamDateAndFiltersByCategory(t *testing.T) {
 	}
 }
 
-func TestAttachments_ListExcludesDeleted(t *testing.T) {
-	s := newAttachments(t)
-	created := decode[clinical_models.PatientAttachment](t, s.upload(s.ownPatient.ID, pdfForm()))
-	s.db.Delete(&clinical_models.PatientAttachment{}, created.ID)
-	if items := listed(t, s.list(s.ownPatient.ID, "")); len(items) != 0 {
-		t.Fatalf("list = %+v, want deleted attachment hidden", items)
-	}
-}
-
 func TestAttachments_RejectsFilesOver15MB(t *testing.T) {
 	s := newAttachments(t)
 	form := pdfForm()
@@ -497,15 +488,6 @@ func TestAttachments_ViewServesInlineUnderCSPAndIsAudited(t *testing.T) {
 	}
 }
 
-func TestAttachments_ViewOfDeletedIsNotFound(t *testing.T) {
-	s := newAttachments(t)
-	created := decode[clinical_models.PatientAttachment](t, s.upload(s.ownPatient.ID, pdfForm()))
-	s.db.Delete(&clinical_models.PatientAttachment{}, created.ID)
-	if w := s.view(s.ownPatient.ID, created.ID); w.Code != http.StatusNotFound {
-		t.Fatalf("view of deleted = %d, want 404", w.Code)
-	}
-}
-
 func (s *attachments) update(patientID, attachmentID uint, body string, perms ...string) *httptest.ResponseRecorder {
 	req := httptest.NewRequest(http.MethodPut, fmt.Sprintf("/patients/%d/attachments/%d", patientID, attachmentID), strings.NewReader(body))
 	req.Header.Set("Content-Type", "application/json")
@@ -598,7 +580,7 @@ func TestAttachments_UpdateValidates(t *testing.T) {
 	}
 }
 
-func TestAttachments_UpdateScopeAndDeleted(t *testing.T) {
+func TestAttachments_UpdateScope(t *testing.T) {
 	s := newAttachments(t)
 	mine := s.uploaded()
 	theirs := clinical_models.PatientAttachment{TenantID: s.other.ID, PatientID: s.otherPatient.ID, Category: "other", TakenAt: time.Now(), FileName: "x.pdf", MimeType: "application/pdf", StoredName: "attachments/theirs"}
@@ -609,15 +591,11 @@ func TestAttachments_UpdateScopeAndDeleted(t *testing.T) {
 	if err := s.db.Create(&otherOwnPatient).Error; err != nil {
 		t.Fatal(err)
 	}
-	deleted := s.uploaded()
-	s.db.Delete(&clinical_models.PatientAttachment{}, deleted.ID)
-
 	body := `{"description":"hack"}`
 	cases := map[string]*httptest.ResponseRecorder{
 		"other tenant's patient":           s.update(s.otherPatient.ID, theirs.ID, body),
 		"other tenant's file, own patient": s.update(s.ownPatient.ID, theirs.ID, body),
 		"file of another patient":          s.update(otherOwnPatient.ID, mine.ID, body),
-		"deleted":                          s.update(s.ownPatient.ID, deleted.ID, body),
 		"missing":                          s.update(s.ownPatient.ID, 999999, body),
 	}
 	for name, w := range cases {

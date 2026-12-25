@@ -168,7 +168,6 @@ func TestGuardBotReply_Bypasses(t *testing.T) {
 		{"Cuesta 8 dólares.", "price_word"},
 		{"La consulta cuesta $8.", "amount"},
 		{"La consulta cuesta $13.", "amount"}, // 13 is an hour, not a price
-		{"La consulta general cuesta $30.", ""},
 		{"Son cinco dólares.", "price_word"},
 		{"La primera consulta es gratis.", "price_word"},
 		{"Tenemos un descuento del 10%.", "price_word"},

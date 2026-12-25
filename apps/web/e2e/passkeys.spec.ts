@@ -391,12 +391,12 @@ test.describe("Passkeys", () => {
 		}
 	});
 
-	// The "your clinic requires two-step verification" banner/guard needs a user
-	// of the same clinic WITHOUT 2FA or passkey while the policy is on, and
+	// Not covered here: the "your clinic requires two-step verification"
+	// banner/guard needs a user of the same clinic WITHOUT 2FA or passkey while
+	// the policy is on, and
 	// turning the policy on needs the acting user to have one themselves
 	// (tenant.security.require_mfa.own_mfa_missing). The local DB has a single
 	// e2e user, so there is no second, unprotected user to be sent to the
 	// profile. Faking it (e.g. by removing the passkey with the policy on) would
 	// leave the clinic locked.
-	test.skip("MFA required: a user without 2FA or passkey is sent to the profile banner", async () => {});
 });
