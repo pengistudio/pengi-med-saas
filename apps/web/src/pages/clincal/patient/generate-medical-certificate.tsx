@@ -1,4 +1,4 @@
-import { useMessageStore, useText } from "@pengi/shared";
+import { toDateOnlyString, useMessageStore, useText } from "@pengi/shared";
 import {
 	Button,
 	Calendar,
@@ -50,6 +50,10 @@ const certificateSchema = z.object({
 	rest_to: z.date().optional(),
 	doctor_id: z.number().nullable().optional(),
 });
+
+// The picked day at UTC midnight: the API stores the date part, and
+// toISOString() of an evening in Ecuador is already the next day.
+const toApiDate = (date: Date) => `${toDateOnlyString(date)}T00:00:00Z`;
 
 type CertificateFormValues = z.input<typeof certificateSchema>;
 
@@ -390,8 +394,8 @@ export default function GenerateMedicalCertificatePage() {
 			observations: values.observations,
 			rest_days: hasRest ? values.rest_days : null,
 			rest_from:
-				hasRest && values.rest_from ? values.rest_from.toISOString() : null,
-			rest_to: hasRest && values.rest_to ? values.rest_to.toISOString() : null,
+				hasRest && values.rest_from ? toApiDate(values.rest_from) : null,
+			rest_to: hasRest && values.rest_to ? toApiDate(values.rest_to) : null,
 			doctor_id: values.doctor_id ?? undefined,
 		});
 		if (res.success && res.data) {
