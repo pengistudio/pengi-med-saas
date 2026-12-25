@@ -201,7 +201,7 @@ func (h *MedicalRecordHandler) CreateMedicalRecord(c *gin.Context) envelope.Resp
 		DoctorID:              doctorID,
 		NextAppointmentDate:   nextAppointmentDate,
 		NextAppointmentStatus: nextAppointmentStatus,
-		SOAPRecord:            newRecord.SOAPRecord,
+		SOAPRecord:            newRecord.SOAPRecord.Model(),
 		Diagnoses:             newRecord.Diagnoses,
 		VisitType:             newRecord.VisitType,
 		APP:                   stringOrEmpty(newRecord.APP),
@@ -212,8 +212,8 @@ func (h *MedicalRecordHandler) CreateMedicalRecord(c *gin.Context) envelope.Resp
 
 	// Create prescription if provided
 	if newRecord.Prescription != nil && (newRecord.Prescription.Content != "" || newRecord.Prescription.Indications != "" || len(newRecord.Prescription.Items) > 0) {
-		record.Prescription = newRecord.Prescription
-		record.Prescription.DoctorID = doctorID // the prescription's doctor is the record's
+		prescription := newRecord.Prescription.Model(doctorID) // the prescription's doctor is the record's
+		record.Prescription = &prescription
 	}
 	if uid, _, ok := auth_middleware.GetUserFromContext(c); ok {
 		createdBy := uint(uid)
@@ -344,7 +344,7 @@ func (h *MedicalRecordHandler) UpdateMedicalRecord(c *gin.Context) envelope.Resp
 	if updatedRecord.SOAPRecord != nil {
 		if medicalRecord.SOAPRecordID == 0 {
 			// Create new SOAP record if it doesn't exist
-			newSOAP := *updatedRecord.SOAPRecord
+			newSOAP := updatedRecord.SOAPRecord.Model()
 			if err := tenantdb.For(c, h.db).Create(&newSOAP).Error; err != nil {
 				h.logger.Error("Failed to create SOAP record during update", zap.Error(err))
 				return envelope.ErrorResponse(http.StatusBadRequest, "error.invalid_request", core_errors.ErrClinicalRecordUpdateError)
@@ -383,8 +383,7 @@ func (h *MedicalRecordHandler) UpdateMedicalRecord(c *gin.Context) envelope.Resp
 	if updatedRecord.Prescription != nil {
 		if medicalRecord.PrescriptionID == nil {
 			// Create new prescription if it doesn't exist
-			newPrescription := *updatedRecord.Prescription
-			newPrescription.DoctorID = medicalRecord.DoctorID
+			newPrescription := updatedRecord.Prescription.Model(medicalRecord.DoctorID)
 			if err := tenantdb.For(c, h.db).Create(&newPrescription).Error; err != nil {
 				h.logger.Error("Failed to create prescription during update", zap.Error(err))
 				return envelope.ErrorResponse(http.StatusBadRequest, "error.invalid_request", core_errors.ErrClinicalRecordUpdateError)
