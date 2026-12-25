@@ -62,8 +62,20 @@ jobs:
         run: pnpm --workspace-concurrency=1 ${{ matrix.filter }} test:run ${{ matrix.args }}
 
   backend-go:
-    name: "Validar Código Backend (Go)"
+    name: "Validar Código Backend (Go ${{ matrix.shard }}/2)"
     runs-on: ubuntu-latest
+    # Cuando cambia código base casi todo el tiempo se va en compilar y enlazar
+    # un binario de tests por paquete, así que los paquetes se reparten en dos.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # La parte 1 también valida y compila todo, y guarda la caché que lee
+          # deploy.yml. La parte 2 guarda la suya.
+          - shard: 1
+            cache: go
+          - shard: 2
+            cache: go-tests-2
     defaults:
       run:
         working-directory: ./apps/api
@@ -95,13 +107,16 @@ jobs:
           path: |
             ~/.cache/go-build
             ~/go/pkg/mod
-          key: go-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ github.sha }}
-          restore-keys: go-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-
+          key: ${{ matrix.cache }}-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ github.sha }}
+          restore-keys: |
+            ${{ matrix.cache }}-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-
+            go-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-
 
       - name: Descargar Dependencias
         run: go mod download
 
       - name: Análisis Estático (go vet)
+        if: matrix.shard == 1
         run: go vet ./...
 
       - name: Esperar a xmllint
@@ -114,17 +129,21 @@ jobs:
           exit 1
 
       - name: Ejecutar Pruebas
-        run: go test ./...
+        shell: bash
+        run: |
+          go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./... > "$RUNNER_TEMP/pkgs"
+          awk 'NF && ++n % 2 == ${{ matrix.shard }} % 2' "$RUNNER_TEMP/pkgs" | xargs go test
         env:
           REQUIRE_XMLLINT: "1"
 
       - name: Verificar Compilación
+        if: matrix.shard == 1
         run: go build -v ./...
 
       # Igual que en deploy.yml (sin CGO): deja compilado en la caché lo que el
       # deploy de este mismo commit va a necesitar.
       - name: Compilar como en producción
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && matrix.shard == 1
         run: CGO_ENABLED=0 go build -o /dev/null cmd/main.go
 
       - name: Guardar caché de Go
