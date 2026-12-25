@@ -1,14 +1,21 @@
 import { z } from "zod";
 import type { VitalSigns, VitalSignsInput } from "@/api/clinical-service";
 
+/** An optional measurement: a cleared input ("") is not taken, never 0. */
+const measurement = (number: z.ZodCoercedNumber) =>
+	z.preprocess(
+		(value) => (value === "" ? null : value),
+		number.optional().nullable(),
+	);
+
 /** Vital signs as typed in a form; shared by the consultation and triage. */
 export const vitalSignsSchema = z.object({
-	weight: z.coerce.number().positive().optional().nullable(),
-	height: z.coerce.number().positive().optional().nullable(),
+	weight: measurement(z.coerce.number().positive()),
+	height: measurement(z.coerce.number().positive()),
 	blood_pressure: z.string().optional(),
-	temperature: z.coerce.number().positive().optional().nullable(),
-	heart_rate: z.coerce.number().int().positive().optional().nullable(),
-	o2_saturation: z.coerce.number().int().min(0).max(100).optional().nullable(),
+	temperature: measurement(z.coerce.number().positive()),
+	heart_rate: measurement(z.coerce.number().int().positive()),
+	o2_saturation: measurement(z.coerce.number().int().min(0).max(100)),
 });
 
 export type VitalSignsValues = z.infer<typeof vitalSignsSchema>;
