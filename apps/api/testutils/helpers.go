@@ -9,6 +9,7 @@ import (
 	"pengi-med-saas/core/tenantdb"
 	"sync"
 	"testing"
+	"time"
 
 	"github.com/gin-gonic/gin"
 	"gorm.io/driver/postgres"
@@ -67,8 +68,16 @@ func SetupTestDB(t *testing.T, models ...interface{}) *gorm.DB {
 	return db
 }
 
+// sqliteUTC runs once per test binary, on the first SQLite database.
+var sqliteUTC sync.Once
+
 func openSQLite(t *testing.T) *gorm.DB {
 	t.Helper()
+	// SQLite stores a timestamp as text with its offset and compares it as text,
+	// so fixtures built with time.Now() only sort correctly in UTC: in Ecuador
+	// the reports tests failed depending on the hour. CI already runs in UTC.
+	// Postgres compares instants and keeps the machine's zone.
+	sqliteUTC.Do(func() { time.Local = time.UTC })
 	db, err := gorm.Open(sqlite.Open(":memory:"), &gorm.Config{})
 	if err != nil {
 		t.Fatalf("failed to open test DB: %v", err)

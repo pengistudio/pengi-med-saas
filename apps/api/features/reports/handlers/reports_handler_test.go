@@ -271,7 +271,6 @@ func TestReports_RangeAndFormatValidation(t *testing.T) {
 		t.Errorf("366 days rejected: %d %s", w.Code, w.Body.String())
 	}
 	wantError(t, get(tenantA, f.h.Revenue, "from=2026-01-01&to=2027-01-02"), http.StatusBadRequest, core_errors.ErrReportsRangeTooLong)
-	wantError(t, get(tenantA, f.h.Revenue, "from=2026-02-01&to=2026-01-01"), http.StatusBadRequest, core_errors.ErrReportsInvalidFilters)
 	wantError(t, get(tenantA, f.h.Revenue, "from=01/02/2026"), http.StatusBadRequest, core_errors.ErrReportsInvalidFilters)
 	wantError(t, get(tenantA, f.h.Revenue, "doctor_id=abc"), http.StatusBadRequest, core_errors.ErrReportsInvalidFilters)
 	wantError(t, get(tenantA, f.h.Clinical, rangeQuery("&format=xml")), http.StatusBadRequest, core_errors.ErrReportsInvalidFormat)

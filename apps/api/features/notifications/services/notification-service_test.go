@@ -104,38 +104,3 @@ func TestCreateIfNotExists_CreatesAgainAfterRead(t *testing.T) {
 		t.Fatalf("expected 2 notifications (new reminder after read), got %d", count)
 	}
 }
-
-func TestMarkAllAsRead_OnlyAffectsOwnUser(t *testing.T) {
-	db := testutils.SetupTestDB(t, &notifications_models.Notification{})
-	logger := zap.NewNop()
-
-	for _, userID := range []uint{1, 2} {
-		input := notifications_service.CreateNotificationInput{
-			TenantID:     1,
-			UserID:       userID,
-			Type:         "clinical.draft.stale",
-			ResourceType: "medical_record_draft",
-			ResourceID:   uint(10 + userID),
-			MessageKey:   "notification.clinical.draft.stale",
-			Params:       map[string]string{},
-		}
-		if err := notifications_service.CreateIfNotExists(db, logger, input); err != nil {
-			t.Fatalf("unexpected error: %v", err)
-		}
-	}
-
-	if err := notifications_service.MarkAllAsRead(db, 1, 1); err != nil {
-		t.Fatalf("unexpected error: %v", err)
-	}
-
-	var user1Unread, user2Unread int64
-	db.Model(&notifications_models.Notification{}).Where("user_id = ? AND read_at IS NULL", 1).Count(&user1Unread)
-	db.Model(&notifications_models.Notification{}).Where("user_id = ? AND read_at IS NULL", 2).Count(&user2Unread)
-
-	if user1Unread != 0 {
-		t.Fatalf("expected user 1 to have 0 unread, got %d", user1Unread)
-	}
-	if user2Unread != 1 {
-		t.Fatalf("expected user 2 to still have 1 unread, got %d", user2Unread)
-	}
-}

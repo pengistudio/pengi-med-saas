@@ -176,7 +176,7 @@ func TestNoteRideData_ConsumidorFinalAndPlainTenant(t *testing.T) {
 		t.Errorf("unexpected optional fields: %+v", data.NoteRideHeader)
 	}
 	out := renderedHTML(t, billing_templates.DebitNoteRide, data)
-	if strings.Contains(out, "Agente de Retención") || strings.Contains(out, "Contribuyente Especial") || strings.Contains(out, "Información adicional") {
+	if strings.Contains(out, "Agente de retención") || strings.Contains(out, "Contribuyente especial") || strings.Contains(out, "Información adicional") {
 		t.Error("optional rows must not print when not set")
 	}
 }

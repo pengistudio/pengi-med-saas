@@ -127,7 +127,11 @@ func TestMarkAllAsRead_DoesNotAffectOtherUser(t *testing.T) {
 		t.Fatalf("expected 200, got %d: %s", response.Code, response.Message)
 	}
 
-	var user2Unread int64
+	var user1Unread, user2Unread int64
+	db.Model(&notifications_models.Notification{}).Where("user_id = ? AND read_at IS NULL", 1).Count(&user1Unread)
+	if user1Unread != 0 {
+		t.Fatalf("expected user 1 to have 0 unread, got %d", user1Unread)
+	}
 	db.Model(&notifications_models.Notification{}).Where("user_id = ? AND read_at IS NULL", 2).Count(&user2Unread)
 	if user2Unread != 1 {
 		t.Fatalf("expected user 2's notification to remain unread, got %d unread", user2Unread)

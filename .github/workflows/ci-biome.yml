@@ -27,12 +27,19 @@ jobs:
         run: node scripts/check-env.mjs
 
   typecheck:
-    name: "TypeScript y tests (${{ matrix.package }})"
+    name: "TypeScript y tests (${{ matrix.name }})"
     runs-on: ubuntu-latest
     strategy:
       fail-fast: false
+      # web va en dos mitades porque sus tests marcaban la duración del CI;
+      # backoffice y portal van juntos porque son cortos y cada job extra repite
+      # la preparación y puede tardar en conseguir runner.
       matrix:
-        package: [web, backoffice, portal, "@pengi/shared"]
+        include:
+          - { name: "web 1/2", filter: "--filter web", args: "--shard=1/2" }
+          - { name: "web 2/2", filter: "--filter web", args: "--shard=2/2" }
+          - { name: "backoffice y portal", filter: "--filter backoffice --filter portal" }
+          - { name: "@pengi/shared", filter: "--filter @pengi/shared" }
     steps:
       - name: Descargar Código
         uses: actions/checkout@v7
@@ -49,20 +56,39 @@ jobs:
         run: pnpm install --frozen-lockfile
 
       - name: TypeScript check
-        run: pnpm --filter ${{ matrix.package }} typecheck
+        run: pnpm ${{ matrix.filter }} typecheck
 
       - name: Tests
-        run: pnpm --filter ${{ matrix.package }} test:run
+        run: pnpm --workspace-concurrency=1 ${{ matrix.filter }} test:run ${{ matrix.args }}
 
   backend-go:
-    name: "Validar Código Backend (Go)"
+    name: "Validar Código Backend (Go ${{ matrix.shard }}/2)"
     runs-on: ubuntu-latest
+    # Cuando cambia código base casi todo el tiempo se va en compilar y enlazar
+    # un binario de tests por paquete, así que los paquetes se reparten en dos.
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          # La parte 1 también valida y compila todo, y guarda la caché que lee
+          # deploy.yml. La parte 2 guarda la suya.
+          - shard: 1
+            cache: go
+          - shard: 2
+            cache: go-tests-2
     defaults:
       run:
         working-directory: ./apps/api
     steps:
       - name: Descargar Código
         uses: actions/checkout@v7
+
+      # xmllint validates the generated SRI XML against the official XSDs
+      # (features/billing/sri/services/xsd_contract_test.go). apt tarda entre 7 y
+      # 21 s, así que corre en segundo plano; se espera antes de las pruebas.
+      - name: Instalar xmllint (en segundo plano)
+        run: |
+          nohup sh -c 'sudo apt-get update && sudo apt-get install -y libxml2-utils' > "$RUNNER_TEMP/xmllint.log" 2>&1 &
 
       - name: Setup Go
         id: setup-go
@@ -81,32 +107,43 @@ jobs:
           path: |
             ~/.cache/go-build
             ~/go/pkg/mod
-          key: go-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ github.sha }}
-          restore-keys: go-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-
+          key: ${{ matrix.cache }}-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-${{ github.sha }}
+          restore-keys: |
+            ${{ matrix.cache }}-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-
+            go-${{ runner.os }}-${{ steps.setup-go.outputs.go-version }}-
 
       - name: Descargar Dependencias
         run: go mod download
 
       - name: Análisis Estático (go vet)
+        if: matrix.shard == 1
         run: go vet ./...
 
-      # xmllint validates the generated SRI XML against the official XSDs
-      # (features/billing/sri/services/xsd_contract_test.go).
-      - name: Instalar xmllint
-        run: sudo apt-get update && sudo apt-get install -y libxml2-utils
+      - name: Esperar a xmllint
+        run: |
+          for _ in $(seq 90); do
+            xmllint --version >/dev/null 2>&1 && exit 0
+            sleep 1
+          done
+          cat "$RUNNER_TEMP/xmllint.log"
+          exit 1
 
       - name: Ejecutar Pruebas
-        run: go test ./...
+        shell: bash
+        run: |
+          go list -f '{{if or .TestGoFiles .XTestGoFiles}}{{.ImportPath}}{{end}}' ./... > "$RUNNER_TEMP/pkgs"
+          awk 'NF && ++n % 2 == ${{ matrix.shard }} % 2' "$RUNNER_TEMP/pkgs" | xargs go test
         env:
           REQUIRE_XMLLINT: "1"
 
       - name: Verificar Compilación
+        if: matrix.shard == 1
         run: go build -v ./...
 
       # Igual que en deploy.yml (sin CGO): deja compilado en la caché lo que el
       # deploy de este mismo commit va a necesitar.
       - name: Compilar como en producción
-        if: github.ref == 'refs/heads/main'
+        if: github.ref == 'refs/heads/main' && matrix.shard == 1
         run: CGO_ENABLED=0 go build -o /dev/null cmd/main.go
 
       - name: Guardar caché de Go

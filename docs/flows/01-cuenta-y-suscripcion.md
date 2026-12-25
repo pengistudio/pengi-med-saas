@@ -285,7 +285,7 @@ Pago (`SubscriptionPayment.Status`): `pending` -> `paid` (webhook o confirm-paym
 |---|---|---|
 | `docs/backend/permissions-system.md:91` | `EnabledFeatures {clinical, billing, team, kanban}` | 9 banderas (`enabled-features-service.go:20-31`) |
 | `permissions-system.md:16-17` | categorías `CLINICAL, BILLING, TEAM, KANBAN, AUDIT` | 12 (`permission-data.go`: + AI, CASH, DOCUMENTS, PATIENT_PORTAL, REPORTS, SETTINGS, WHATSAPP) |
-| `permissions-system.md:~98` | se entrega también en `GET /tenants/features` | esa ruta no existe (`routes/tenant-routes.go`; `routes/unused_routes_test.go:38` la lista entre las removidas) |
+| `permissions-system.md:~98` | se entrega también en `GET /tenants/features` | esa ruta no existe (`routes/tenant-routes.go`) |
 | `permissions-system.md:56-61` | ruta de equipo `/team` | real: `/companies/team` (`routes/company_routes.go:46`) |
 | `permissions-system.md:94` | "Sin suscripción, todos quedan en `true`" | `DefaultEnabledFeatures` pone `true` solo clinical/billing/team/kanban/cash (`tenant-model.go:125-133`) |
 | `docs/backend/permissions-system.md:108` / skill `create-feature` | "calculado en vivo, no se edita" | `GetAvailablePlans` muestra `Plan.Properties["enabled_features"]` guardado (`company-payment-handler.go:127-130`), fuente distinta del cálculo real (`plan_features`) |

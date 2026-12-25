@@ -248,6 +248,7 @@ func randomInvoice(r *rand.Rand) billing_models.Invoice {
 const propertyCases = 1500
 
 func TestAmountsProperty_Invoice(t *testing.T) {
+	t.Parallel()
 	r := rand.New(rand.NewSource(20261215))
 	for i := 0; i < propertyCases; i++ {
 		inv := randomInvoice(r)
@@ -267,6 +268,7 @@ func TestAmountsProperty_Invoice(t *testing.T) {
 			t.Fatal(err)
 		}
 		t.Run(fmt.Sprintf("case %d", i), func(t *testing.T) {
+			t.Parallel() // each case draws the RIDE's barcode, the slow part
 			var lines, discounts int64
 			for _, d := range doc.Details {
 				checkLine(t, d)
@@ -308,6 +310,7 @@ func TestAmountsProperty_Invoice(t *testing.T) {
 }
 
 func TestAmountsProperty_CreditNote(t *testing.T) {
+	t.Parallel()
 	r := rand.New(rand.NewSource(20261216))
 	for i := 0; i < propertyCases; i++ {
 		inv := randomInvoice(r)
@@ -349,6 +352,7 @@ func TestAmountsProperty_CreditNote(t *testing.T) {
 }
 
 func TestAmountsProperty_DebitNote(t *testing.T) {
+	t.Parallel()
 	r := rand.New(rand.NewSource(20261217))
 	for i := 0; i < propertyCases; i++ {
 		var motives []billing_models.DebitNoteMotive

@@ -242,7 +242,7 @@ Entradas (otros dominios leen lo que el backoffice escribe)
 ## Divergencias con specs/ADRs
 
 - `docs/backoffice/backoffice-domains-guide.md` (sección Users): describe `BackofficeUser {Name, UserName, Password}` y "login/refresh/logout"; el código añade 2FA obligatorio, passkeys, enrolamiento, bloqueo, `token_version` y auditoría (`models/backoffice-user.go:12-44`). La doc de arquitectura tampoco menciona seguridad, auditoría ni IA.
-- Misma guía: `GET /backoffice/subscriptions/company/:id` y "pagos: lista y genera" en `/backoffice/payments`; la primera ruta fue eliminada (`routes/unused_routes_test.go:41`) y la segunda no tiene UI.
+- Misma guía: `GET /backoffice/subscriptions/company/:id` y "pagos: lista y genera" en `/backoffice/payments`; la primera ruta fue eliminada y la segunda no tiene UI.
 - Guía: límites `max_users`, `max_patients`, `max_offices`; el código usa además `max_whatsapp_messages` y `max_ai_budget_usd` (`pages/plans/plan-limits-editor.tsx:10-55`).
 - Guía: "`Properties[enabled_features]` es un resumen"; coincide, pero el resumen omite `patient_portal`, `ai`, `whatsapp` (`backoffice-plan-handler.go:75-82`) y, sin features, omite `reports` (`:59-65`).
 - Guía: roles canónicos y `Company.PlanCode` como parte del modelo; `PlanCode` de la empresa no lo lee nadie fuera de pagos (ver Hallazgos).

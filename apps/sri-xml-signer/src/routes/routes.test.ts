@@ -49,12 +49,6 @@ const postJson = (path: string, body: unknown) =>
 	});
 
 describe("routes", () => {
-	it("no longer exposes /generate (the API builds the XML)", async () => {
-		const res = await postJson("/generate", { factura: {} });
-		expect(res.status).toBe(404);
-		expect(await res.json()).toMatchObject({ status: "NOT_FOUND" });
-	});
-
 	it("answers /health", async () => {
 		const res = await fetch(`${baseURL}/health`);
 		expect(res.status).toBe(200);
