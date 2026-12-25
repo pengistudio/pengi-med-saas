@@ -60,16 +60,26 @@ export interface RefreshTokenResponse {
 	token: string;
 }
 
-export const refreshToken = async (): Promise<
+let pendingRefresh: Promise<ServiceResponse<RefreshTokenResponse>> | null =
+	null;
+
+// Single-flight: the refresh token rotates on use, and the backend takes a
+// second request with the same one as theft and revokes the session.
+export const refreshToken = (): Promise<
 	ServiceResponse<RefreshTokenResponse>
 > => {
-	return loginService.post<RefreshTokenResponse>(
-		"/auth/refresh",
-		{},
-		{
-			withCredentials: true, // necessary if refresh_token is in HttpOnly cookie
-		},
-	);
+	pendingRefresh ??= loginService
+		.post<RefreshTokenResponse>(
+			"/auth/refresh",
+			{},
+			{
+				withCredentials: true, // necessary if refresh_token is in HttpOnly cookie
+			},
+		)
+		.finally(() => {
+			pendingRefresh = null;
+		});
+	return pendingRefresh;
 };
 
 export interface CompanySignupRequest extends Record<string, unknown> {

@@ -97,29 +97,17 @@ noAuthApi.interceptors.request.use(
 	},
 );
 
-// Dedupe concurrent 401s onto a single /auth/refresh call so a burst of
-// requests hitting an expired access token don't each trigger their own
-// refresh race. Uses noAuthApi directly (not the auth-service wrapper) to
-// avoid a circular import between this module and auth-service.ts, which
-// itself imports api/noAuthApi from here.
-let refreshPromise: Promise<string | null> | null = null;
-
+// refreshToken is single-flight, so a burst of 401s shares one refresh, also
+// with CheckAuth. Imported lazily because auth-service imports this module.
 function silentRefresh(): Promise<string | null> {
-	if (!refreshPromise) {
-		refreshPromise = noAuthApi
-			.post("/auth/refresh", {}, { withCredentials: true })
-			.then((res) => {
-				const newToken = res.data?.data?.token as string | undefined;
-				if (!newToken) return null;
-				useTokenStore.getState().setToken(newToken);
-				return newToken;
-			})
-			.catch(() => null)
-			.finally(() => {
-				refreshPromise = null;
-			});
-	}
-	return refreshPromise;
+	return import("@/api/auth-service")
+		.then((m) => m.refreshToken())
+		.then((res) => {
+			if (!res.success || !res.data?.token) return null;
+			useTokenStore.getState().setToken(res.data.token);
+			return res.data.token;
+		})
+		.catch(() => null);
 }
 
 function make401Interceptor(instance: ReturnType<typeof axios.create>) {
