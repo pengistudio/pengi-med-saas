@@ -264,8 +264,9 @@ var DebitNote = Kind{
 
 // refreshBuyerSnapshot records the invoice's current buyer (customer, else
 // patient, else Consumidor Final) on it, right before it is signed. BuildXML
-// only runs on a claimed invoice the SRI has not received, so the snapshot is
-// frozen as of the last attempt and never rewritten once received
+// only runs on a claimed invoice the SRI cannot have (an attempt it did not
+// answer resends its stored XML instead), so the snapshot is frozen as of the
+// last build and never rewritten once received
 // (validated/authorized). A customer that no longer resolves fails the build
 // instead of silently declaring another buyer.
 func refreshBuyerSnapshot(db *gorm.DB, invoice *billing_models.Invoice) error {

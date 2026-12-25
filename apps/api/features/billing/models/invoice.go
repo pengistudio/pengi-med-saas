@@ -60,7 +60,7 @@ type Invoice struct {
 
 // BuyerSnapshot is the buyer an invoice declares to the SRI (comprador), as
 // of its last build: filled on create for display and rewritten right before
-// each signing attempt, so it is frozen once the SRI receives the invoice
+// each signing, so it is frozen once the SRI receives the invoice or may have
 // (docs/adr/0001-clave-de-acceso-inmutable.md). Its credit and debit notes
 // declare the same buyer. Empty on invoices created before it existed: their
 // buyer is the patient, resolved live (sri_services.InvoiceBuyer).
