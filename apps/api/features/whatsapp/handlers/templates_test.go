@@ -651,6 +651,38 @@ func TestConsentByWhatsApp_AskOnceThenYes(t *testing.T) {
 	}
 }
 
+// A STOP after the consent question withdraws it for good: a later "sí" or "ok"
+// in the same conversation does not grant consent, whether the patient had
+// already said yes or answered the question with STOP.
+func TestConsentByWhatsApp_StopIsNotUndoneByALaterYes(t *testing.T) {
+	for name, answers := range map[string][]string{
+		"after saying yes":              {"Sí", "STOP"},
+		"as the answer to the question": {"STOP"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := newFixture(t)
+			f.consentAccount(f.own, "PHONE-1")
+			ana := f.patient(f.own, "Ana", "0991234567")
+			f.writes("PHONE-1", "593991234567", nextWamID(), "hola") // triggers the question
+			for _, answer := range answers {
+				f.writes("PHONE-1", "593991234567", nextWamID(), answer)
+			}
+			conv := f.conversations(f.own)[0]
+			sent := len(systemMessages(f.thread(conv.ID)))
+
+			f.writes("PHONE-1", "593991234567", nextWamID(), "ok")
+
+			p := f.loadPatient(ana.ID)
+			if p.WhatsAppOptIn || p.WhatsAppOptInSource != clinical_models.WhatsAppOptInSourceStop {
+				t.Fatalf("patient after STOP and ok: opt-in %v, source %q", p.WhatsAppOptIn, p.WhatsAppOptInSource)
+			}
+			if n := len(systemMessages(f.thread(conv.ID))); n != sent {
+				t.Fatalf("system messages = %d after ok, want %d (no confirmation)", n, sent)
+			}
+		})
+	}
+}
+
 func TestConsentByWhatsApp_NotAsked(t *testing.T) {
 	f := newFixture(t)
 	f.consentAccount(f.own, "PHONE-1")
