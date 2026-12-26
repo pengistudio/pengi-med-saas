@@ -86,7 +86,6 @@ export type PatientListParams = {
 	search?: string;
 	sort_by?: PatientSortBy;
 	sort_order?: PatientSortOrder;
-	pending_follow_up?: boolean;
 };
 
 export const getAllPatientsWithLastFollowUp = async (
@@ -98,13 +97,33 @@ export const getAllPatientsWithLastFollowUp = async (
 	if (params.search) qs.set("search", params.search);
 	if (params.sort_by) qs.set("sort_by", params.sort_by);
 	if (params.sort_order) qs.set("sort_order", params.sort_order);
-	if (params.pending_follow_up) qs.set("pending_follow_up", "true");
 	const query = qs.toString() ? `?${qs.toString()}` : "";
 	return clinicalService.get<PaginatedResponse<Patient>>(
 		`/clinical/patients/follow-up${query}`,
 		{ notifyError: true },
 	);
 };
+
+/** The patient fields the appointment form reads. */
+export type AppointmentPatient = Pick<
+	Patient,
+	"ID" | "document" | "first_name" | "last_name" | "full_name" | "doctor_id"
+>;
+
+/** A patient to schedule. Only these fields are sent. */
+export interface PendingFollowUp extends AppointmentPatient {
+	/** Only the latest record. */
+	medical_records?: Pick<MedicalRecord, "next_appointment_date">[];
+}
+
+/** Patients with a suggested date and no upcoming appointment, by that date. */
+export const getPendingFollowUps = async (): Promise<
+	ServiceResponse<PaginatedResponse<PendingFollowUp>>
+> =>
+	clinicalService.get<PaginatedResponse<PendingFollowUp>>(
+		"/clinical/patients/follow-up?pending_follow_up=true",
+		{ notifyError: true },
+	);
 
 export const deleteMultiplePatients = async (
 	ids: number[],
