@@ -165,8 +165,11 @@ func (h *BackofficePaymentHandler) GetPayments(c *gin.Context) envelope.Response
 	return envelope.SuccessResponse(payments, "backoffice.payment.fetch.success")
 }
 
+const maxDlocalWebhookBody = 64 << 10
+
 func (h *BackofficePaymentHandler) HandleDlocalWebhook(c *gin.Context) envelope.Response {
-	body, err := io.ReadAll(c.Request.Body)
+	// A notification only names a payment: a few hundred bytes.
+	body, err := io.ReadAll(http.MaxBytesReader(c.Writer, c.Request.Body, maxDlocalWebhookBody))
 	if err != nil {
 		return envelope.ErrorResponse(http.StatusBadRequest, "backoffice.webhook.body.read.error", core_errors.ErrInvalidRequest)
 	}

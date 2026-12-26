@@ -4,6 +4,7 @@ var (
 	ErrInternal          AppError = NewAppError("E-INT-001", "Internal server error.")
 	ErrInvalidRequest    AppError = NewAppError("E-INT-002", "Invalid request.")
 	ErrRateLimitExceeded AppError = NewAppError("E-INT-003", "Rate limit exceeded.")
+	ErrRequestTooLarge   AppError = NewAppError("E-INT-006", "The request is too large.")
 
 	ErrMessagesNotFound AppError = NewAppError("E-MES-001", "Messages not found.")
 

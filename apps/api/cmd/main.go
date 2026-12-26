@@ -189,6 +189,7 @@ func main() {
 	r.Use(cors.New(corsConfig))
 
 	r.Use(i18n_middleware.I18nMiddleware(messages))
+	r.Use(core_middleware.LimitRequestBody())
 
 	r.GET("/health", envelope.Handle(health.Health))
 	// GET /metrics (Prometheus), only with METRICS_TOKEN set.
