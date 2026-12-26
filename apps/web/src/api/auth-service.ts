@@ -60,26 +60,22 @@ export interface RefreshTokenResponse {
 	token: string;
 }
 
-let pendingRefresh: Promise<ServiceResponse<RefreshTokenResponse>> | null =
-	null;
+// Longer than a slow answer takes: giving up on a refresh the API did process
+// loses the rotated cookie, and with it the session.
+const REFRESH_TIMEOUT_MS = 30_000;
 
-// Single-flight: the refresh token rotates on use, and the backend takes a
-// second request with the same one as theft and revokes the session.
-export const refreshToken = (): Promise<
+/** Call it through renewSession, never directly: see session-renewal.ts. */
+export const refreshToken = async (): Promise<
 	ServiceResponse<RefreshTokenResponse>
 > => {
-	pendingRefresh ??= loginService
-		.post<RefreshTokenResponse>(
-			"/auth/refresh",
-			{},
-			{
-				withCredentials: true, // necessary if refresh_token is in HttpOnly cookie
-			},
-		)
-		.finally(() => {
-			pendingRefresh = null;
-		});
-	return pendingRefresh;
+	return loginService.post<RefreshTokenResponse>(
+		"/auth/refresh",
+		{},
+		{
+			withCredentials: true, // necessary if refresh_token is in HttpOnly cookie
+			timeout: REFRESH_TIMEOUT_MS,
+		},
+	);
 };
 
 export interface CompanySignupRequest extends Record<string, unknown> {

@@ -97,19 +97,6 @@ noAuthApi.interceptors.request.use(
 	},
 );
 
-// refreshToken is single-flight, so a burst of 401s shares one refresh, also
-// with CheckAuth. Imported lazily because auth-service imports this module.
-function silentRefresh(): Promise<string | null> {
-	return import("@/api/auth-service")
-		.then((m) => m.refreshToken())
-		.then((res) => {
-			if (!res.success || !res.data?.token) return null;
-			useTokenStore.getState().setToken(res.data.token);
-			return res.data.token;
-		})
-		.catch(() => null);
-}
-
 function make401Interceptor(instance: ReturnType<typeof axios.create>) {
 	instance.interceptors.response.use(
 		(response) => response,
@@ -120,13 +107,27 @@ function make401Interceptor(instance: ReturnType<typeof axios.create>) {
 			if (status === 401) {
 				if (config && !config._retry) {
 					config._retry = true;
-					return silentRefresh().then((newToken) => {
-						if (newToken) {
-							config.headers = config.headers ?? {};
-							config.headers.Authorization = `Bearer ${newToken}`;
+					const rejected = String(config.headers.Authorization ?? "").replace(
+						"Bearer ",
+						"",
+					);
+					// Imported lazily because that module imports this one.
+					return import("@/lib/session-renewal").then(async (m) => {
+						const renewal = await m.renewSession(rejected);
+						if (renewal.status === "renewed") {
+							config.headers.Authorization = `Bearer ${renewal.token}`;
 							return instance(config);
 						}
-						handleSessionExpired();
+						if (renewal.status === "ended") handleSessionExpired();
+						if (renewal.status === "replaced") m.leaveReplacedSession();
+						if (renewal.status === "unverified") {
+							// Not "unauthorized": the user stays and can try again.
+							const messages = useMessageStore.getState().messages;
+							error.response.data = {
+								...error.response.data,
+								message: messages["login.connection_error"],
+							};
+						}
 						return Promise.reject(error);
 					});
 				}

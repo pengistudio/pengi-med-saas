@@ -3,27 +3,30 @@ import { useToast } from "@pengi/ui";
 import { type JwtPayload, jwtDecode } from "jwt-decode";
 import React from "react";
 import { useLocation, useNavigate } from "react-router";
-import { refreshToken } from "@/api/auth-service";
 import { getMySubscription } from "@/api/subscription-service";
 import useAuth from "@/hooks/use-auth";
 import { ONE_SECOND } from "@/lib/constants";
 import {
+	leaveReplacedSession,
+	REFRESH_BUFFER_MS,
+	renewSession,
+} from "@/lib/session-renewal";
+import {
 	selectSetSubscriptionGraceDaysLeft,
 	useSessionStore,
 } from "@/store/session-store";
-import { useTokenStore } from "@/store/token-store";
 
 type Props = {
 	children?: React.ReactNode;
 };
 
-const REFRESH_BUFFER_MS = 60000; // Refresh 60s before expiry
+const RETRY_MIN_MS = 2_000;
+const RETRY_MAX_MS = 30_000;
 
 const CheckAuth = (props: Props) => {
 	const { children } = props;
 	const { token, logout } = useAuth();
 	const { textGet } = useText();
-	const { setToken } = useTokenStore();
 	const { infoToast } = useToast();
 	const navigate = useNavigate();
 	const { pathname } = useLocation();
@@ -33,15 +36,7 @@ const CheckAuth = (props: Props) => {
 		return token ? jwtDecode<JwtPayload>(token) : undefined;
 	}, [token]);
 
-	const handleSessionExpired = React.useCallback(async () => {
-		if (!token) return;
-		const result = await refreshToken();
-		if (result.success) {
-			setToken(result.data.token);
-			return;
-		}
-
-		const errorCode = result.data?.error_code;
+	const endSession = (errorCode?: string) => {
 		const description =
 			errorCode === "E-AUTH-013"
 				? textGet("auth.refresh.reused")
@@ -53,29 +48,52 @@ const CheckAuth = (props: Props) => {
 
 		logout();
 		navigate("/login");
-	}, [logout, navigate, infoToast, setToken, token, textGet]);
+	};
+	// Latest callback without restarting the renewal schedule on every render.
+	const endSessionRef = React.useRef(endSession);
+	React.useEffect(() => {
+		endSessionRef.current = endSession;
+	});
 
-	// Schedule a silent refresh before the token expires
+	// Renew silently before the token expires. Without a verdict from the API
+	// the user stays on the page: try again with backoff, or as soon as the
+	// browser is back online.
 	React.useEffect(() => {
 		if (!decoded?.exp) return;
 
-		const now = Date.now();
-		const expirationTime = decoded.exp * ONE_SECOND;
-		const timeUntilRefresh = expirationTime - now - REFRESH_BUFFER_MS;
+		let stopped = false;
+		let failures = 0;
+		let timer: ReturnType<typeof setTimeout>;
 
-		let timeout: ReturnType<typeof setTimeout> | undefined;
-		if (timeUntilRefresh > 0) {
-			timeout = setTimeout(() => {
-				handleSessionExpired();
-			}, timeUntilRefresh);
-		} else {
-			handleSessionExpired();
-		}
-
-		return () => {
-			if (timeout !== undefined) clearTimeout(timeout);
+		const run = async () => {
+			const renewal = await renewSession();
+			if (stopped) return;
+			if (renewal.status === "ended") endSessionRef.current(renewal.errorCode);
+			if (renewal.status === "replaced") leaveReplacedSession();
+			if (renewal.status === "unverified") {
+				const delay = Math.min(RETRY_MIN_MS * 2 ** failures, RETRY_MAX_MS);
+				failures++;
+				// Up to 50% more, so a clinic's tabs don't all come back at once.
+				timer = setTimeout(run, delay * (1 + Math.random() / 2));
+			}
 		};
-	}, [decoded, handleSessionExpired]);
+		const onOnline = () => {
+			if (failures === 0) return;
+			clearTimeout(timer);
+			run();
+		};
+
+		timer = setTimeout(
+			run,
+			Math.max(0, decoded.exp * ONE_SECOND - Date.now() - REFRESH_BUFFER_MS),
+		);
+		window.addEventListener("online", onOnline);
+		return () => {
+			stopped = true;
+			clearTimeout(timer);
+			window.removeEventListener("online", onOnline);
+		};
+	}, [decoded]);
 
 	// Redirect to login if no token
 	React.useEffect(() => {
