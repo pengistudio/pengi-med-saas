@@ -72,7 +72,8 @@ func (h *AuditLogHandler) GetAuditLogs(c *gin.Context) envelope.Response {
 		}
 		baseQuery = baseQuery.Where("patient_id = ?", uint(id))
 	}
-	if entityType := c.Query("entity_type"); entityType != "" {
+	entityType := c.Query("entity_type")
+	if entityType != "" {
 		baseQuery = baseQuery.Where("entity_type = ?", entityType)
 	}
 	if entityID := c.Query("entity_id"); entityID != "" {
@@ -92,16 +93,33 @@ func (h *AuditLogHandler) GetAuditLogs(c *gin.Context) envelope.Response {
 		}
 		baseQuery = baseQuery.Where("created_at >= ?", fromDate)
 	}
+	readFrom := time.Now() // pages are read newest first, from here back
 	if to := c.Query("to"); to != "" {
 		toDate, err := time.Parse("2006-01-02", to)
 		if err != nil {
 			return envelope.ErrorResponse(http.StatusBadRequest, "audit.log.error.invalid_request", core_errors.ErrAuditInvalidRequest)
 		}
-		baseQuery = baseQuery.Where("created_at <= ?", toDate.Add(24*time.Hour))
+		end := toDate.Add(24 * time.Hour)
+		baseQuery = baseQuery.Where("created_at <= ?", end)
+		if end.Before(readFrom) {
+			readFrom = end
+		}
 	}
 
 	var total int64
-	if err := baseQuery.Count(&total).Error; err != nil {
+	var err error
+	if entityType == "" {
+		err = baseQuery.Count(&total).Error
+	} else {
+		// Without this, a page of a record type nobody uses anymore reads
+		// every row written since its last one.
+		var newest any
+		total, newest, err = countAndStaleNewest(baseQuery, readFrom.Add(-staleAfter))
+		if newest != nil {
+			baseQuery = baseQuery.Where("created_at <= ?", newest)
+		}
+	}
+	if err != nil {
 		h.logger.Error("Failed to count audit logs", zap.Error(err))
 		return envelope.ErrorResponse(http.StatusInternalServerError, "audit.log.error.fetch_failed", core_errors.ErrAuditFetchError)
 	}
@@ -128,6 +146,29 @@ func (h *AuditLogHandler) GetAuditLogs(c *gin.Context) envelope.Response {
 	}
 
 	return envelope.PagedSuccessResponse(items, int(total), page, limit, "audit.log.list.success")
+}
+
+// staleAfter is how long a record type goes unused before its pages start at
+// its newest row. Types in use keep the plain query: the extra condition gains
+// nothing there, and it can push Postgres to a slower plan on deep pages.
+const staleAfter = 30 * 24 * time.Hour
+
+// countAndStaleNewest returns how many rows query matches and, if the newest is
+// older than cutoff, its created_at (else nil) as the driver reads it: a time in
+// Postgres, text in SQLite. One scan gives both, the one the count needs anyway.
+func countAndStaleNewest(query *gorm.DB, cutoff time.Time) (total int64, newest any, err error) {
+	rows, err := query.Session(&gorm.Session{}).
+		Select("COUNT(*), CASE WHEN MAX(created_at) < ? THEN MAX(created_at) END", cutoff).Rows()
+	if err != nil {
+		return 0, nil, err
+	}
+	defer rows.Close()
+	for rows.Next() {
+		if err := rows.Scan(&total, &newest); err != nil {
+			return 0, nil, err
+		}
+	}
+	return total, newest, rows.Err()
 }
 
 // patientOf is the patient an audit row is about, or 0. A row on the patient
