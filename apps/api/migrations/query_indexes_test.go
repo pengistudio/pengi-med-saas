@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"pengi-med-saas/core/audit"
 	billing_models "pengi-med-saas/features/billing/models"
 	clinical_models "pengi-med-saas/features/clinical/models"
 	company_models "pengi-med-saas/features/companies/models"
@@ -24,6 +25,7 @@ func TestAutoMigrate_CreatesQueryIndexes(t *testing.T) {
 		&billing_models.Customer{}, &billing_models.Invoice{}, &billing_models.InvoiceItem{},
 		&billing_models.CreditNote{}, &billing_models.CreditNoteItem{},
 		&billing_models.DebitNote{}, &billing_models.DebitNoteMotive{},
+		&audit.AuditLog{},
 	}
 	db := testutils.SetupTestDB(t, models...)
 	t.Logf("dialect: %s", db.Dialector.Name())
@@ -55,6 +57,8 @@ func TestAutoMigrate_CreatesQueryIndexes(t *testing.T) {
 		{&billing_models.CreditNote{}, "idx_credit_notes_invoice_id", "(invoice_id)"},
 		{&billing_models.CreditNoteItem{}, "idx_credit_note_items_credit_note_id", "(credit_note_id)"},
 		{&billing_models.DebitNoteMotive{}, "idx_debit_note_motives_debit_note_id", "(debit_note_id)"},
+		{&audit.AuditLog{}, "idx_audit_logs_tenant_created_user", "(tenant_id,created_at,user_id)"},
+		{&audit.AuditLog{}, "idx_audit_logs_tenant_user_action", "(tenant_id,user_id,action)"},
 	}
 
 	indexDef := func(name string) string {

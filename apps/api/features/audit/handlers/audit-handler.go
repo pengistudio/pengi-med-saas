@@ -146,8 +146,8 @@ func patientOf(l audit.AuditLog) uint {
 // GetAuditUsers lists who appears in the tenant's audit trail (the viewer's
 // user filter), including people no longer on the team.
 func (h *AuditLogHandler) GetAuditUsers(c *gin.Context) envelope.Response {
-	var ids []uint
-	if err := tenantdb.For(c, h.db).Model(&audit.AuditLog{}).Where("user_id <> 0").Distinct("user_id").Pluck("user_id", &ids).Error; err != nil {
+	ids, err := auditUserIDs(tenantdb.For(c, h.db))
+	if err != nil {
 		h.logger.Error("Failed to list audit users", zap.Error(err))
 		return envelope.ErrorResponse(http.StatusInternalServerError, "audit.log.error.fetch_failed", core_errors.ErrAuditFetchError)
 	}
@@ -158,6 +158,24 @@ func (h *AuditLogHandler) GetAuditUsers(c *gin.Context) envelope.Response {
 	}
 	sort.Slice(users, func(i, j int) bool { return strings.ToLower(users[i].Name) < strings.ToLower(users[j].Name) })
 	return envelope.SuccessResponse(users, "audit.users.list.success")
+}
+
+// auditUserIDs returns the distinct users in the audit trail of the tenant db
+// is bound to. DISTINCT reads every row of the trail to find a few dozen
+// users; this jumps from each user to the next one, one probe per user on
+// idx_audit_logs_tenant_user_action. Both subqueries go through the model, so
+// tenantdb scopes them to the tenant.
+func auditUserIDs(db *gorm.DB) ([]uint, error) {
+	next := func(after string) *gorm.DB {
+		return db.Model(&audit.AuditLog{}).Select("MIN(user_id)").Where("user_id > " + after)
+	}
+	var ids []uint
+	err := db.Raw(`WITH RECURSIVE u(id) AS (
+		SELECT (?)
+		UNION ALL
+		SELECT (?) FROM u WHERE u.id IS NOT NULL
+	) SELECT id FROM u WHERE id IS NOT NULL`, next("0"), next("u.id")).Scan(&ids).Error
+	return ids, err
 }
 
 // userNames resolves user IDs to the name they have on the tenant's team,

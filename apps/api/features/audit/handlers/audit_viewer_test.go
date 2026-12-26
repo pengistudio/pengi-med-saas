@@ -3,11 +3,13 @@ package audit_handlers
 import (
 	"fmt"
 	"net/http/httptest"
+	"slices"
 	"testing"
 	"time"
 
 	"pengi-med-saas/core/audit"
 	"pengi-med-saas/core/envelope"
+	"pengi-med-saas/core/tenantdb"
 	clinical_models "pengi-med-saas/features/clinical/models"
 	company_models "pengi-med-saas/features/companies/models"
 	tenant_models "pengi-med-saas/features/tenants/models"
@@ -128,5 +130,37 @@ func TestGetAuditUsers_OwnTenantOnly(t *testing.T) {
 	want := map[uint]string{f.ana.ID: "Dra. Ana", f.former.ID: f.former.UserName}
 	if fmt.Sprint(got) != fmt.Sprint(want) {
 		t.Fatalf("users = %v, want %v", got, want)
+	}
+}
+
+// Portal and bot rows (user_id 0) and repeated users collapse to one entry per
+// real user, also with other clinics' user IDs in between, and in strict mode:
+// the query is bound to the tenant by the data layer.
+func TestAuditUserIDs_DistinctUsersOfTheTenant(t *testing.T) {
+	db := testutils.SetupTestDB(t, &audit.AuditLog{})
+	defer tenantdb.SetMode(tenantdb.Strict)()
+	const own, other, empty, portalOnly = 1, 2, 3, 4
+	for tenantID, userIDs := range map[uint][]uint{
+		own:        {0, 7, 3, 7, 11, 0, 3},
+		other:      {1, 3, 5, 9, 12},
+		portalOnly: {0, 0},
+	} {
+		for _, userID := range userIDs {
+			mustCreate(t, tenantdb.ForTenant(db, tenantID), &audit.AuditLog{UserID: userID, Action: "READ", EntityType: "patients", EntityID: 1, CreatedAt: time.Now()})
+		}
+	}
+	for tenantID, want := range map[uint][]uint{own: {3, 7, 11}, other: {1, 3, 5, 9, 12}, empty: {}, portalOnly: {}} {
+		got, err := auditUserIDs(tenantdb.ForTenant(db, tenantID))
+		if err != nil {
+			t.Fatalf("tenant %d: %v", tenantID, err)
+		}
+		slices.Sort(got)
+		if !slices.Equal(got, want) {
+			t.Errorf("tenant %d: users = %v, want %v", tenantID, got, want)
+		}
+	}
+	// Without a tenant it fails instead of reading every clinic's trail.
+	if got, err := auditUserIDs(db); err == nil {
+		t.Errorf("unbound handle returned %v, want an error", got)
 	}
 }
