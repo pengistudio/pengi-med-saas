@@ -71,7 +71,9 @@ func (h *WebhookHandler) askOptIn(db *gorm.DB, account whatsapp_models.WhatsAppA
 }
 
 // acceptOptIn grants consent to the patients of conv's number that lack it
-// and confirms it; nothing happens when they all have it already.
+// and confirms it; nothing happens when they all have it already or, as in
+// askOptIn, when one of them opted out with STOP: a "sí" or "ok" written after
+// a STOP is not consent, only the clinic can record it again.
 func (h *WebhookHandler) acceptOptIn(db *gorm.DB, account whatsapp_models.WhatsAppAccount, conv *whatsapp_models.WhatsAppConversation) {
 	patients, err := whatsapp_services.PatientsByPhone(db, conv.Phone)
 	if err != nil {
@@ -80,6 +82,9 @@ func (h *WebhookHandler) acceptOptIn(db *gorm.DB, account whatsapp_models.WhatsA
 	}
 	var ids []uint
 	for _, p := range patients {
+		if p.WhatsAppOptInSource == clinical_models.WhatsAppOptInSourceStop && !p.WhatsAppOptIn {
+			return
+		}
 		if !p.WhatsAppOptIn {
 			ids = append(ids, p.ID)
 		}

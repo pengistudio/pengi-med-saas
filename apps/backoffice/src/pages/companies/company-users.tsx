@@ -67,9 +67,10 @@ const editUserSchema = z.object({
 	}),
 	email: z.string().email(),
 	role_id: z.string().min(1),
-	max_owned_companies: z.string().regex(/^[0-9]+$/, {
-		message: "form.validation.number_invalid",
-	}),
+	max_owned_companies: z
+		.number({ message: "form.validation.number_invalid" })
+		.int({ message: "form.validation.number_invalid" })
+		.min(0, { message: "form.validation.number_invalid" }),
 });
 
 const CompanyUsers = () => {
@@ -224,9 +225,8 @@ const CompanyUsers = () => {
 		if (values.email !== editingUser.email) payload.email = values.email;
 		const newRoleId = Number(values.role_id);
 		if (newRoleId !== editingUser.role_id) payload.role_id = newRoleId;
-		const newMaxOwnedCompanies = Number(values.max_owned_companies);
-		if (newMaxOwnedCompanies !== editingUser.max_owned_companies)
-			payload.max_owned_companies = newMaxOwnedCompanies;
+		if (values.max_owned_companies !== editingUser.max_owned_companies)
+			payload.max_owned_companies = values.max_owned_companies;
 
 		const res = await updateCompanyUser(id, editingUser.user_id, payload);
 		setSaving(false);
@@ -429,7 +429,7 @@ const CompanyUsers = () => {
 								user_name: editingUser.user_name,
 								email: editingUser.email,
 								role_id: String(editingUser.role_id),
-								max_owned_companies: String(editingUser.max_owned_companies),
+								max_owned_companies: editingUser.max_owned_companies,
 							}}
 						>
 							{(field) => (

@@ -1,6 +1,7 @@
 package sri_document
 
 import (
+	"fmt"
 	"strings"
 	"testing"
 	"time"
@@ -149,6 +150,68 @@ func TestBuyerSnapshot_NotRewrittenWhileReceived(t *testing.T) {
 	got := f.reload(inv.ID)
 	if got.BuyerName != "ASEGURADORA V1" || f.gateway.signCalls != 1 {
 		t.Fatalf("received invoice rebuilt: snapshot=%+v sign calls=%d", got.BuyerSnapshot, f.gateway.signCalls)
+	}
+}
+
+// The SRI received the first submission but its answer was lost. Until it
+// answers, retries send that same comprobante, so the buyer stored, printed and
+// emailed is the one the SRI has, even if the customer was edited meanwhile.
+func TestBuyerSnapshot_KeptWhileTheReceptionIsUnanswered(t *testing.T) {
+	f := newBuyerFixture(t)
+	inv, customer := f.customerInvoice()
+	f.gateway.receptionErr = fmt.Errorf("timeout: %w", ErrUnreachable)
+	if err := f.process(inv.ID); !IsRetryable(err) {
+		t.Fatalf("err = %v, want retryable", err)
+	}
+	f.renameCustomer(customer, "ASEGURADORA V2", "v2@aseguradora.ec")
+
+	// An attempt that fails before submitting keeps the unanswered comprobante.
+	expired := time.Now().Add(-time.Hour)
+	f.db.Model(&f.tenant).Update("sri_cert_expiration", expired)
+	if err := f.process(inv.ID); err == nil {
+		t.Fatal("processed with an expired certificate")
+	}
+	f.db.Model(&f.tenant).Update("sri_cert_expiration", nil)
+
+	// The SRI answers "already registered" (a nil error from the gateway).
+	f.gateway.receptionErr = nil
+	if err := f.process(inv.ID); err != nil {
+		t.Fatalf("retry: %v", err)
+	}
+	got := f.reload(inv.ID)
+	if got.Status != billing_models.InvoiceStatusAuthorized || got.BuyerName != "ASEGURADORA V1" || got.BuyerEmail != "v1@aseguradora.ec" {
+		t.Fatalf("status=%q snapshot=%+v, want authorized with the buyer the SRI received", got.Status, got.BuyerSnapshot)
+	}
+	if n := len(f.gateway.submitted); n != 2 || f.gateway.submitted[0] != f.gateway.submitted[1] {
+		t.Fatalf("submitted %d comprobantes, want the same one twice", n)
+	}
+	if f.signedXML(got) != f.gateway.submitted[0] {
+		t.Fatal("the stored signed XML is not the one the SRI received")
+	}
+}
+
+// If the SRI then refuses the unanswered comprobante, it never had it: the next
+// attempt declares the corrected buyer.
+func TestBuyerSnapshot_RefreshedOnceTheSriRefusesTheUnansweredXml(t *testing.T) {
+	f := newBuyerFixture(t)
+	inv, customer := f.customerInvoice()
+	f.gateway.receptionErr = fmt.Errorf("timeout: %w", ErrUnreachable)
+	_ = f.process(inv.ID)
+	f.renameCustomer(customer, "ASEGURADORA V2", "v2@aseguradora.ec")
+	f.gateway.receptionErr = &Rejection{Message: "[SRI-ERROR] FIRMA INVALIDA (ID 39)", Identifiers: []string{"39"}}
+	_ = f.process(inv.ID)
+	if got := f.reload(inv.ID); got.Status != billing_models.InvoiceStatusFailed || f.signedXML(got) != "" {
+		t.Fatalf("after DEVUELTA: status=%q, signed XML kept=%v", got.Status, f.signedXML(got) != "")
+	}
+
+	f.gateway.receptionErr = nil
+	if err := f.process(inv.ID); err != nil {
+		t.Fatalf("retry: %v", err)
+	}
+	got := f.reload(inv.ID)
+	if got.Status != billing_models.InvoiceStatusAuthorized || got.BuyerName != "ASEGURADORA V2" ||
+		!strings.Contains(f.signedXML(got), "<razonSocialComprador>ASEGURADORA V2</razonSocialComprador>") {
+		t.Fatalf("status=%q snapshot=%+v, want authorized with the corrected buyer", got.Status, got.BuyerSnapshot)
 	}
 }
 

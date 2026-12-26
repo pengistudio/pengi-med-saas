@@ -101,7 +101,7 @@ func (l *Lifecycle) Process(kind Kind, id uint64) error {
 		// failed (a retry signs it from scratch) instead of dereferencing nil.
 		if doc.AccessKey == nil || *doc.AccessKey == "" {
 			l.logger.Error("received SRI document has no access key", zap.String("kind", kind.Name), zap.Uint("id", doc.ID))
-			l.fail(kind, doc, "", fmt.Errorf("received %s %d has no access key", kind.Name, doc.ID), ErrorCodeInternal)
+			l.fail(kind, doc, fmt.Errorf("received %s %d has no access key", kind.Name, doc.ID), ErrorCodeInternal)
 			return nil
 		}
 		tenant, err := l.tenant(doc.TenantID)
@@ -130,7 +130,7 @@ func (l *Lifecycle) attempt(kind Kind, doc document) (err error) {
 		accessKey = *doc.AccessKey
 	}
 	fail := func(err error, code string) error {
-		return l.fail(kind, doc, accessKey, err, code)
+		return l.fail(kind, doc, err, code)
 	}
 	defer func() {
 		if r := recover(); r != nil {
@@ -168,36 +168,24 @@ func (l *Lifecycle) attempt(kind Kind, doc document) (err error) {
 	if accessKey, err = l.ensureAccessKey(kind, doc, tenant); err != nil {
 		return fail(err, ErrorCodeInternal)
 	}
-	xml, err := kind.BuildXML(l.db, doc.ID, tenant, accessKey, doc.ambiente())
-	if errors.Is(err, ErrMissingAddress) {
-		return fail(fmt.Errorf("build XML: %w", err), ErrorCodeMissingAddress)
-	}
-	if errors.Is(err, sri_services.ErrInvalidLineTax) {
-		return fail(fmt.Errorf("build XML: %w", err), ErrorCodeInvalidLineTax)
-	}
-	for sentinel, code := range buildErrorCodes {
-		if errors.Is(err, sentinel) {
-			return fail(fmt.Errorf("build XML: %w", err), code)
+	// A signed XML still stored is one an earlier attempt may have delivered:
+	// the SRI did not answer, or the worker died before recording its answer.
+	// If the SRI has it, that is the comprobante it will authorize, so exactly
+	// that one is sent again: rebuilding it could store and print a buyer the
+	// SRI never saw (ADR 0001). Once the SRI refuses it the file is removed and
+	// the next attempt builds a corrected one.
+	var signed string
+	if l.docs.Files.Exists(tenant.ID, signedXMLName(kind, accessKey)) {
+		stored, err := l.docs.Files.Read(tenant.ID, signedXMLName(kind, accessKey))
+		if err != nil {
+			return fail(fmt.Errorf("read signed XML of an unanswered attempt: %w", err), ErrorCodeInternal)
 		}
-	}
-	if err != nil {
-		return fail(fmt.Errorf("build XML: %w", err), ErrorCodeInternal)
-	}
-	p12, err := l.docs.Files.Read(tenant.ID, certificateName)
-	if err != nil {
-		return fail(fmt.Errorf("read P12 certificate: %w", err), ErrorCodeMissingSignature)
-	}
-	signed, err := l.gateway.Sign(p12, password, xml)
-	if err != nil {
-		code := ErrorCodeInternal
-		var signingErr *SigningError
-		if errors.As(err, &signingErr) {
-			code = signerErrorCodes[signingErr.Code]
+		signed = string(stored)
+	} else {
+		var code string
+		if signed, code, err = l.sign(kind, doc, tenant, password, accessKey); err != nil {
+			return fail(err, code)
 		}
-		return fail(fmt.Errorf("sign XML: %w", err), code)
-	}
-	if err := l.docs.Files.Write(tenant.ID, signedXMLName(kind, accessKey), []byte(signed)); err != nil {
-		return fail(fmt.Errorf("store signed XML: %w", err), ErrorCodeInternal)
 	}
 	if err := l.update(kind, doc.ID, map[string]any{"status": billing_models.InvoiceStatusSigned}); err != nil {
 		return fail(err, ErrorCodeInternal)
@@ -206,6 +194,7 @@ func (l *Lifecycle) attempt(kind Kind, doc document) (err error) {
 	if err := l.gateway.SubmitForReception(signed, doc.ambiente()); err != nil {
 		var rejection *Rejection
 		if errors.As(err, &rejection) {
+			l.removeSignedXML(kind, doc, accessKey)
 			return fail(fmt.Errorf("SRI returned the comprobante: %w", err), sriErrorCode(rejection.Identifiers, ErrorCodeReturned))
 		}
 		return fail(fmt.Errorf("submit to SRI reception: %w", err), ErrorCodeInternal)
@@ -224,6 +213,43 @@ func (l *Lifecycle) attempt(kind Kind, doc document) (err error) {
 
 	l.authorize(kind, doc, tenant, accessKey)
 	return nil
+}
+
+// sign builds the document's XML from its current data, signs it and stores it.
+// On failure it also returns the error_code to record.
+func (l *Lifecycle) sign(kind Kind, doc document, tenant tenant_models.Tenant, password, accessKey string) (signed, code string, err error) {
+	xml, err := kind.BuildXML(l.db, doc.ID, tenant, accessKey, doc.ambiente())
+	if errors.Is(err, ErrMissingAddress) {
+		return "", ErrorCodeMissingAddress, fmt.Errorf("build XML: %w", err)
+	}
+	if errors.Is(err, sri_services.ErrInvalidLineTax) {
+		return "", ErrorCodeInvalidLineTax, fmt.Errorf("build XML: %w", err)
+	}
+	for sentinel, code := range buildErrorCodes {
+		if errors.Is(err, sentinel) {
+			return "", code, fmt.Errorf("build XML: %w", err)
+		}
+	}
+	if err != nil {
+		return "", ErrorCodeInternal, fmt.Errorf("build XML: %w", err)
+	}
+	p12, err := l.docs.Files.Read(tenant.ID, certificateName)
+	if err != nil {
+		return "", ErrorCodeMissingSignature, fmt.Errorf("read P12 certificate: %w", err)
+	}
+	signed, err = l.gateway.Sign(p12, password, xml)
+	if err != nil {
+		code := ErrorCodeInternal
+		var signingErr *SigningError
+		if errors.As(err, &signingErr) {
+			code = signerErrorCodes[signingErr.Code]
+		}
+		return "", code, fmt.Errorf("sign XML: %w", err)
+	}
+	if err := l.docs.Files.Write(tenant.ID, signedXMLName(kind, accessKey), []byte(signed)); err != nil {
+		return "", ErrorCodeInternal, fmt.Errorf("store signed XML: %w", err)
+	}
+	return signed, "", nil
 }
 
 // authorize queries the SRI's decision for a received document. Anything short
@@ -252,9 +278,7 @@ func (l *Lifecycle) authorize(kind Kind, doc document, tenant tenant_models.Tena
 			log.Error("failed to persist SRI rejection", zap.Error(err))
 			return
 		}
-		if err := l.docs.Files.Remove(doc.TenantID, signedXMLName(kind, accessKey)); err != nil {
-			log.Error("failed to remove signed XML of rejected document", zap.Error(err))
-		}
+		l.removeSignedXML(kind, doc, accessKey)
 
 	case Authorized:
 		if err := l.update(kind, doc.ID, map[string]any{
@@ -334,9 +358,9 @@ func (l *Lifecycle) ensureAccessKey(kind Kind, doc document, tenant tenant_model
 }
 
 // fail records a failed attempt before reception and returns err for the caller.
-// Unreachable errors become connection_error regardless of code. The signed XML
-// is removed (the next attempt re-signs); the access key is kept.
-func (l *Lifecycle) fail(kind Kind, doc document, accessKey string, err error, code string) error {
+// Unreachable errors become connection_error regardless of code. The access key
+// is kept, and so is a signed XML the SRI may have received (see attempt).
+func (l *Lifecycle) fail(kind Kind, doc document, err error, code string) error {
 	status := billing_models.InvoiceStatusFailed
 	if errors.Is(err, ErrUnreachable) {
 		status, code = billing_models.InvoiceStatusConnectionError, ErrorCodeConnection
@@ -348,12 +372,15 @@ func (l *Lifecycle) fail(kind Kind, doc document, accessKey string, err error, c
 	}); updErr != nil {
 		l.logger.Error("failed to persist SRI document failure", zap.String("kind", kind.Name), zap.Uint("id", doc.ID), zap.Error(updErr))
 	}
-	if accessKey != "" {
-		if rmErr := l.docs.Files.Remove(doc.TenantID, signedXMLName(kind, accessKey)); rmErr != nil {
-			l.logger.Error("failed to remove signed XML after failure", zap.String("kind", kind.Name), zap.Uint("id", doc.ID), zap.Error(rmErr))
-		}
-	}
 	return err
+}
+
+// removeSignedXML discards a comprobante the SRI refused, so the next attempt
+// builds and signs a corrected one.
+func (l *Lifecycle) removeSignedXML(kind Kind, doc document, accessKey string) {
+	if err := l.docs.Files.Remove(doc.TenantID, signedXMLName(kind, accessKey)); err != nil {
+		l.logger.Error("failed to remove signed XML refused by the SRI", zap.String("kind", kind.Name), zap.Uint("id", doc.ID), zap.Error(err))
+	}
 }
 
 // signatureExpired reports whether the tenant's P12 certificate is past its

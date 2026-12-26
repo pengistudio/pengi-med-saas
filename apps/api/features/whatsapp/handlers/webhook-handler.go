@@ -626,21 +626,21 @@ func (h *WebhookHandler) answer(db *gorm.DB, tenantID uint, m whatsapp.WebhookMe
 }
 
 // applyOptOut withdraws WhatsApp consent from every patient of the tenant
-// whose phone normalizes to the sender's number. Phones are free text, so the
-// match is done in Go over the opted-in patients.
+// whose phone normalizes to the sender's number. Patients who had not consented
+// yet are marked too: STOP may be their answer to the consent question.
 func (h *WebhookHandler) applyOptOut(db *gorm.DB, tenantID uint, rawFrom string) {
 	from, err := whatsapp_services.NormalizePhone("+" + rawFrom)
 	if err != nil {
 		return
 	}
-	var patients []clinical_models.Patient
-	if err := db.Select("id", "phone").Where("whatsapp_opt_in = ? AND phone <> ''", true).Find(&patients).Error; err != nil {
+	patients, err := whatsapp_services.PatientsByPhone(db, from)
+	if err != nil {
 		h.logger.Error("whatsapp webhook: failed to load patients for opt-out", zap.Uint("tenant_id", tenantID), zap.Error(err))
 		return
 	}
 	var ids []uint
 	for _, p := range patients {
-		if to, err := whatsapp_services.NormalizePhone(p.Phone); err == nil && to == from {
+		if p.WhatsAppOptIn || p.WhatsAppOptInSource != clinical_models.WhatsAppOptInSourceStop {
 			ids = append(ids, p.ID)
 		}
 	}

@@ -25,7 +25,7 @@ import { DataTable } from "@/components/custom/table/data-table";
 import usePermission from "@/hooks/use-permission";
 import { PERMISSIONS, ZERO } from "@/lib/constants";
 import { getCustomerColumns } from "@/sections/columns/billing/customer-columns";
-import { useRowStore } from "@/store/row-store";
+import { rowsAs, useRowStore } from "@/store/row-store";
 
 const PAGE_LIMIT = 20;
 
@@ -98,8 +98,8 @@ const CustomerList = () => {
 
 	const handleDelete = async () => {
 		// As this list didn't have bulk delete implemented in API, we delete rows individually
-		for (const id of rows) {
-			await deleteCustomer(Number(id));
+		for (const row of rowsAs<Customer>(rows)) {
+			await deleteCustomer(row.original.ID);
 		}
 		reloadCustomers();
 	};

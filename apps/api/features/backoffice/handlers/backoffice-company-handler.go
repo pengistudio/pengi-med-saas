@@ -98,10 +98,11 @@ func (h *BackofficeCompanyHandler) CreateCompany(c *gin.Context) envelope.Respon
 	var company company_models.Company
 
 	err := h.db.Transaction(func(tx *gorm.DB) error {
-		// 1. Create Tenant
+		// 1. Create Tenant — DisplayToken is required (uniqueIndex)
 		tenant := tenant_models.Tenant{
-			Name: req.TradeName,
-			Slug: slugify(req.TradeName),
+			Name:         req.TradeName,
+			Slug:         slugify(req.TradeName),
+			DisplayToken: tenant_models.NewDisplayToken(),
 		}
 		if err := tx.Create(&tenant).Error; err != nil {
 			return fmt.Errorf("failed to create tenant: %w", err)

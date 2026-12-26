@@ -31,6 +31,7 @@ type fakeGateway struct {
 	authEnvs       []string
 	receptionEnvs  []string
 	signedInputs   []string
+	submitted      []string
 }
 
 func (g *fakeGateway) Sign(p12 []byte, password string, xml string) (string, error) {
@@ -45,6 +46,7 @@ func (g *fakeGateway) Sign(p12 []byte, password string, xml string) (string, err
 func (g *fakeGateway) SubmitForReception(signedXML string, sriEnv string) error {
 	g.receptionCalls++
 	g.receptionEnvs = append(g.receptionEnvs, sriEnv)
+	g.submitted = append(g.submitted, signedXML)
 	return g.receptionErr
 }
 
@@ -266,7 +268,7 @@ func TestProcess_ReturnedBySri_FailsKeepingKeyAndRemovingXml(t *testing.T) {
 	}
 }
 
-func TestProcess_ReceptionUnreachable_RetryResendsSameKey(t *testing.T) {
+func TestProcess_ReceptionUnreachable_RetryResendsSameXml(t *testing.T) {
 	f := newFixture(t)
 	inv := f.invoice(billing_models.InvoiceStatusPending)
 	f.gateway.receptionErr = fmt.Errorf("submit: %w", ErrUnreachable)
@@ -287,8 +289,8 @@ func TestProcess_ReceptionUnreachable_RetryResendsSameKey(t *testing.T) {
 	if got.Status != billing_models.InvoiceStatusAuthorized {
 		t.Fatalf("status = %q, want authorized", got.Status)
 	}
-	if len(f.gateway.signedInputs) != 2 || f.gateway.signedInputs[0] != f.gateway.signedInputs[1] {
-		t.Fatalf("signed XML per attempt = %v, want the same key both times", f.gateway.signedInputs)
+	if f.gateway.signCalls != 1 || len(f.gateway.submitted) != 2 || f.gateway.submitted[0] != f.gateway.submitted[1] {
+		t.Fatalf("sign calls %d, submitted %v, want the same signed XML both times", f.gateway.signCalls, f.gateway.submitted)
 	}
 }
 

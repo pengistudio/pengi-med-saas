@@ -5,13 +5,16 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"strconv"
+	"strings"
 	"testing"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 
+	clinical_models "pengi-med-saas/features/clinical/models"
 	company_models "pengi-med-saas/features/companies/models"
+	tenant_models "pengi-med-saas/features/tenants/models"
 	user_models "pengi-med-saas/features/users/models"
 	"pengi-med-saas/testutils"
 )
@@ -206,5 +209,28 @@ func TestGetCompanyUsers_TwoFactorFlag(t *testing.T) {
 	}
 	if len(got) != 2 || !got["locked"] || got["expired"] {
 		t.Errorf("two_factor_enabled flags = %v, want locked=true expired=false", got)
+	}
+}
+
+// display_token is unique: without a token of its own, the second company
+// created from the backoffice clashed with the first.
+func TestCreateCompany_EachGetsItsOwnDisplayToken(t *testing.T) {
+	db := testutils.SetupTestDB(t, &tenant_models.Tenant{}, &company_models.Company{}, &clinical_models.ExamCatalogItem{}, &clinical_models.ExamProfile{})
+	h := NewBackofficeCompanyHandler(db, zap.NewNop())
+	for _, name := range []string{"Norte", "Sur"} {
+		c, _ := gin.CreateTestContext(httptest.NewRecorder())
+		c.Request = httptest.NewRequest("POST", "/", strings.NewReader(`{"legal_name":"L","trade_name":"`+name+`"}`))
+		if resp := h.CreateCompany(c); resp.Code != http.StatusCreated {
+			t.Fatalf("CreateCompany(%s) = %d %q", name, resp.Code, resp.Message)
+		}
+	}
+	var tenants []tenant_models.Tenant
+	if err := db.Find(&tenants).Error; err != nil {
+		t.Fatal(err)
+	}
+	for _, tenant := range tenants {
+		if !tenant_models.IsDisplayToken(tenant.DisplayToken) {
+			t.Errorf("%s: display token %q", tenant.Slug, tenant.DisplayToken)
+		}
 	}
 }

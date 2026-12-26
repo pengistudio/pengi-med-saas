@@ -15,6 +15,9 @@ import (
 func TestApplyPaidSubscription_RenewalClampsToTheEndOfTheMonth(t *testing.T) {
 	db := testutils.SetupTestDB(t, &company_models.Company{}, &company_models.Plan{}, &company_models.Subscription{})
 	loc := company_models.SubscriptionLocation
+	now = func() time.Time { return time.Date(2027, time.January, 15, 15, 0, 0, 0, loc) }
+	t.Cleanup(func() { now = time.Now })
+
 	company := company_models.Company{TradeName: "Clínica Norte", PlanCode: "pro"}
 	if err := db.Create(&company).Error; err != nil {
 		t.Fatal(err)

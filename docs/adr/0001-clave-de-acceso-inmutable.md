@@ -1,6 +1,6 @@
 # La clave de acceso de un comprobante es inmutable y no se reenvía mientras el SRI lo procesa
 
-Cada comprobante electrónico recibe su clave de acceso una sola vez, en el primer intento de procesamiento, y todos los reintentos la reutilizan. Antes de la recepción el XML se puede regenerar y volver a firmar (P12 renovado, datos del tenant corregidos). Una vez recibido, mientras el SRI lo procesa o se espera su autorización, no se vuelve a firmar ni a enviar: solo se consulta la autorización. Si el SRI lo declara No autorizado (NAT), se corrige la causa y se reenvía con la misma clave y el mismo secuencial, y solo cuando un usuario lo reintenta.
+Cada comprobante electrónico recibe su clave de acceso una sola vez, en el primer intento de procesamiento, y todos los reintentos la reutilizan. Antes de la recepción el XML se puede regenerar y volver a firmar (P12 renovado, datos del tenant corregidos). Si se envió pero el SRI no respondió (timeout, caída), puede haberlo recibido: los reintentos reenvían exactamente el mismo XML firmado hasta que responda, y solo si lo devuelve se regenera con los datos corregidos. Una vez recibido, mientras el SRI lo procesa o se espera su autorización, no se vuelve a firmar ni a enviar: solo se consulta la autorización. Si el SRI lo declara No autorizado (NAT), se corrige la causa y se reenvía con la misma clave y el mismo secuencial, y solo cuando un usuario lo reintenta.
 
 Esto sigue la ficha técnica del SRI (esquema offline). La decisión se tomó con la v2.26 (05/03/2024) y se revisó contra la **v2.34** (27/07/2026), la vigente: entre ambas no cambió la estructura base de factura, nota de crédito y nota de débito ni las reglas aquí citadas (los cambios son retenciones, ISD, RIDE, servicios web de consulta, anexos sectoriales y el Anexo 26), así que la decisión se mantiene. §5.10, §8.18 y la nota del error 70 se revisaron en la v2.34; §5.12 conserva la numeración de la v2.26 y no se volvió a verificar. Ver `docs/research/2026-12-15-facturacion-electronica-sri.md`.
 
@@ -24,6 +24,7 @@ La clave también lleva el ambiente en que se generó (dígito 24). Con el ambie
 Confirmado contra la ficha v2.34 y cubierto por tests (con un SRI falso, `billing/handlers/sri_happy_path_test.go` y `sri-document/`):
 
 - Clave y secuencial se fijan en el primer intento y no cambian en los reintentos, tampoco al reenviar un NAT corregido.
+- Un envío sin respuesta se reintenta con el mismo XML. Si se regenerara y el SRI ya tuviera el primero, respondería 43 y Pengi mostraría, imprimiría y enviaría un comprador que el SRI no tiene. A cambio, corregir el cliente mientras el SRI no responde no cambia esa factura si el SRI termina autorizándola.
 - 43, 45 y 70 en la recepción cuentan como recibido; un documento recibido no se vuelve a firmar ni a enviar.
 - Si el SRI no responde la autorización en 24 h (nota 2), el documento sigue recibido, se avisa al usuario y se sigue consultando como máximo una vez por hora (`AuthorizationOverdueAfter`); nunca se reenvía ni se genera otra clave.
 - No hay claves ni secuenciales duplicados: índices únicos en base de datos y un contador por ambiente (§8.18).

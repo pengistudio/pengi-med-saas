@@ -6,6 +6,7 @@ import { configDefaults, defineConfig } from "vitest/config";
 // context doesn't allow, or set process.env.TZ, which a thread ignores.
 const needsProcess = [
 	"src/__tests__/exam-result-item.test.tsx",
+	"src/__tests__/medical-certificate-rest-dates.test.tsx",
 	"src/__tests__/mfa-required.test.tsx",
 	"src/__tests__/refresh-environment.test.tsx",
 ];
