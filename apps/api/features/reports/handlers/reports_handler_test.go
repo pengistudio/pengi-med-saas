@@ -481,9 +481,44 @@ func TestAppointments_PlainDateBelongsToItsDay(t *testing.T) {
 	for _, d := range []string{"2026-03-09", "2026-03-10", "2026-03-10", "2026-03-11"} {
 		f.create(&clinical_models.Appointment{TenantID: tenantA, PatientID: pat.ID, Date: day(d), Status: "completed"})
 	}
+	// A date saved with a time still belongs to its day, up to the last second.
+	f.create(&clinical_models.Appointment{TenantID: tenantA, PatientID: pat.ID, Date: day("2026-03-11").Add(-time.Second), Status: "completed"})
 	r := decode[reports_dto.AppointmentsReport](t, get(tenantA, f.h.Appointments, "from=2026-03-10&to=2026-03-10"))
-	if r.Totals.Total != 2 || len(r.Series) != 1 || r.Series[0].Day != "2026-03-10" {
-		t.Errorf("totals %+v series %+v, want 2 on 2026-03-10", r.Totals, r.Series)
+	if r.Totals.Total != 3 || len(r.Series) != 1 || r.Series[0].Day != "2026-03-10" {
+		t.Errorf("totals %+v series %+v, want 3 on 2026-03-10", r.Totals, r.Series)
+	}
+}
+
+// A patient of the range is recurring only through an earlier appointment of
+// this tenant that is neither cancelled nor deleted, whoever the doctor was.
+func TestAppointments_WhatMakesAPatientRecurring(t *testing.T) {
+	inRange := time.Date(2026, 3, 10, 0, 0, 0, 0, time.UTC)
+	before := inRange.AddDate(0, 0, -1)
+	const recurring, isNew = 1, 0
+	for name, tc := range map[string]struct {
+		earlier clinical_models.Appointment
+		want    int
+	}{
+		"day before the range, other doctor": {clinical_models.Appointment{TenantID: tenantA, Date: before, Status: "completed"}, recurring},
+		"first day of the range":             {clinical_models.Appointment{TenantID: tenantA, Date: inRange, Status: "completed"}, isNew},
+		"cancelled":                          {clinical_models.Appointment{TenantID: tenantA, Date: before, Status: "cancelled"}, isNew},
+		"deleted":                            {clinical_models.Appointment{TenantID: tenantA, Date: before, Status: "completed", Model: gorm.Model{DeletedAt: gorm.DeletedAt{Time: before, Valid: true}}}, isNew},
+		"another tenant":                     {clinical_models.Appointment{TenantID: tenantB, Date: before, Status: "completed"}, isNew},
+	} {
+		t.Run(name, func(t *testing.T) {
+			f := setup(t)
+			doc, pat, _ := f.seedTenant(tenantA)
+			tc.earlier.PatientID = pat.ID
+			f.create(&tc.earlier)
+			f.create(&clinical_models.Appointment{TenantID: tenantA, PatientID: pat.ID, DoctorID: &doc.ID, Date: inRange, Status: "completed"})
+			// Cancelled in the range: not a patient of the range at all.
+			f.create(&clinical_models.Appointment{TenantID: tenantA, PatientID: pat.ID + 1, DoctorID: &doc.ID, Date: inRange, Status: "cancelled"})
+
+			r := decode[reports_dto.AppointmentsReport](t, get(tenantA, f.h.Appointments, fmt.Sprintf("from=2026-03-10&to=2026-03-12&doctor_id=%d", doc.ID)))
+			if r.Patients.Recurring != tc.want || r.Patients.New != 1-tc.want {
+				t.Errorf("patients = %+v, want %d recurring of 1", r.Patients, tc.want)
+			}
+		})
 	}
 }
 

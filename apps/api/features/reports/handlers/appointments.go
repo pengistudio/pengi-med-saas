@@ -13,11 +13,11 @@ import (
 )
 
 // appointmentsQuery is the appointments whose date falls in the range. The
-// date column holds a plain calendar date, compared as DATE(date) like the
-// agenda does.
+// date column holds a plain calendar date. It is compared bare, not as
+// DATE(date), so PostgreSQL can use idx_appointments_tenant_date.
 func appointmentsQuery(db *gorm.DB, f filter) *gorm.DB {
 	q := db.Model(&clinical_models.Appointment{}).
-		Where("DATE(appointments.date) >= DATE(?) AND DATE(appointments.date) <= DATE(?)", utcDay(f.from), utcDay(f.to))
+		Where("appointments.date >= DATE(?) AND appointments.date < DATE(?)", utcDay(f.from), utcDay(f.to.AddDate(0, 0, 1)))
 	if f.doctorID != nil {
 		q = q.Where("appointments.doctor_id = ?", *f.doctorID)
 	}
@@ -36,11 +36,18 @@ const statusCounts = "COUNT(*) AS total, " +
 	"SUM(CASE WHEN appointments.status = 'cancelled' THEN 1 ELSE 0 END) AS cancelled, " +
 	"SUM(CASE WHEN appointments.status = 'no_show' THEN 1 ELSE 0 END) AS no_show"
 
+// largestFirst sorts grouped rows by their count, descending. The groups are
+// read in id order first, so rows with the same count don't change places when
+// PostgreSQL picks another plan for the GROUP BY.
+func largestFirst(db *gorm.DB, count, id string, groups *gorm.DB) *gorm.DB {
+	return db.Table("(?) AS g", groups.Order(id)).Order(count + " DESC")
+}
+
 func (h *ReportsHandler) buildAppointments(db *gorm.DB, tenantID uint, f filter) (reports_dto.AppointmentsReport, error) {
 	report := reports_dto.AppointmentsReport{Filters: f.dto()}
 
 	var byStatus []reports_dto.AppointmentStatus
-	if err := appointmentsQuery(db, f).Select("appointments.status AS status, COUNT(*) AS count").Group("appointments.status").Scan(&byStatus).Error; err != nil {
+	if err := appointmentsQuery(db, f).Select("appointments.status AS status, COUNT(*) AS count").Group("appointments.status").Order("appointments.status").Scan(&byStatus).Error; err != nil {
 		return report, err
 	}
 	rank := map[string]int{"scheduled": 0, "confirmed": 1, statusCompleted: 2, statusCancelled: 3, statusNoShow: 4}
@@ -62,18 +69,18 @@ func (h *ReportsHandler) buildAppointments(db *gorm.DB, tenantID uint, f filter)
 	}
 
 	report.ByDoctor = []reports_dto.AppointmentByDoctor{}
-	if err := appointmentsQuery(db, f).
+	if err := largestFirst(db, "total", "doctor_id", appointmentsQuery(db, f).
 		Joins("LEFT JOIN doctors d ON d.id = appointments.doctor_id AND d.tenant_id = appointments.tenant_id").
-		Select("appointments.doctor_id AS doctor_id, MAX(d.full_name) AS doctor_name, " + statusCounts).
-		Group("appointments.doctor_id").Order("total DESC").Scan(&report.ByDoctor).Error; err != nil {
+		Select("appointments.doctor_id AS doctor_id, MAX(d.full_name) AS doctor_name, "+statusCounts).
+		Group("appointments.doctor_id")).Scan(&report.ByDoctor).Error; err != nil {
 		return report, err
 	}
 
 	report.ByType = []reports_dto.AppointmentByType{}
-	if err := appointmentsQuery(db, f).
+	if err := largestFirst(db, "count", "type_id", appointmentsQuery(db, f).
 		Joins("LEFT JOIN appointment_types t ON t.id = appointments.appointment_type_id AND t.tenant_id = appointments.tenant_id").
 		Select("appointments.appointment_type_id AS type_id, MAX(t.name) AS type_name, COUNT(*) AS count").
-		Group("appointments.appointment_type_id").Order("count DESC").Scan(&report.ByType).Error; err != nil {
+		Group("appointments.appointment_type_id")).Scan(&report.ByType).Error; err != nil {
 		return report, err
 	}
 
@@ -84,19 +91,21 @@ func (h *ReportsHandler) buildAppointments(db *gorm.DB, tenantID uint, f filter)
 		return report, err
 	}
 
-	// New vs recurring: distinct patients attended or expected in the range,
-	// new when their first appointment ever (cancelled ones don't count) falls
-	// inside it.
-	first := "JOIN (SELECT patient_id, CAST(MIN(DATE(date)) AS TEXT) AS first_day FROM appointments " +
-		"WHERE tenant_id = ? AND deleted_at IS NULL AND status <> 'cancelled' GROUP BY patient_id) fa ON fa.patient_id = appointments.patient_id"
-	var patients struct{ New, Recurring int }
-	if err := appointmentsQuery(db, f).Joins(first, tenantID).Where("appointments.status <> 'cancelled'").
-		Select("COUNT(DISTINCT CASE WHEN fa.first_day >= ? THEN appointments.patient_id END) AS new, "+
-			"COUNT(DISTINCT CASE WHEN fa.first_day < ? THEN appointments.patient_id END) AS recurring",
-			f.from.Format("2006-01-02"), f.from.Format("2006-01-02")).Scan(&patients).Error; err != nil {
+	// Distinct patients attended or expected in the range (cancelled ones don't
+	// count). Recurring: they also have an earlier appointment, with any doctor.
+	// Both counts share a statement, so they see the same data. EXISTS stays in
+	// WHERE: as a column it can't become a join, and its estimated cost over a
+	// year is high enough to trigger PostgreSQL's JIT on a large clinic.
+	expected := func() *gorm.DB {
+		return appointmentsQuery(db, f).Where("appointments.status <> 'cancelled'").Select("COUNT(DISTINCT appointments.patient_id)")
+	}
+	recurring := expected().Where("EXISTS (SELECT 1 FROM appointments e WHERE e.patient_id = appointments.patient_id AND e.tenant_id = ? "+
+		"AND e.deleted_at IS NULL AND e.status <> 'cancelled' AND e.date < DATE(?))", tenantID, f.from.Format("2006-01-02"))
+	var patients struct{ Total, Recurring int }
+	if err := db.Raw("SELECT (?) AS total, (?) AS recurring", expected(), recurring).Scan(&patients).Error; err != nil {
 		return report, err
 	}
-	report.Patients = reports_dto.AppointmentPatients{New: patients.New, Recurring: patients.Recurring}
+	report.Patients = reports_dto.AppointmentPatients{New: patients.Total - patients.Recurring, Recurring: patients.Recurring}
 	return report, nil
 }
 
