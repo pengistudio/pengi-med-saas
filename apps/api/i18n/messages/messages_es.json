@@ -5516,6 +5516,10 @@
         "value": "Agregar tarea"
     },
     {
+        "key": "tasks.column.show_more",
+        "value": "Mostrar más tareas ({shown} de {total})"
+    },
+    {
         "key": "tasks.lane.empty.todo",
         "value": "No hay tareas pendientes."
     },

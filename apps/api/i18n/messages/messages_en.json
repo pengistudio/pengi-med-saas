@@ -5516,6 +5516,10 @@
         "value": "Add task"
     },
     {
+        "key": "tasks.column.show_more",
+        "value": "Show more tasks ({shown} of {total})"
+    },
+    {
         "key": "tasks.lane.empty.todo",
         "value": "Nothing pending."
     },

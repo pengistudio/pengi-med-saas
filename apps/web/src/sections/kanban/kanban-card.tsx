@@ -12,9 +12,14 @@ import TaskFormDialog from "./task-form-dialog";
 
 interface KanbanCardProps {
 	task: Task;
+	/**
+	 * First hidden task of the lane, when the dragged card is shown in its place:
+	 * dropping there means dropping on that task.
+	 */
+	standsInFor?: number;
 }
 
-export default function KanbanCard({ task }: KanbanCardProps) {
+export default function KanbanCard({ task, standsInFor }: KanbanCardProps) {
 	const {
 		attributes,
 		listeners,
@@ -22,10 +27,16 @@ export default function KanbanCard({ task }: KanbanCardProps) {
 		transform,
 		transition,
 		isDragging,
-	} = useSortable({ id: task.id });
+	} = useSortable({
+		id: task.id,
+		data: { standsInFor },
+	});
 	const { removeTask } = useKanbanStore();
 	const [isEditOpen, setIsEditOpen] = useState(false);
 	const [isDetailsOpen, setIsDetailsOpen] = useState(false);
+	// Mounted on first open and kept after, so closing still animates.
+	const [hasOpened, setHasOpened] = useState(false);
+	if ((isDetailsOpen || isEditOpen) && !hasOpened) setHasOpened(true);
 
 	const style = {
 		transform: CSS.Transform.toString(transform),
@@ -75,6 +86,7 @@ export default function KanbanCard({ task }: KanbanCardProps) {
 			<button
 				ref={setNodeRef}
 				style={style}
+				data-task-id={task.id}
 				className="group w-full cursor-grab appearance-none rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
 				{...attributes}
 				{...listeners}
@@ -84,19 +96,23 @@ export default function KanbanCard({ task }: KanbanCardProps) {
 				<TaskCardContent task={task} />
 			</button>
 
-			<TaskDetailsPanel
-				open={isDetailsOpen}
-				onOpenChange={setIsDetailsOpen}
-				task={task}
-				onEdit={handleEdit}
-				onDelete={handleDelete}
-			/>
+			{hasOpened && (
+				<>
+					<TaskDetailsPanel
+						open={isDetailsOpen}
+						onOpenChange={setIsDetailsOpen}
+						task={task}
+						onEdit={handleEdit}
+						onDelete={handleDelete}
+					/>
 
-			<TaskFormDialog
-				open={isEditOpen}
-				onOpenChange={setIsEditOpen}
-				initialTask={task}
-			/>
+					<TaskFormDialog
+						open={isEditOpen}
+						onOpenChange={setIsEditOpen}
+						initialTask={task}
+					/>
+				</>
+			)}
 		</>
 	);
 }
