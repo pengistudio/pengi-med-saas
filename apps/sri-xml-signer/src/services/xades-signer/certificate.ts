@@ -1,5 +1,6 @@
 import forge from "node-forge";
 import { CertificateError } from "./certificate-error";
+import "./native-kdf";
 
 export interface CertificateData {
 	privateKeyPem: string;
