@@ -67,7 +67,8 @@ grep -rho 'GlobalDBMap\["[^"]*"\]' apps/api/migrations/code-migrations/2026/*.go
 ## Cómo se ejecutan
 
 - `RunAllMigrations` (en cada arranque de la API) llama a `RunMigrations`, que
-  hace `AutoMigrate` y luego `database.ExecuteAll`.
+  hace `AutoMigrate` y luego `database.ExecuteAll`. Si nada cambió desde la
+  última pasada, se salta (ver [Arranque sin cambios](#arranque-sin-cambios)).
 - `ExecuteAll` lee la tabla de migraciones ejecutadas y corre, **en una sola
   transacción**, las que falten, ordenadas por fecha e índice del ID. Si una
   falla, no se registra ninguna y la API no arranca.
@@ -89,6 +90,31 @@ grep -rho 'GlobalDBMap\["[^"]*"\]' apps/api/migrations/code-migrations/2026/*.go
   `migrations/baseline_test.go`.
 - Sufijos no numéricos (`DB20260315_CIE10_SEED`) se ordenan como índice 0 de su
   fecha.
+
+---
+
+## Arranque sin cambios
+
+Recorrer todos los modelos con `AutoMigrate` son unas 1.900 consultas (varios
+segundos sin API en cada deploy). `database.MigrateDB` se las salta cuando la
+última pasada completa, con este mismo código y esta misma base, terminó bien y
+no cambió nada. Esa pasada queda en la única fila de `schema_passes`:
+
+- `code`: lo que el código pide (DDL de cada modelo, tablas intermedias,
+  índices, claves foráneas, tags, versión de GORM e IDs de migraciones).
+- `catalog`: el esquema real (tablas, columnas, defaults, índices, constraints).
+- `executed`: las IDs registradas en `db_executes`.
+
+Si algo difiere, falta la fila o falla su lectura, corre la pasada completa,
+como siempre. Un índice borrado a mano, por ejemplo, vuelve en el siguiente
+arranque.
+
+- Un deploy que cambia el esquema paga la pasada completa, y el arranque
+  siguiente también: ese confirma que ya no hay nada que cambiar.
+- **Forzar una pasada completa** en el próximo arranque:
+  `DELETE FROM schema_passes;`
+- Un paso nuevo del arranque que dependa de los modelos va en la lista que
+  recibe `MigrateDB`; si no, puede quedar saltado.
 
 ---
 
