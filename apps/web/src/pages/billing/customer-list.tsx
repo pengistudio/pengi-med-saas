@@ -39,26 +39,29 @@ const CustomerList = () => {
 	const [page, setPage] = React.useState(1);
 	const [totalPages, setTotalPages] = React.useState(1);
 	const [search, setSearch] = React.useState("");
-	const [searchInput, setSearchInput] = React.useState("");
+
+	// Only the latest request applies: a slow answer for a previous search or page
+	// never overwrites the current one.
+	const requestRef = React.useRef(0);
 
 	// Requests the page without flagging loading; callers set it first.
 	// (.then instead of await: the React Compiler lint treats every setState in
 	// an async function as synchronous.)
-	const loadCustomers = React.useCallback(
-		(p: number, s: string) =>
-			getCustomers({
-				page: p,
-				limit: PAGE_LIMIT,
-				search: s,
-			}).then((res) => {
-				if (res.success && res.data) {
-					setCustomerList(res.data.items);
-					setTotalPages(res.data.total_pages);
-				}
-				setLoading(false);
-			}),
-		[],
-	);
+	const loadCustomers = React.useCallback((p: number, s: string) => {
+		const request = ++requestRef.current;
+		return getCustomers({
+			page: p,
+			limit: PAGE_LIMIT,
+			search: s,
+		}).then((res) => {
+			if (request !== requestRef.current) return;
+			if (res.success && res.data) {
+				setCustomerList(res.data.items);
+				setTotalPages(res.data.total_pages);
+			}
+			setLoading(false);
+		});
+	}, []);
 
 	// Show the spinner as soon as the query changes (adjust state during render).
 	const [prevQuery, setPrevQuery] = React.useState({ page, search });
@@ -71,14 +74,10 @@ const CustomerList = () => {
 		loadCustomers(page, search);
 	}, [page, search, loadCustomers]);
 
-	// Debounce search
-	React.useEffect(() => {
-		const timer = setTimeout(() => {
-			setPage(1);
-			setSearch(searchInput);
-		}, 400);
-		return () => clearTimeout(timer);
-	}, [searchInput]);
+	const handleSearch = (value: string) => {
+		setPage(1);
+		setSearch(value);
+	};
 
 	const reloadCustomers = async () => {
 		setLoading(true);
@@ -155,8 +154,8 @@ const CustomerList = () => {
 						</AlertDialog>
 					}
 					searchPlaceholder={textGet("billing.customer.search.placeholder")}
-					searchValue={searchInput}
-					onSearchChange={setSearchInput}
+					searchValue={search}
+					onSearchChange={handleSearch}
 					columns={getCustomerColumns({
 						onEdit: handleEdit,
 						onDelete: handleDeleteRow,

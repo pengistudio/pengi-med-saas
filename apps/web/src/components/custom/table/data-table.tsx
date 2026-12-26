@@ -8,7 +8,6 @@ import {
 	DataTableViewOptions,
 	dataTableFeatures,
 	EmptyState,
-	Input,
 	Skeleton,
 	Table,
 	TableBody,
@@ -31,6 +30,12 @@ import * as React from "react";
 import { useEffect } from "react";
 import { useRowStore } from "@/store/row-store";
 import { DataTablePhoneList } from "./data-table-phone-list";
+import { DataTableSearch } from "./data-table-search";
+
+// How long the user must pause before a search runs: longer when it costs a
+// request than when it filters rows already in memory.
+const SERVER_SEARCH_DELAY_MS = 400;
+const LOCAL_SEARCH_DELAY_MS = 150;
 
 interface DataTableProps<TData extends RowData> {
 	columns: DataTableColumnDef<TData>[];
@@ -38,7 +43,8 @@ interface DataTableProps<TData extends RowData> {
 	loading?: boolean;
 	searchKey?: string;
 	searchPlaceholder?: string;
-	// Server-side search
+	// Search run by the parent. `onSearchChange` is already debounced: pass the
+	// search in effect as `searchValue` and don't debounce again.
 	searchValue?: string;
 	onSearchChange?: (value: string) => void;
 	// Server-side pagination
@@ -131,61 +137,73 @@ export function DataTable<TData extends RowData>({
 	const selectedCount = selectedRows.length;
 	const showBulkActions = bulkActions !== undefined && selectedCount > 0;
 
+	const search = onSearchChange
+		? {
+				value: searchValue ?? "",
+				onChange: onSearchChange,
+				delay: isServerPaginated
+					? SERVER_SEARCH_DELAY_MS
+					: LOCAL_SEARCH_DELAY_MS,
+			}
+		: searchKey
+			? {
+					value: (table.getColumn(searchKey)?.getFilterValue() as string) ?? "",
+					onChange: (value: string) =>
+						table.getColumn(searchKey)?.setFilterValue(value),
+					delay: LOCAL_SEARCH_DELAY_MS,
+				}
+			: null;
+
 	return (
 		<div className="space-y-4">
-			{showBulkActions ? (
-				// Same height as the search row, so the table doesn't jump.
-				<div className="flex min-h-[4.25rem] flex-wrap items-center gap-2 py-4">
-					<span className="text-sm font-medium">
-						{textGet("table.selection.count", { count: selectedCount })}
-					</span>
-					<Button
-						variant="ghost"
-						size="sm"
-						onClick={() => table.resetRowSelection()}
+			<div
+				className={cn(
+					"flex flex-wrap items-center gap-2 py-4",
+					// Same height as the search row, so the table doesn't jump.
+					showBulkActions ? "min-h-[4.25rem]" : "justify-between",
+				)}
+			>
+				{/* Hidden, not unmounted, under the bulk actions: it holds the text
+				    being typed. */}
+				{search && (
+					<div
+						className={cn(
+							"flex w-full items-center sm:max-w-sm",
+							showBulkActions && "hidden",
+						)}
 					>
-						{textGet("table.selection.clear")}
-					</Button>
-					<div className="ml-auto flex flex-wrap items-center gap-2">
-						{bulkActions}
+						<DataTableSearch
+							placeholder={
+								searchPlaceholder || textGet("table.search.placeholder")
+							}
+							{...search}
+						/>
 					</div>
-				</div>
-			) : (
-				<div className="flex flex-wrap items-center justify-between gap-2 py-4">
-					{onSearchChange ? (
-						<div className="flex w-full items-center sm:max-w-sm">
-							<Input
-								placeholder={
-									searchPlaceholder || textGet("table.search.placeholder")
-								}
-								value={searchValue ?? ""}
-								onChange={(event) => onSearchChange(event.target.value)}
-								className="max-w-sm w-full"
-							/>
+				)}
+				{showBulkActions ? (
+					<>
+						<span className="text-sm font-medium">
+							{textGet("table.selection.count", { count: selectedCount })}
+						</span>
+						<Button
+							variant="ghost"
+							size="sm"
+							onClick={() => table.resetRowSelection()}
+						>
+							{textGet("table.selection.clear")}
+						</Button>
+						<div className="ml-auto flex flex-wrap items-center gap-2">
+							{bulkActions}
 						</div>
-					) : searchKey ? (
-						<div className="flex w-full items-center sm:max-w-sm">
-							<Input
-								placeholder={
-									searchPlaceholder || textGet("table.search.placeholder")
-								}
-								value={
-									(table.getColumn(searchKey)?.getFilterValue() as string) ?? ""
-								}
-								onChange={(event) =>
-									table.getColumn(searchKey)?.setFilterValue(event.target.value)
-								}
-								className="max-w-sm w-full"
-							/>
-						</div>
-					) : null}
-					{/* On a phone the filters get their own line and scroll sideways. */}
+					</>
+				) : (
+					// On a phone the filters get their own line and scroll sideways.
 					<div className="flex max-w-full items-center gap-2 overflow-x-auto max-sm:w-full sm:ml-auto">
 						{toolbarRight}
 						<DataTableViewOptions table={table} />
 					</div>
-				</div>
-			)}
+				)}
+			</div>
 
 			{isPhone ? (
 				<DataTablePhoneList

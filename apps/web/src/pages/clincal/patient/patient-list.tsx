@@ -90,7 +90,6 @@ const Clinical = () => {
 		patientPage: page,
 		setPatientPage: setPage,
 	} = useClinicalListStore();
-	const [searchInput, setSearchInput] = React.useState(search);
 
 	const { rows } = useRowStore();
 	// The consent change waiting for confirmation: true = mark, false = clear.
@@ -110,8 +109,12 @@ const Clinical = () => {
 		last_name_desc: textGet("clinical.patient.sort.last_name_desc"),
 	};
 
+	// Only the latest request applies: a slow answer for a previous search or page
+	// never overwrites the current one.
+	const requestRef = React.useRef(0);
 	const fetchPatients = React.useCallback(
 		(p: number, s: string, sv: SortValue) => {
+			const request = ++requestRef.current;
 			const { sort_by, sort_order } = parseSortValue(sv);
 			return getAllPatientsWithLastFollowUp({
 				page: p,
@@ -120,6 +123,7 @@ const Clinical = () => {
 				sort_by,
 				sort_order,
 			}).then((res) => {
+				if (request !== requestRef.current) return;
 				if (res.success && res.data) {
 					setPatients(res.data.items);
 					setTotal(res.data.total);
@@ -150,16 +154,10 @@ const Clinical = () => {
 		fetchPatients(page, search, sortValue);
 	}, [page, search, sortValue, fetchPatients, listVersion]);
 
-	// Debounce search input
-	React.useEffect(() => {
-		// Nothing typed (e.g. on return to the list): keep the remembered page.
-		if (searchInput === search) return;
-		const timer = setTimeout(() => {
-			setPage(1);
-			setSearch(searchInput);
-		}, 400);
-		return () => clearTimeout(timer);
-	}, [searchInput, search, setPage, setSearch]);
+	const handleSearch = (value: string) => {
+		setPage(1);
+		setSearch(value);
+	};
 
 	const sortSelect = (
 		<div className="flex items-center gap-1.5">
@@ -306,8 +304,8 @@ const Clinical = () => {
 					data={patients}
 					loading={loading}
 					searchPlaceholder={textGet("clinical.patient.search.placeholder")}
-					searchValue={searchInput}
-					onSearchChange={setSearchInput}
+					searchValue={search}
+					onSearchChange={handleSearch}
 					pageCount={totalPages}
 					page={page}
 					onPageChange={setPage}

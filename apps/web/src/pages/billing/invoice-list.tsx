@@ -61,7 +61,6 @@ const InvoiceListPage = () => {
 	const [page, setPage] = useState(1);
 	const [totalPages, setTotalPages] = useState(1);
 	const [search, setSearch] = useState("");
-	const [searchInput, setSearchInput] = useState("");
 	const [searchParams] = useSearchParams();
 	// ?status= preselects a filter (the dashboard links to failed invoices).
 	const [statusFilter, setStatusFilter] = useState(() => {
@@ -148,14 +147,10 @@ const InvoiceListPage = () => {
 	}, [fetchInvoices, page, search, statusFilter]);
 	useSriStatusPolling(invoiceList, refreshSilently);
 
-	// Debounce search
-	useEffect(() => {
-		const timer = setTimeout(() => {
-			setPage(1);
-			setSearch(searchInput);
-		}, 400);
-		return () => clearTimeout(timer);
-	}, [searchInput]);
+	const handleSearch = (value: string) => {
+		setPage(1);
+		setSearch(value);
+	};
 
 	// Ids being sent from their row: a second click on the same row is dropped.
 	const sendingRef = useRef(new Set<number>());
@@ -304,8 +299,8 @@ const InvoiceListPage = () => {
 						</>
 					}
 					searchPlaceholder={textGet("billing.invoice.search.placeholder")}
-					searchValue={searchInput}
-					onSearchChange={setSearchInput}
+					searchValue={search}
+					onSearchChange={handleSearch}
 					toolbarRight={
 						<ToggleGroup
 							value={[statusFilter]}
