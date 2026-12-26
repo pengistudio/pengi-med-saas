@@ -1,6 +1,5 @@
 import { formatDistanceToNow } from "date-fns";
 import { enUS, es } from "date-fns/locale";
-import React from "react";
 import { parseBareDate } from "./date-only";
 import { useMessageStore } from "./message-store";
 import type { SupportedLocale } from "./zod-i18n";
@@ -203,20 +202,63 @@ function createText(lang: SupportedLocale, messages: Record<string, string>) {
 	};
 }
 
+/** What `useText` returns, for code that receives it (column builders, helpers). */
+export type AppText = ReturnType<typeof createText>;
+
+// The formatters keep the time zone they were built in. The offsets of a
+// January and a July date are a free way to notice that the device moved to
+// another zone while the tab was open.
+const JANUARY = new Date(Date.UTC(2026, 0, 1));
+const JULY = new Date(Date.UTC(2026, 6, 1));
+
+let shared:
+	| {
+			lang: SupportedLocale;
+			messages: Record<string, string>;
+			winterOffset: number;
+			summerOffset: number;
+			text: AppText;
+	  }
+	| undefined;
+
+/**
+ * One text object for the whole app, rebuilt when the language, the messages
+ * or the device's time zone change. Building the Intl formatters is slow
+ * (about 0.7 ms a set), too slow for every component that shows text.
+ */
+function getSharedText(
+	lang: SupportedLocale,
+	messages: Record<string, string>,
+): AppText {
+	const winterOffset = JANUARY.getTimezoneOffset();
+	const summerOffset = JULY.getTimezoneOffset();
+	if (
+		shared?.lang !== lang ||
+		shared.messages !== messages ||
+		shared.winterOffset !== winterOffset ||
+		shared.summerOffset !== summerOffset
+	) {
+		shared = {
+			lang,
+			messages,
+			winterOffset,
+			summerOffset,
+			text: createText(lang, messages),
+		};
+	}
+	return shared.text;
+}
+
 /**
  * Text and formats in the interface language: the language of the messages
  * currently loaded (it changes when they arrive, not when it is picked), so
- * text, dates and amounts never disagree.
+ * text, dates and amounts never disagree. The object and its functions are
+ * the same in every component until one of those changes, so they are safe as
+ * hook dependencies.
  */
 const useText = () => {
 	const { messages, lang } = useMessageStore();
-	return React.useMemo(
-		() => createText(lang ?? "es", messages),
-		[lang, messages],
-	);
+	return getSharedText(lang ?? "es", messages);
 };
-
-/** What `useText` returns, for code that receives it (column builders, helpers). */
-export type AppText = ReturnType<typeof createText>;
 
 export { useText };
