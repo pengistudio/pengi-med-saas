@@ -17,6 +17,7 @@ import (
 	"github.com/digitorus/pdf"
 	"github.com/digitorus/pdfsign/sign"
 	"github.com/skip2/go-qrcode"
+	"golang.org/x/text/unicode/norm"
 	"software.sslmate.com/src/go-pkcs12"
 )
 
@@ -43,8 +44,25 @@ type Certificate struct {
 
 // Load decodes a P12. It tries DecodeChain first (intermediate CAs, legacy
 // ciphers — what Ecuadorian CAs issue) and falls back to the strict Decode,
-// same as the SRI signature upload.
+// same as the SRI signature upload. An accented letter can be typed as one
+// character or as letter + accent (macOS), so a wrong password is retried in
+// both forms; the sri-xml-signer does the same (p12-password.ts).
 func Load(p12 []byte, password string) (*Certificate, error) {
+	cert, err := load(p12, password)
+	for _, form := range []norm.Form{norm.NFC, norm.NFD} {
+		if !errors.Is(err, ErrWrongPassword) {
+			break
+		}
+		if other := form.String(password); other != password {
+			if found, otherErr := load(p12, other); otherErr == nil {
+				return found, nil
+			}
+		}
+	}
+	return cert, err
+}
+
+func load(p12 []byte, password string) (*Certificate, error) {
 	key, cert, chain, err := pkcs12.DecodeChain(p12, password)
 	if err != nil {
 		chainErr := err
