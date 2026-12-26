@@ -3,12 +3,15 @@ package clinical_handlers
 import (
 	"bytes"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"pengi-med-saas/core/envelope"
+	"pengi-med-saas/core/tenantdb"
 	clinical_models "pengi-med-saas/features/clinical/models"
 	doctor_models "pengi-med-saas/features/doctors/models"
 	tenant_models "pengi-med-saas/features/tenants/models"
@@ -298,6 +301,72 @@ func TestPatientList_PendingFollowUpMode(t *testing.T) {
 	}
 	if total != 2 || fmt.Sprint(got) != fmt.Sprint([]string{"Sooner", "Later"}) {
 		t.Errorf("pending follow-up = %v (total %d), want [Sooner Later]", got, total)
+	}
+}
+
+// A row of another clinic that points at one of our patients must not change
+// the patient's follow-up: not its appointment, not its (later) record.
+func TestPatientFollowUp_IgnoresAnotherClinicsRows(t *testing.T) {
+	f := newFollowUpFixture(t)
+	p := f.patient("Ana", patientOpts{})
+	own := f.record(p, f.at(-5), "scheduled", testutils.Ptr(f.day(3)))
+	foreign := p
+	foreign.TenantID = f.other
+	f.appointment(foreign, f.at(2), "scheduled")
+	f.record(foreign, f.at(-1), "not_required", nil)
+
+	single := p
+	if err := f.h.fillPatientFollowUp(tenantdb.ForTenant(f.db, f.own), &single); err != nil {
+		t.Fatal(err)
+	}
+	if single.FollowUpState != clinical_models.FollowUpStateDueSoon {
+		t.Errorf("patient: follow_up_state = %q, want due_soon", single.FollowUpState)
+	}
+	for _, query := range []string{"", "pending_follow_up=true"} {
+		items, _ := f.list(query)
+		if len(items) != 1 {
+			t.Errorf("list %q: %d patients, want 1", query, len(items))
+			continue
+		}
+		got := items[0]
+		if got.FollowUpState != clinical_models.FollowUpStateDueSoon || deref(got.FollowUpDueDate) != f.day(3).Format(time.DateOnly) {
+			t.Errorf("list %q: state %q due %s, want due_soon %s", query, got.FollowUpState, deref(got.FollowUpDueDate), f.day(3).Format(time.DateOnly))
+		}
+		if len(got.MedicalRecords) != 1 || got.MedicalRecords[0].ID != own.ID {
+			t.Errorf("list %q: medical_records = %+v, want only %d", query, got.MedicalRecords, own.ID)
+		}
+	}
+}
+
+// The list must sort ids, not whole patients, and take a fixed number of
+// queries: sorting every row spilled to disk in a large clinic.
+func TestPatientList_SortsIDsInAFixedNumberOfQueries(t *testing.T) {
+	f := newFollowUpFixture(t)
+	for i := range 5 {
+		p := f.patient(fmt.Sprintf("P%d", i), patientOpts{})
+		f.record(p, f.at(-5), "scheduled", testutils.Ptr(f.day(i)))
+	}
+	var statements []string
+	record := func(tx *gorm.DB) {
+		if !tx.DryRun { // subqueries are built with DryRun
+			statements = append(statements, tx.Statement.SQL.String())
+		}
+	}
+	if err := errors.Join(
+		f.db.Callback().Query().After("gorm:query").Register("test:query", record),
+		f.db.Callback().Row().After("gorm:row").Register("test:row", record),
+	); err != nil {
+		t.Fatal(err)
+	}
+
+	f.list("")
+	if len(statements) != 6 { // total, page ids, patients, records, SOAP, appointments
+		t.Errorf("%d queries, want 6:\n%s", len(statements), strings.Join(statements, "\n"))
+	}
+	for _, sql := range statements {
+		if strings.Contains(sql, "ORDER BY patients.critical") && !strings.HasPrefix(sql, "SELECT patients.id AS id,") {
+			t.Errorf("the sorted query reads whole patients: %s", sql)
+		}
 	}
 }
 

@@ -441,7 +441,7 @@ func TestImportRecords_PreviewConfirmAndReupload(t *testing.T) {
 	var patient clinical_models.Patient
 	f.db.First(&patient, fresh.ID)
 	list := []clinical_models.Patient{patient}
-	if err := newFollowUpSQL(f.db, time.Now()).fill(f.db, list); err != nil {
+	if err := newFollowUpSQL(f.db, time.Now()).fill(list); err != nil {
 		t.Fatal(err)
 	}
 	if list[0].FollowUpState != clinical_models.FollowUpStateOff {

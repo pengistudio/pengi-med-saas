@@ -266,7 +266,7 @@ func (h *PatientHandler) GetAllPatientsWithLastFollowUp(c *gin.Context) envelope
 	db := tenantdb.For(c, h.db)
 	fu := newFollowUpSQL(db, time.Now())
 
-	baseQuery := fu.join(db.Model(&clinical_models.Patient{}))
+	baseQuery := db.Model(&clinical_models.Patient{})
 	if search != "" {
 		like := "%" + search + "%"
 		baseQuery = baseQuery.Where(
@@ -279,7 +279,7 @@ func (h *PatientHandler) GetAllPatientsWithLastFollowUp(c *gin.Context) envelope
 	if pendingFollowUp {
 		// The latest record has a doctor-suggested date and no upcoming
 		// appointment hides it (same rule as the next appointment column).
-		baseQuery = baseQuery.
+		baseQuery = fu.join(baseQuery).
 			Where("patients.follow_up_enabled = ?", true).
 			Where(latestRecordAlias+".next_appointment_date IS NOT NULL").
 			Where("COALESCE("+latestRecordAlias+".next_appointment_status, '') <> ?", "not_required").
@@ -297,23 +297,19 @@ func (h *PatientHandler) GetAllPatientsWithLastFollowUp(c *gin.Context) envelope
 		return envelope.ErrorResponse(http.StatusInternalServerError, "error.internal", core_errors.ErrClinicalPatientNotFound)
 	}
 
-	var patients []clinical_models.Patient
-	err := baseQuery.
-		Select("patients.*").
-		Order(clause.OrderBy{Expression: order}).
-		Limit(limit).
-		Offset(offset).
-		Preload("MedicalRecords", func(db *gorm.DB) *gorm.DB {
-			return db.Where("medical_records.id = " + latestRecordIDSQL("medical_records.patient_id"))
-		}).
-		Preload("MedicalRecords.SOAPRecord").
-		Preload("Appointments", func(db *gorm.DB) *gorm.DB {
-			return db.Where("status IN ? AND date >= ?", upcomingAppointmentStatuses, fu.now).Order("date ASC")
-		}).
-		Find(&patients).Error
-	if err == nil {
-		err = fu.fill(db, patients)
+	if !pendingFollowUp { // the total doesn't need the latest record
+		baseQuery = fu.join(baseQuery)
 	}
+	patients, err := fu.page(baseQuery, order, limit, offset, func(q *gorm.DB) *gorm.DB {
+		return q.
+			Preload("MedicalRecords", func(tx *gorm.DB) *gorm.DB {
+				return tx.Where("medical_records.id = (?)", latestRecord(db, "medical_records.patient_id", "mr_latest.id"))
+			}).
+			Preload("MedicalRecords.SOAPRecord").
+			Preload("Appointments", func(tx *gorm.DB) *gorm.DB {
+				return tx.Where("status IN ? AND date >= ?", upcomingAppointmentStatuses, fu.now).Order("date ASC")
+			})
+	})
 	if err != nil {
 		h.logger.Error("Failed to fetch patients with followup", zap.Error(err))
 		return envelope.ErrorResponse(http.StatusInternalServerError, "error.internal", core_errors.ErrClinicalPatientNotFound)
