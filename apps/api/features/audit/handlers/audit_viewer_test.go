@@ -164,3 +164,36 @@ func TestAuditUserIDs_DistinctUsersOfTheTenant(t *testing.T) {
 		t.Errorf("unbound handle returned %v, want an error", got)
 	}
 }
+
+// The pages of a record type unused for months start at its newest row: rows
+// sharing that instant, older pages and the exact total must all survive it.
+func TestGetAuditLogs_FiltersByStaleEntityType(t *testing.T) {
+	f := newViewerFixture(t)
+	newest := time.Now().AddDate(0, -3, 0).Truncate(time.Microsecond)
+	for i, at := range []time.Time{newest, newest, newest.Add(-time.Microsecond), newest.Add(-24 * time.Hour)} {
+		mustCreate(t, f.db, &audit.AuditLog{TenantID: f.own.ID, UserID: f.ana.ID, Action: "READ", EntityType: "exam_orders", EntityID: uint(i + 1), CreatedAt: at})
+	}
+	mustCreate(t, f.db, &audit.AuditLog{TenantID: f.other.ID, UserID: f.outer.ID, Action: "READ", EntityType: "exam_orders", EntityID: 99, CreatedAt: time.Now()})
+
+	var ids []uint
+	for page := 1; page <= 3; page++ {
+		c, _ := testutils.NewGinContext(f.own.ID, 1)
+		c.Request = httptest.NewRequest("GET", fmt.Sprintf("/audit/logs?entity_type=exam_orders&limit=2&page=%d", page), nil)
+		data, ok := NewAuditLogHandler(f.db, zap.NewNop()).GetAuditLogs(c).Data.(envelope.PagedData)
+		if !ok || data.Total != 4 {
+			t.Fatalf("page %d = %+v, want a total of 4", page, data)
+		}
+		for _, item := range data.Items.([]AuditLogItem) {
+			ids = append(ids, item.EntityID)
+		}
+	}
+	if len(ids) == 4 {
+		slices.Sort(ids[:2]) // same instant: either order
+	}
+	if !slices.Equal(ids, []uint{1, 2, 3, 4}) {
+		t.Errorf("rows = %v, want 1 to 4, newest first", ids)
+	}
+	if items := f.items(t, "?entity_type=nothing"); len(items) != 0 {
+		t.Errorf("unknown record type returned %d rows", len(items))
+	}
+}
