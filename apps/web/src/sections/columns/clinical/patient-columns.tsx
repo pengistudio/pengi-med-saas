@@ -96,7 +96,8 @@ export function PatientNameCell({ patient: p }: { patient: Patient }) {
 				</Tooltip>
 			</TooltipProvider>
 			<div className="flex min-w-0 items-center gap-x-3 gap-y-1 max-md:flex-wrap">
-				<span className="font-medium truncate">{fullName}</span>
+				{/* A phone shows the whole name, on as many lines as it needs. */}
+				<span className="min-w-0 font-medium md:truncate">{fullName}</span>
 				{followUp && (
 					<TooltipProvider>
 						<Tooltip>

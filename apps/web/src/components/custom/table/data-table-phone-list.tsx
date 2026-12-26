@@ -60,7 +60,17 @@ const render = <TData extends RowData>(cell: DataTableCell<TData, unknown>) =>
 
 const renderAll = <TData extends RowData>(
 	cells?: DataTableCell<TData, unknown>[],
-) => cells?.map((cell) => <span key={cell.id}>{render(cell)}</span>);
+	className?: string,
+) =>
+	cells?.map((cell) => (
+		<span key={cell.id} className={className}>
+			{render(cell)}
+		</span>
+	));
+
+// Text cells shrink to the line and wrap. Without min-w-0 a long name keeps its
+// full width and runs under the row's actions.
+const TEXT_CELL = "min-w-0 wrap-break-word";
 
 interface DataTablePhoneListProps<TData extends RowData> {
 	table: DataTableInstance<TData>;
@@ -127,7 +137,7 @@ export function DataTablePhoneList<TData extends RowData>({
 								<div className="min-w-0 flex-[1_1_11rem] space-y-1">
 									<div className="flex items-start justify-between gap-3">
 										<div className="flex min-w-0 flex-wrap items-center gap-x-2 text-sm font-medium">
-											{renderAll(slots.title)}
+											{renderAll(slots.title, TEXT_CELL)}
 										</div>
 										{slots.end && (
 											<div className="flex shrink-0 items-center gap-2 text-sm">
@@ -138,7 +148,7 @@ export function DataTablePhoneList<TData extends RowData>({
 									{(slots.subtitle || slots.status) && (
 										<div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 text-sm text-muted-foreground">
 											<div className="flex min-w-0 flex-wrap items-center gap-x-2">
-												{renderAll(slots.subtitle)}
+												{renderAll(slots.subtitle, TEXT_CELL)}
 											</div>
 											{slots.status && (
 												<div className="flex shrink-0 items-center gap-2">
