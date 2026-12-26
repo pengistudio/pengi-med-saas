@@ -28,7 +28,7 @@ Middleware común de los grupos `/clinical`, `/signatures`, `/ai`, `/document-te
 3. **Fecha de vencimiento** (`patient-follow-up.go:48-56`): fecha de próxima cita de la última consulta (salvo `not_required`) -> si no, fecha de la última consulta + frecuencia -> si no, alta del paciente + frecuencia.
 4. **Orden de la lista:** críticos, luego "necesitan atención" (vencido o vence en <=7 días, por fecha), luego el orden pedido (`listOrder`, `:129`).
 5. **Edición del seguimiento.** `FollowUpDialog` (`web/components/features/patients/follow-up-dialog.tsx`, abierto desde la fila `patient-columns.tsx:232` y desde `follow-up-summary.tsx:82` en la ficha) -> `updatePatientFollowUp` (`clinical-service.ts:503`) -> `PUT /patients/:id/follow-up` (`routes:53`, `UPDATE_PATIENT`) -> `UpdatePatientFollowUp` (`patient-follow-up.go:217`) body `{enabled, months}` (0 = sin frecuencia).
-6. **Panel de pendientes en agenda** (consumidor entrante desde Agenda): `pending-follow-ups-panel.tsx:47` llama `?pending_follow_up=true` (`clinical-service.ts:99`); el handler filtra pacientes con seguimiento activo, última consulta con fecha sugerida, sin `not_required` y sin cita futura (`patient-handler.go:271-281`), máximo 1000 sin paginar.
+6. **Panel de pendientes en agenda** (consumidor entrante desde Agenda): `pending-follow-ups-panel.tsx` llama `getPendingFollowUps` (`clinical-service.ts`) -> `?pending_follow_up=true`; `pendingFollowUps` (`patient-follow-up.go`) filtra pacientes con seguimiento activo, última consulta con fecha sugerida, sin `not_required` y sin cita futura, y devuelve solo los campos que usan el panel y su formulario de cita (`PendingFollowUpDTO`), máximo 1000 sin paginar.
 7. **Migración** `DB20261202_1`: pacientes con visitas, no dados de alta, reciben frecuencia de 1 mes (`migrations/code-migrations/2026/patient_follow_up_months.go`).
 8. **Diagnóstico con respaldo** (frontend puro): se muestra el diagnóstico del paciente; si está vacío, los títulos CIE-10 de la última consulta; si no, el "Análisis" (A) del SOAP (`web/lib/patient-diagnosis.ts:14-33`). Además `AssessmentSuggestion` ofrece el análisis previo como sugerencia en el formulario SOAP (`web/components/features/patients/assessment-suggestion.tsx`) *(inferido del commit)*.
 
@@ -208,7 +208,7 @@ Triaje en sala de espera guarda signos vitales en la **cita** (`PUT /clinical/ap
 
 | Origen | Qué | Dónde |
 |---|---|---|
-| Agenda (UI) | panel de seguimientos pendientes (`?pending_follow_up=true`) | `web/components/features/appointments/pending-follow-ups-panel.tsx:47`; `patient-handler.go:271` |
+| Agenda (UI) | panel de seguimientos pendientes (`?pending_follow_up=true`) | `web/components/features/appointments/pending-follow-ups-panel.tsx`; `pendingFollowUps` en `patient-follow-up.go` |
 | Agenda/Dashboard (UI) | "atender" cita -> crear consulta con `appointment_id` | `web/sections/dashboard/today-agenda.tsx:222` |
 | Lista de espera / disponibilidad | leen `Appointment`/`Patient` | `features/waitlist/services/*.go`; `features/agenda/services/slots.go` |
 | Portal del paciente | lista y descarga resultados revisados, recetas, informes y certificados firmados | `features/portal/handlers/patient-handler.go:170-232,275-330` |
@@ -258,5 +258,5 @@ Triaje en sala de espera guarda signos vitales en la **cita** (`PUT /clinical/ap
 | 15 | baja | `UpdateMedicalRecord` devuelve 500 (no 404) si la consulta no existe; el error al marcar la cita `completed` y al actualizar doctor de la receta se ignora | `record-handler.go:257-261,279,336` |
 | 16 | baja | Los adjuntos borrados siguen contando contra la cuota y no hay purga, por lo que una clínica puede quedar bloqueada (403 `plan.limit.storage`) aun borrando archivos | `attachment-upload.go:86-110` |
 | 17 | baja | Comentario obsoleto sobre el escriba "sin ruta" | `features/permissions/data/permission-data.go:355` |
-| 18 | baja | `pending_follow_up` fija `limit=1000` y no pagina: clínicas con más pendientes truncan la lista del panel de agenda | `patient-handler.go:282-283` |
+| 18 | baja | `pending_follow_up` fija `limit=1000` y no pagina: clínicas con más pendientes truncan la lista del panel de agenda | `maxPendingFollowUps` en `patient-follow-up.go` |
 | 19 | baja | Informes/certificados/orden sin firma se re-renderizan en cada descarga con la plantilla actual: el mismo documento puede verse distinto con el tiempo hasta firmarse (consistente con el glosario pero no obvio para el usuario) | `document-signing.go:91-96` |

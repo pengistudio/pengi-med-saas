@@ -240,6 +240,50 @@ func (f followUpSQL) page(q *gorm.DB, order clause.Expr, limit, offset int, prel
 	return patients, nil
 }
 
+// maxPendingFollowUps caps the pending follow-ups of one response.
+const maxPendingFollowUps = 1000
+
+// pendingFollowUps lists q's patients whose latest record has a
+// doctor-suggested date and who have no upcoming appointment (same rule as the
+// next appointment column), by that date, with how many there are in all. It
+// reads only what the agenda panel shows, in one query.
+func (f followUpSQL) pendingFollowUps(q *gorm.DB) ([]clinical_dto.PendingFollowUpDTO, int64, error) {
+	q = f.join(q).
+		Where("patients.follow_up_enabled = ?", true).
+		Where(latestRecordAlias+".next_appointment_date IS NOT NULL").
+		Where("COALESCE("+latestRecordAlias+".next_appointment_status, '') <> ?", "not_required").
+		Where(f.notUpcoming())
+
+	var rows []struct {
+		ID                  uint
+		Document            string
+		FirstName, LastName string
+		FullName            *string
+		DoctorID            *uint
+		NextAppointmentDate time.Time
+		Total               int64
+	}
+	if err := q.Select("patients.id, patients.document, patients.first_name, patients.last_name, patients.full_name, patients.doctor_id, " +
+		latestRecordAlias + ".next_appointment_date, COUNT(*) OVER () AS total").
+		Order(latestRecordAlias + ".next_appointment_date ASC, patients.id DESC").
+		Limit(maxPendingFollowUps).Scan(&rows).Error; err != nil {
+		return nil, 0, err
+	}
+
+	var total int64
+	if len(rows) > 0 {
+		total = rows[0].Total
+	}
+	patients := make([]clinical_dto.PendingFollowUpDTO, len(rows))
+	for i, r := range rows {
+		patients[i] = clinical_dto.PendingFollowUpDTO{
+			ID: r.ID, Document: r.Document, FirstName: r.FirstName, LastName: r.LastName, FullName: r.FullName, DoctorID: r.DoctorID,
+			MedicalRecords: []clinical_dto.PendingFollowUpRecordDTO{{NextAppointmentDate: r.NextAppointmentDate}},
+		}
+	}
+	return patients, total, nil
+}
+
 // normalizeFollowUpMonths validates a requested frequency: nil or 0 = none
 // (nil), one of FollowUpMonthOptions = itself, anything else = not ok.
 func normalizeFollowUpMonths(m *int) (*int, bool) {

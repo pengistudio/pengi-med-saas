@@ -46,7 +46,7 @@ import { useSearchParams } from "react-router";
 import {
 	type Appointment,
 	getAppointments,
-	type Patient,
+	type PendingFollowUp,
 	updateAppointment,
 } from "@/api/clinical-service";
 import { PageHeader } from "@/components/custom/page-header";
@@ -172,7 +172,7 @@ export default function AppointmentCalendar() {
 		doctorId?: number | null;
 	}>({});
 	const [suggestedPatient, setSuggestedPatient] =
-		React.useState<Patient | null>(null);
+		React.useState<PendingFollowUp | null>(null);
 	const [pendingRefreshKey, setPendingRefreshKey] = React.useState(0);
 	const { settings } = useTenantSettings();
 	const { textGet, formatDate } = useText();
@@ -632,7 +632,7 @@ export default function AppointmentCalendar() {
 		);
 	}, [wantsNew, canManage, setSearchParams]);
 
-	function handleScheduleFromSuggestion(patient: Patient, date: Date) {
+	function handleScheduleFromSuggestion(patient: PendingFollowUp, date: Date) {
 		setPendingOpen(false);
 		setEditTarget(null);
 		setCreateDefaults({ date });

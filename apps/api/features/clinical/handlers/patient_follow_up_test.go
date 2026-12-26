@@ -134,6 +134,25 @@ func (f *followUpFixture) list(query string) ([]listedPatient, int) {
 	return page.Items, page.Total
 }
 
+// statements are the queries run by fn.
+func (f *followUpFixture) statements(fn func()) []string {
+	f.t.Helper()
+	var statements []string
+	record := func(tx *gorm.DB) {
+		if !tx.DryRun { // subqueries are built with DryRun
+			statements = append(statements, tx.Statement.SQL.String())
+		}
+	}
+	if err := errors.Join(
+		f.db.Callback().Query().After("gorm:query").Register("test:query", record),
+		f.db.Callback().Row().After("gorm:row").Register("test:row", record),
+	); err != nil {
+		f.t.Fatal(err)
+	}
+	fn()
+	return statements
+}
+
 func byName(items []listedPatient) map[string]listedPatient {
 	m := map[string]listedPatient{}
 	for _, it := range items {
@@ -304,6 +323,63 @@ func TestPatientList_PendingFollowUpMode(t *testing.T) {
 	}
 }
 
+// The agenda panel and its appointment form (old web bundles included) read
+// exactly these fields; whole patients made this response 2.5 MB.
+func TestPendingFollowUps_OnlyThePanelsFieldsInOneQuery(t *testing.T) {
+	f := newFollowUpFixture(t)
+	doctor := doctor_models.Doctor{TenantID: f.own, FullName: "Dra. Vera"}
+	if err := f.db.Create(&doctor).Error; err != nil {
+		t.Fatal(err)
+	}
+	p := f.patient("Ana", patientOpts{})
+	if err := f.db.Model(&p).Updates(map[string]any{"full_name": "Ana Test", "doctor_id": doctor.ID}).Error; err != nil {
+		t.Fatal(err)
+	}
+	f.record(p, f.at(-5), "scheduled", testutils.Ptr(f.day(3)))
+
+	var resp envelope.Response
+	statements := f.statements(func() {
+		c, _ := testutils.NewGinContext(f.own, 1)
+		c.Request = httptest.NewRequest("GET", "/patients/follow-up?pending_follow_up=true", nil)
+		resp = f.h.GetAllPatientsWithLastFollowUp(c)
+	})
+	if len(statements) != 1 {
+		t.Errorf("%d queries, want 1:\n%s", len(statements), strings.Join(statements, "\n"))
+	}
+	got, _ := json.Marshal(resp.Data)
+	want := fmt.Sprintf(`{"items":[{"ID":%d,"document":%q,"first_name":"Ana","last_name":"Test","full_name":"Ana Test","doctor_id":%d,`+
+		`"medical_records":[{"next_appointment_date":"%sT00:00:00Z"}]}],"total":1,"page":1,"limit":1000,"total_pages":1}`,
+		p.ID, p.Document, doctor.ID, f.day(3).Format(time.DateOnly))
+	if string(got) != want {
+		t.Errorf("response = %s\nwant       %s", got, want)
+	}
+}
+
+// Above the cap the list is cut but the total isn't.
+func TestPendingFollowUps_TotalAboveTheCap(t *testing.T) {
+	f := newFollowUpFixture(t)
+	patients := make([]clinical_models.Patient, maxPendingFollowUps+2)
+	for i := range patients {
+		patients[i] = clinical_models.Patient{TenantID: f.own, FirstName: "P", Document: fmt.Sprintf("CAP-%d", i)}
+	}
+	if err := f.db.CreateInBatches(&patients, 200).Error; err != nil {
+		t.Fatal(err)
+	}
+	records := make([]clinical_models.MedicalRecord, len(patients))
+	for i, p := range patients {
+		records[i] = clinical_models.MedicalRecord{TenantID: f.own, PatientID: p.ID, Date: f.at(-5), Motive: "Control",
+			NextAppointmentStatus: "scheduled", NextAppointmentDate: testutils.Ptr(f.day(3))}
+	}
+	if err := f.db.Omit("SOAPRecord").CreateInBatches(&records, 200).Error; err != nil {
+		t.Fatal(err)
+	}
+
+	items, total := f.list("pending_follow_up=true")
+	if len(items) != maxPendingFollowUps || total != len(patients) {
+		t.Errorf("%d patients of %d, want %d of %d", len(items), total, maxPendingFollowUps, len(patients))
+	}
+}
+
 // A row of another clinic that points at one of our patients must not change
 // the patient's follow-up: not its appointment, not its (later) record.
 func TestPatientFollowUp_IgnoresAnotherClinicsRows(t *testing.T) {
@@ -322,19 +398,19 @@ func TestPatientFollowUp_IgnoresAnotherClinicsRows(t *testing.T) {
 	if single.FollowUpState != clinical_models.FollowUpStateDueSoon {
 		t.Errorf("patient: follow_up_state = %q, want due_soon", single.FollowUpState)
 	}
-	for _, query := range []string{"", "pending_follow_up=true"} {
-		items, _ := f.list(query)
-		if len(items) != 1 {
-			t.Errorf("list %q: %d patients, want 1", query, len(items))
-			continue
-		}
-		got := items[0]
-		if got.FollowUpState != clinical_models.FollowUpStateDueSoon || deref(got.FollowUpDueDate) != f.day(3).Format(time.DateOnly) {
-			t.Errorf("list %q: state %q due %s, want due_soon %s", query, got.FollowUpState, deref(got.FollowUpDueDate), f.day(3).Format(time.DateOnly))
-		}
-		if len(got.MedicalRecords) != 1 || got.MedicalRecords[0].ID != own.ID {
-			t.Errorf("list %q: medical_records = %+v, want only %d", query, got.MedicalRecords, own.ID)
-		}
+	items, _ := f.list("")
+	if len(items) != 1 {
+		t.Fatalf("list: %d patients, want 1", len(items))
+	}
+	got := items[0]
+	if got.FollowUpState != clinical_models.FollowUpStateDueSoon || deref(got.FollowUpDueDate) != f.day(3).Format(time.DateOnly) {
+		t.Errorf("list: state %q due %s, want due_soon %s", got.FollowUpState, deref(got.FollowUpDueDate), f.day(3).Format(time.DateOnly))
+	}
+	if len(got.MedicalRecords) != 1 || got.MedicalRecords[0].ID != own.ID {
+		t.Errorf("list: medical_records = %+v, want only %d", got.MedicalRecords, own.ID)
+	}
+	if pending, _ := f.list("pending_follow_up=true"); len(pending) != 1 {
+		t.Errorf("pending follow-ups: %d patients, want 1", len(pending))
 	}
 }
 
@@ -346,20 +422,7 @@ func TestPatientList_SortsIDsInAFixedNumberOfQueries(t *testing.T) {
 		p := f.patient(fmt.Sprintf("P%d", i), patientOpts{})
 		f.record(p, f.at(-5), "scheduled", testutils.Ptr(f.day(i)))
 	}
-	var statements []string
-	record := func(tx *gorm.DB) {
-		if !tx.DryRun { // subqueries are built with DryRun
-			statements = append(statements, tx.Statement.SQL.String())
-		}
-	}
-	if err := errors.Join(
-		f.db.Callback().Query().After("gorm:query").Register("test:query", record),
-		f.db.Callback().Row().After("gorm:row").Register("test:row", record),
-	); err != nil {
-		t.Fatal(err)
-	}
-
-	f.list("")
+	statements := f.statements(func() { f.list("") })
 	if len(statements) != 6 { // total, page ids, patients, records, SOAP, appointments
 		t.Errorf("%d queries, want 6:\n%s", len(statements), strings.Join(statements, "\n"))
 	}
