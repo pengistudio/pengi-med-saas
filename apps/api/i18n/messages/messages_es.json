@@ -520,6 +520,10 @@
         "value": "Se hicieron muchas solicitudes seguidas. Espere unos minutos e inténtelo de nuevo."
     },
     {
+        "key": "error.request_too_large",
+        "value": "Lo que intenta enviar es demasiado grande. Pruebe con un archivo o un texto más pequeño."
+    },
+    {
         "key": "nav.item.home",
         "value": "Inicio"
     },
@@ -7534,6 +7538,10 @@
     {
         "key": "E-INT-003",
         "value": "Se hicieron muchas solicitudes seguidas. Espere unos minutos e inténtelo de nuevo."
+    },
+    {
+        "key": "E-INT-006",
+        "value": "Lo que intenta enviar es demasiado grande. Pruebe con un archivo o un texto más pequeño."
     },
     {
         "key": "E-INT-004",

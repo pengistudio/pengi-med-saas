@@ -520,6 +520,10 @@
         "value": "Too many requests were made in a row. Wait a few minutes and try again."
     },
     {
+        "key": "error.request_too_large",
+        "value": "What you are trying to send is too large. Try a smaller file or text."
+    },
+    {
         "key": "nav.item.home",
         "value": "Home"
     },
@@ -7534,6 +7538,10 @@
     {
         "key": "E-INT-003",
         "value": "Too many requests were made in a row. Wait a few minutes and try again."
+    },
+    {
+        "key": "E-INT-006",
+        "value": "What you are trying to send is too large. Try a smaller file or text."
     },
     {
         "key": "E-INT-004",
