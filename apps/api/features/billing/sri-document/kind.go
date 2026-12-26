@@ -1,6 +1,8 @@
 package sri_document
 
 import (
+	"reflect"
+
 	tenant_models "pengi-med-saas/features/tenants/models"
 
 	"gorm.io/gorm"
@@ -40,4 +42,10 @@ type Kind struct {
 	// buyer carries (see Lifecycle.SendEmail). Optional: a kind without it is
 	// never emailed. db is bound to the document's tenant.
 	Email func(db *gorm.DB, docs Documents, id uint, tenant tenant_models.Tenant) (EmailContent, error)
+}
+
+// newModel is a fresh value of Model for one statement: GORM writes the updated
+// columns into the model it is given, so sharing Model across goroutines races.
+func (k Kind) newModel() any {
+	return reflect.New(reflect.TypeOf(k.Model).Elem()).Interface()
 }
