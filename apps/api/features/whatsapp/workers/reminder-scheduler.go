@@ -21,9 +21,9 @@ const staleQueuedAfter = 15 * time.Minute
 // ReminderScheduler queues WhatsApp appointment reminders. Every minute it
 // looks at each tenant whose account can send reminders, picks the
 // appointments whose reminder offset is due (whatsapp_services.DueOffset),
-// inserts one queued WhatsAppMessage per (appointment, offset) — the unique
-// index makes that idempotent across ticks and API instances — and publishes
-// it to whatsapp.send.
+// inserts one queued WhatsAppMessage per (appointment, offset) not in the table
+// yet — the unique index makes that idempotent across API instances — and
+// publishes it to whatsapp.send.
 type ReminderScheduler struct {
 	db        *gorm.DB
 	logger    *zap.Logger
@@ -97,13 +97,31 @@ func (s *ReminderScheduler) queueTenant(account whatsapp_models.WhatsAppAccount)
 		return
 	}
 
+	offsets := make(map[uint]int, len(appts)) // offset due now, by appointment
+	dueIDs := make([]uint, 0, len(appts))
 	for _, appt := range appts {
 		start, err := whatsapp_services.AppointmentStart(appt, s.loc)
 		if err != nil {
 			continue
 		}
-		offset := whatsapp_services.DueOffset(start, now, account.ReminderOffsets)
-		if offset == 0 {
+		if offset := whatsapp_services.DueOffset(start, now, account.ReminderOffsets); offset != 0 {
+			offsets[appt.ID] = offset
+			dueIDs = append(dueIDs, appt.ID)
+		}
+	}
+	if len(dueIDs) == 0 {
+		return
+	}
+	existing, err := existingReminders(db, dueIDs)
+	if err != nil {
+		// Without it every due reminder is tried; the unique index still
+		// keeps them from being queued twice.
+		s.logger.Warn("whatsapp reminders: failed to load existing reminders", zap.Uint("tenant_id", account.TenantID), zap.Error(err))
+	}
+
+	for _, appt := range appts {
+		offset := offsets[appt.ID]
+		if offset == 0 || existing[reminderKey{appt.ID, offset}] {
 			continue
 		}
 		id, created, err := QueueReminder(db, appt, offset)
@@ -119,6 +137,29 @@ func (s *ReminderScheduler) queueTenant(account whatsapp_models.WhatsAppAccount)
 			s.logger.Warn("whatsapp reminders: failed to publish", zap.Uint("message_id", id), zap.Error(err))
 		}
 	}
+}
+
+// reminderKey is what the unique index allows once.
+type reminderKey struct {
+	appointmentID uint
+	offset        int
+}
+
+// existingReminders returns the reminders already in the table for those
+// appointments, so a tick doesn't insert them again only to hit the unique
+// index: a due reminder stays due until its appointment starts. Deleted rows
+// count, as they do for the index.
+func existingReminders(db *gorm.DB, appointmentIDs []uint) (map[reminderKey]bool, error) {
+	var rows []whatsapp_models.WhatsAppMessage
+	if err := db.Unscoped().Select("appointment_id", "offset_hours").
+		Where("appointment_id IN ?", appointmentIDs).Find(&rows).Error; err != nil {
+		return nil, err
+	}
+	existing := make(map[reminderKey]bool, len(rows))
+	for _, m := range rows {
+		existing[reminderKey{*m.AppointmentID, m.OffsetHours}] = true
+	}
+	return existing, nil
 }
 
 // QueueReminder inserts the queued reminder of appt for offset unless one

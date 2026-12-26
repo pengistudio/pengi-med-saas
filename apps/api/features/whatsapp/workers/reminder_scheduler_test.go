@@ -167,6 +167,61 @@ func TestTick_QueuesDueReminderOnce(t *testing.T) {
 	}
 }
 
+// A reminder stays due until its appointment starts, so most of what a tick
+// finds due is already in the table: it must not be inserted again every
+// minute (thousands of statements across clinics), whatever its state.
+func TestTick_InsertsOnlyMissingReminders(t *testing.T) {
+	f := newSchedFixture(t, []int{24, 2})
+	f.appointment(f.tenant, 20*time.Hour, "scheduled", "0991234567")
+	deleted := f.appointment(f.tenant, 10*time.Hour, "scheduled", "0991234567")
+	soon := f.appointment(f.tenant, 3*time.Hour, "scheduled", "0991234567")
+	f.sched.Tick()
+	f.db.Where("appointment_id = ?", deleted.ID).Delete(&whatsapp_models.WhatsAppMessage{})
+
+	inserts := 0
+	if err := f.db.Callback().Create().Before("gorm:create").Register("test:count_inserts", func(*gorm.DB) { inserts++ }); err != nil {
+		t.Fatal(err)
+	}
+	f.pub.ids = nil
+	f.sched.Tick()
+	if inserts != 0 || len(f.pub.ids) != 0 {
+		t.Fatalf("second tick: %d inserts, published %v; want none", inserts, f.pub.ids)
+	}
+
+	// Its 2h window opens: only that one is new.
+	f.now = f.now.Add(61 * time.Minute)
+	f.pub.ids = nil
+	f.db.Model(&whatsapp_models.WhatsAppMessage{}).Where("1 = 1").Update("updated_at", f.now) // not stale
+	f.sched.Tick()
+	var second whatsapp_models.WhatsAppMessage
+	f.db.Where("appointment_id = ? AND offset_hours = ?", soon.ID, 2).First(&second)
+	if inserts != 1 || len(f.pub.ids) != 1 || f.pub.ids[0] != second.ID {
+		t.Fatalf("2h window: %d inserts, published %v; want only message %d", inserts, f.pub.ids, second.ID)
+	}
+}
+
+// Another API instance queues the same reminder after this one looked for
+// existing ones: the unique index decides, and only the other publishes.
+func TestTick_AnotherInstanceQueuesMeanwhile(t *testing.T) {
+	f := newSchedFixture(t, []int{24})
+	f.appointment(f.tenant, 20*time.Hour, "scheduled", "0991234567")
+	other := &fakePublisher{}
+	raced := false
+	if err := f.db.Callback().Create().Before("gorm:begin_transaction").Register("test:other_instance", func(*gorm.DB) {
+		if !raced {
+			raced = true
+			NewReminderScheduler(f.db, zap.NewNop(), other).WithClock(func() time.Time { return f.now }, f.loc).Tick()
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+
+	f.sched.Tick()
+	if n := len(f.messages()); n != 1 || len(other.ids) != 1 || len(f.pub.ids) != 0 {
+		t.Fatalf("messages = %d, other published %v, this one %v; want one message published once", n, other.ids, f.pub.ids)
+	}
+}
+
 func TestTick_LateCreatedAppointmentGetsOnlySmallestOffset(t *testing.T) {
 	f := newSchedFixture(t, []int{24, 2})
 	appt := f.appointment(f.tenant, 90*time.Minute, "scheduled", "0991234567")
