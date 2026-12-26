@@ -1,16 +1,20 @@
 package clinical_handlers
 
 import (
+	"database/sql"
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"strings"
 	"testing"
 	"time"
 
 	"pengi-med-saas/core/tenantdb"
 	clinical_models "pengi-med-saas/features/clinical/models"
+	doctor_models "pengi-med-saas/features/doctors/models"
 
 	"go.uber.org/zap"
+	"gorm.io/driver/postgres"
 	"gorm.io/gorm"
 )
 
@@ -58,15 +62,21 @@ func TestWhereDateBetween_SameAsDATE(t *testing.T) {
 			{"20261221", "Dec 22 2026"},
 		} {
 			old := appointmentIDs(t, db.Where("DATE(date) >= DATE(?) AND DATE(date) <= DATE(?)", r[0], r[1]))
-			if got := appointmentIDs(t, whereDateBetween(db, r[0], r[1])); got != old {
+			if got := appointmentIDs(t, clinical_models.WhereDateBetween(db, r[0], r[1])); got != old {
 				t.Errorf("%s %v: got %s, want %s", zone, r, got, old)
 			}
 			if r[0] == r[1] && len(old) < 10 {
 				t.Errorf("%s %v: no rows to compare", zone, r)
 			}
 		}
+		for _, at := range []time.Time{from.Add(24 * time.Hour), from.Add(29*time.Hour - time.Second), from.Add(48*time.Hour - time.Second)} {
+			old := appointmentIDs(t, db.Where("DATE(date) = DATE(?)", at))
+			if got := appointmentIDs(t, clinical_models.WhereDateBetween(db, at, at)); got != old || len(old) < 10 {
+				t.Errorf("%s day of %s: got %s, want %s", zone, at, got, old)
+			}
+		}
 		old := appointmentIDs(t, db.Where("DATE(date) = ?", "2026-12-21"))
-		if got := appointmentIDs(t, whereDateBetween(db, "2026-12-21", "2026-12-21")); got != old {
+		if got := appointmentIDs(t, clinical_models.WhereDateBetween(db, "2026-12-21", "2026-12-21")); got != old {
 			t.Errorf("%s today: got %s, want %s", zone, got, old)
 		}
 	}
@@ -113,5 +123,87 @@ func TestGetAppointments_DateRangeAndToday(t *testing.T) {
 		if code, _ := get("?start=nope&end=2026-12-21"); code != http.StatusInternalServerError {
 			t.Errorf("invalid date = %d, want 500 as before", code)
 		}
+	}
+}
+
+// The day limits, exclusions and self-reschedule the overlap check decides on.
+func TestAppointmentOverlap_DayLimits(t *testing.T) {
+	s := newIsolation(t)
+	h := NewAppointmentHandler(s.db, zap.NewNop())
+	var doctor doctor_models.Doctor
+	if err := s.db.Where("tenant_id = ?", s.own.ID).First(&doctor).Error; err != nil {
+		t.Fatal(err)
+	}
+	zones := []string{""} // the connection's own zone, only on SQLite
+	if s.db.Dialector.Name() == "postgres" {
+		sqlDB, err := s.db.DB()
+		if err != nil {
+			t.Fatal(err)
+		}
+		sqlDB.SetMaxOpenConns(1) // SET TIME ZONE is per connection
+		zones = []string{"UTC", "America/Guayaquil"}
+	}
+
+	for i, zone := range zones {
+		// Midnight of a day in the session's timezone.
+		day := time.Date(2026, time.December, 7*(i+1), 0, 0, 0, 0, time.UTC)
+		if zone != "" {
+			if err := s.db.Exec("SET TIME ZONE '" + zone + "'").Error; err != nil {
+				t.Fatal(err)
+			}
+		}
+		if zone == "America/Guayaquil" {
+			day = day.Add(5 * time.Hour)
+		}
+		last := day.Add(24*time.Hour - time.Second)
+		// All from 09:00 to 09:30 with the same doctor.
+		add := func(tenantID, patientID uint, date time.Time, status string) clinical_models.Appointment {
+			a := s.appointmentOn(tenantID, patientID, date, status)
+			if err := s.db.Model(&a).Update("doctor_id", doctor.ID).Error; err != nil {
+				t.Fatal(err)
+			}
+			return a
+		}
+		create := func(date time.Time) int {
+			return h.CreateAppointment(s.ctx(0, map[string]any{"patient_id": s.ownPatient.ID, "title": "Control", "date": date, "start_time": "09:15", "end_time": "09:45", "doctor_id": doctor.ID})).Code
+		}
+		move := func(id uint, date time.Time) int {
+			return h.UpdateAppointment(s.ctx(id, map[string]any{"date": date})).Code
+		}
+		want := func(name string, got, code int) {
+			t.Helper()
+			if got != code {
+				t.Errorf("%s %s = %d, want %d", zone, name, got, code)
+			}
+		}
+
+		add(s.own.ID, s.ownPatient.ID, day, "cancelled")
+		add(s.other.ID, s.otherPatient.ID, day, "scheduled")
+		deleted := add(s.own.ID, s.ownPatient.ID, day, "scheduled")
+		if err := s.db.Delete(&deleted).Error; err != nil {
+			t.Fatal(err)
+		}
+		before := add(s.own.ID, s.ownPatient.ID, day.Add(-time.Second), "scheduled")
+		after := add(s.own.ID, s.ownPatient.ID, last.Add(time.Second), "scheduled")
+		want("move within its own day", move(before.ID, day.Add(-time.Hour)), http.StatusOK)
+		want("create on a free day", create(last), http.StatusOK)
+		want("create at midnight of a taken day", create(day), http.StatusConflict)
+		want("create at 23:59:59 of a taken day", create(last), http.StatusConflict)
+		want("move to midnight of a taken day", move(before.ID, day), http.StatusConflict)
+		want("move to 23:59:59 of a taken day", move(after.ID, last), http.StatusConflict)
+	}
+}
+
+// Comparing DATE(date) keeps PostgreSQL from using idx_appointments_tenant_date.
+// Built without a connection, so CI (SQLite) checks the Postgres statement too.
+func TestOverlapQuery_ComparesBareDate(t *testing.T) {
+	db, err := gorm.Open(postgres.New(postgres.Config{Conn: &sql.DB{}}), &gorm.Config{DryRun: true, DisableAutomaticPing: true})
+	if err != nil {
+		t.Fatal(err)
+	}
+	var count int64
+	stmt := overlapQuery(db, nil, time.Now(), "09:00", "09:30").Count(&count).Statement.SQL.String()
+	if !strings.Contains(stmt, "date >= DATE($1) AND date < DATE($2) + 1") {
+		t.Errorf("overlap check doesn't read the day as a range on the bare date column: %s", stmt)
 	}
 }

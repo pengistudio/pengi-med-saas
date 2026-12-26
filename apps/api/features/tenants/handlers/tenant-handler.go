@@ -425,9 +425,8 @@ func (h *TenantHandler) GetTodayAppointmentsPublic(c *gin.Context) envelope.Resp
 
 	today := time.Now().Format("2006-01-02")
 	var appointments []clinical_models.Appointment
-	if err := tenantdb.ForTenant(h.db, tenantRecord.ID).
+	if err := clinical_models.WhereDateBetween(tenantdb.ForTenant(h.db, tenantRecord.ID), today, today).
 		Select("id", "patient_id", "start_time", "end_time", "status").
-		Where("DATE(date) = ?", today).
 		Preload("Patient", func(db *gorm.DB) *gorm.DB { return db.Select("id", "first_name", "last_name") }).
 		Order("start_time ASC").
 		Find(&appointments).Error; err != nil {

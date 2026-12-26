@@ -191,8 +191,8 @@ type DoctorRef struct {
 // that fall inside block: the block's doctor, or every doctor for a clinic
 // block.
 func AffectedAppointments(db *gorm.DB, block agenda_models.ScheduleBlock) ([]agenda_dto.AffectedAppointment, error) {
-	q := db.Model(&clinical_models.Appointment{}).Preload("Patient").
-		Where("DATE(date) >= DATE(?) AND DATE(date) <= DATE(?)", block.StartDate, block.EndDate).
+	q := clinical_models.WhereDateBetween(db.Model(&clinical_models.Appointment{}), block.StartDate, block.EndDate).
+		Preload("Patient").
 		Where("status NOT IN ?", []string{"cancelled", "completed", "no_show"})
 	if block.DoctorID != nil {
 		q = q.Where("doctor_id = ?", *block.DoctorID)
