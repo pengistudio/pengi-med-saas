@@ -23,6 +23,19 @@ import (
 // normalizes to phone; with none or several it stays unlinked. An existing
 // unlinked conversation is linked to patientHint.
 func EnsureConversation(db *gorm.DB, tenantID uint, phone string, patientHint *uint) (whatsapp_models.WhatsAppConversation, error) {
+	return ensureConversation(db, tenantID, phone, patientHint, func(phone string) (*uint, error) {
+		return MatchPatientByPhone(db, phone)
+	})
+}
+
+// EnsureConversationIn is EnsureConversation without a hint for a caller that
+// handles many chats: it looks new ones up in patients instead of reading the
+// clinic's patients again for each.
+func EnsureConversationIn(db *gorm.DB, tenantID uint, phone string, patients *PatientPhones) (whatsapp_models.WhatsAppConversation, error) {
+	return ensureConversation(db, tenantID, phone, nil, patients.Match)
+}
+
+func ensureConversation(db *gorm.DB, tenantID uint, phone string, patientHint *uint, match func(phone string) (*uint, error)) (whatsapp_models.WhatsAppConversation, error) {
 	var conv whatsapp_models.WhatsAppConversation
 	if phone == "" {
 		return conv, errors.New("whatsapp conversation without phone")
@@ -42,7 +55,7 @@ func EnsureConversation(db *gorm.DB, tenantID uint, phone string, patientHint *u
 
 	patientID := patientHint
 	if patientID == nil {
-		id, err := MatchPatientByPhone(db, phone)
+		id, err := match(phone)
 		if err != nil {
 			return conv, err
 		}

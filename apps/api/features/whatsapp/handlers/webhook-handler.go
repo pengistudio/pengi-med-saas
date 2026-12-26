@@ -276,6 +276,7 @@ func (h *WebhookHandler) processHistory(v whatsapp.WebhookValue) {
 	}
 	db := tenantdb.ForTenant(h.db, account.TenantID)
 	business := digitsOnly(v.Metadata.DisplayPhoneNumber)
+	patients := whatsapp_services.NewPatientPhones(db)
 	for _, chunk := range v.History {
 		if len(chunk.Errors) > 0 {
 			// The clinic chose not to share it (code 2593109).
@@ -284,7 +285,7 @@ func (h *WebhookHandler) processHistory(v whatsapp.WebhookValue) {
 		}
 		imported := 0
 		for _, thread := range chunk.Threads {
-			n, err := h.importThread(db, account.TenantID, business, thread)
+			n, err := h.importThread(db, account.TenantID, business, thread, patients)
 			if err != nil {
 				h.logger.Error("whatsapp webhook: failed to import history thread", zap.Uint("tenant_id", account.TenantID), zap.Error(err))
 				continue
@@ -299,7 +300,7 @@ func (h *WebhookHandler) processHistory(v whatsapp.WebhookValue) {
 
 // importThread stores one chat of the history. A message is the clinic's when
 // it comes from the business number, the patient's otherwise.
-func (h *WebhookHandler) importThread(db *gorm.DB, tenantID uint, business string, thread whatsapp.WebhookThread) (int, error) {
+func (h *WebhookHandler) importThread(db *gorm.DB, tenantID uint, business string, thread whatsapp.WebhookThread, patients *whatsapp_services.PatientPhones) (int, error) {
 	phone := inboundPhone(thread.ID)
 	if phone == "" || len(thread.Messages) == 0 {
 		return 0, nil
@@ -324,7 +325,7 @@ func (h *WebhookHandler) importThread(db *gorm.DB, tenantID uint, business strin
 	if len(items) == 0 {
 		return 0, nil
 	}
-	conv, err := whatsapp_services.EnsureConversation(db, tenantID, phone, nil)
+	conv, err := whatsapp_services.EnsureConversationIn(db, tenantID, phone, patients)
 	if err != nil {
 		return 0, err
 	}

@@ -11,6 +11,7 @@ import (
 	"time"
 
 	"github.com/gin-gonic/gin"
+	"gorm.io/gorm"
 
 	"pengi-med-saas/core/whatsapp"
 	clinical_models "pengi-med-saas/features/clinical/models"
@@ -592,5 +593,56 @@ func TestWebhook_HistoryDeclined(t *testing.T) {
 	f.db.Model(&whatsapp_models.WhatsAppConversation{}).Count(&n)
 	if n != 0 {
 		t.Fatalf("conversations = %d", n)
+	}
+}
+
+// Importing many chats reads the clinic's patients once, not once per chat,
+// and a resent chunk doesn't read them at all.
+func TestWebhook_HistoryReadsPatientsOnce(t *testing.T) {
+	f := newFixture(t)
+	f.connectedAccount(f.own, "PHONE-OWN")
+	ana := f.patient(f.own, "Ana", "099 111 0001")
+	f.patient(f.own, "Ben", "0991110002")
+	f.patient(f.own, "Bea", "+593 99 111 0002") // same number as Ben
+	f.patient(f.other, "Otra", "0991110003")
+	luz := f.patient(f.own, "Luz", "991110020")
+
+	threads := make([]map[string]any, 20)
+	for i := range threads {
+		phone := fmt.Sprintf("5939911100%02d", i+1)
+		threads[i] = map[string]any{"id": phone, "messages": []any{historyMsg("wamid.once."+phone, phone, "1700000000", "hola", "read")}}
+	}
+	reads := 0
+	if err := f.db.Callback().Query().After("gorm:query").Register("test:count_patient_reads", func(tx *gorm.DB) {
+		if tx.Statement.Table == "patients" {
+			reads++
+		}
+	}); err != nil {
+		t.Fatal(err)
+	}
+	f.signed(historyEvent("PHONE-OWN", threads...))
+	// Twice only if the import outlives patientPhonesMaxAge on a slow machine.
+	if reads < 1 || reads > 2 {
+		t.Errorf("patient reads = %d for %d chats, want 1", reads, len(threads))
+	}
+	reads = 0
+	f.signed(historyEvent("PHONE-OWN", threads...))
+	if reads != 0 {
+		t.Errorf("patient reads of a resent chunk = %d, want 0", reads)
+	}
+
+	convs := f.conversations(f.own)
+	if len(convs) != len(threads) {
+		t.Fatalf("conversations = %d, want %d", len(convs), len(threads))
+	}
+	want := map[string]uint{"593991110001": ana.ID, "593991110020": luz.ID}
+	for _, c := range convs {
+		var got uint
+		if c.PatientID != nil {
+			got = *c.PatientID
+		}
+		if got != want[c.Phone] {
+			t.Errorf("%s: patient = %d, want %d", c.Phone, got, want[c.Phone])
+		}
 	}
 }
