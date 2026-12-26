@@ -48,7 +48,6 @@ export function SriNoteListPage({ kind }: { kind: SriNoteKind }) {
 	const [page, setPage] = useState(1);
 	const [totalPages, setTotalPages] = useState(1);
 	const [search, setSearch] = useState("");
-	const [searchInput, setSearchInput] = useState("");
 	const [statusFilter, setStatusFilter] = useState("all");
 	const [summary, setSummary] = useState<BatchSummary | null>(null);
 	const { rows } = useRowStore();
@@ -116,13 +115,10 @@ export function SriNoteListPage({ kind }: { kind: SriNoteKind }) {
 	}, [fetchNotes, page, search, statusFilter]);
 	useSriStatusPolling(notes, refreshSilently);
 
-	useEffect(() => {
-		const timer = setTimeout(() => {
-			setPage(1);
-			setSearch(searchInput);
-		}, 400);
-		return () => clearTimeout(timer);
-	}, [searchInput]);
+	const handleSearch = (value: string) => {
+		setPage(1);
+		setSearch(value);
+	};
 
 	// Ids being sent from their row: a second click on the same row is dropped.
 	const sendingRef = useRef(new Set<number>());
@@ -206,8 +202,8 @@ export function SriNoteListPage({ kind }: { kind: SriNoteKind }) {
 						)
 					}
 					searchPlaceholder={labels.searchPlaceholder}
-					searchValue={searchInput}
-					onSearchChange={setSearchInput}
+					searchValue={search}
+					onSearchChange={handleSearch}
 					toolbarRight={
 						<ToggleGroup
 							value={[statusFilter]}
