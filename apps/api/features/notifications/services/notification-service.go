@@ -3,6 +3,7 @@ package notifications_service
 import (
 	"encoding/json"
 	"pengi-med-saas/core/tenantdb"
+	"slices"
 	"time"
 
 	notifications_models "pengi-med-saas/features/notifications/models"
@@ -20,6 +21,25 @@ type CreateNotificationInput struct {
 	MessageKey   string
 	Params       map[string]string
 	ActionURL    string
+}
+
+// notification builds the row to insert.
+func (input CreateNotificationInput) notification() (notifications_models.Notification, error) {
+	params, err := json.Marshal(input.Params)
+	if err != nil {
+		return notifications_models.Notification{}, err
+	}
+	return notifications_models.Notification{
+		TenantID:     input.TenantID,
+		UserID:       input.UserID,
+		Type:         input.Type,
+		ResourceType: input.ResourceType,
+		ResourceID:   input.ResourceID,
+		MessageKey:   input.MessageKey,
+		Params:       params,
+		ActionURL:    input.ActionURL,
+		Level:        notifications_models.NotificationLevelInfo,
+	}, nil
 }
 
 // CreateIfNotExists creates a notification unless an unread one already
@@ -41,21 +61,9 @@ func CreateIfNotExists(db *gorm.DB, logger *zap.Logger, input CreateNotification
 		return nil
 	}
 
-	params, err := json.Marshal(input.Params)
+	notification, err := input.notification()
 	if err != nil {
 		return err
-	}
-
-	notification := notifications_models.Notification{
-		TenantID:     input.TenantID,
-		UserID:       input.UserID,
-		Type:         input.Type,
-		ResourceType: input.ResourceType,
-		ResourceID:   input.ResourceID,
-		MessageKey:   input.MessageKey,
-		Params:       params,
-		ActionURL:    input.ActionURL,
-		Level:        notifications_models.NotificationLevelInfo,
 	}
 
 	if err := tenantdb.ForTenant(db, input.TenantID).Create(&notification).Error; err != nil {
@@ -64,6 +72,59 @@ func CreateIfNotExists(db *gorm.DB, logger *zap.Logger, input CreateNotification
 	}
 
 	return nil
+}
+
+// CreateMissing is CreateIfNotExists for a batch that can span tenants, in one
+// SELECT and at most one INSERT. Every input must have the same Type and
+// ResourceType and a different resource. It returns how many it created: all
+// the missing ones, or none on error. db must be a tenantdb.System handle.
+func CreateMissing(db *gorm.DB, inputs []CreateNotificationInput) (int, error) {
+	if len(inputs) == 0 {
+		return 0, nil
+	}
+
+	type resource struct{ TenantID, ResourceID uint }
+	tenantIDs := make([]uint, 0, len(inputs))
+	resourceIDs := make([]uint, 0, len(inputs))
+	for _, input := range inputs {
+		tenantIDs = append(tenantIDs, input.TenantID)
+		resourceIDs = append(resourceIDs, input.ResourceID)
+	}
+	slices.Sort(tenantIDs)
+
+	var unread []resource
+	if err := db.Model(&notifications_models.Notification{}).
+		Where("tenant_id IN ? AND type = ? AND resource_type = ? AND resource_id IN ? AND read_at IS NULL",
+			slices.Compact(tenantIDs), inputs[0].Type, inputs[0].ResourceType, resourceIDs).
+		Find(&unread).Error; err != nil {
+		return 0, err
+	}
+	exists := make(map[resource]bool, len(unread))
+	for _, r := range unread {
+		exists[r] = true
+	}
+
+	now := time.Now()
+	var missing []notifications_models.Notification
+	for _, input := range inputs {
+		if exists[resource{input.TenantID, input.ResourceID}] {
+			continue
+		}
+		notification, err := input.notification()
+		if err != nil {
+			return 0, err
+		}
+		// The list pages by created_at: rows of one user can't share it.
+		notification.CreatedAt = now.Add(time.Duration(len(missing)) * time.Microsecond)
+		missing = append(missing, notification)
+	}
+	if len(missing) == 0 {
+		return 0, nil
+	}
+	if err := db.Create(&missing).Error; err != nil {
+		return 0, err
+	}
+	return len(missing), nil
 }
 
 func MarkAsRead(db *gorm.DB, tenantID, userID, notificationID uint) error {
