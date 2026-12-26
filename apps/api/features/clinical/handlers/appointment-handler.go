@@ -101,8 +101,8 @@ func (h *AppointmentHandler) calendarTitle(tenantID uint, appointment *clinical_
 // for the same doctor when the appointment has one (several doctors attend
 // at once), else across the tenant as before doctors existed.
 func overlapQuery(db *gorm.DB, doctorID *uint, date time.Time, start, end string) *gorm.DB {
-	q := db.Model(&clinical_models.Appointment{}).
-		Where("DATE(date) = DATE(?) AND status != 'cancelled' AND start_time < ? AND end_time > ?", date, end, start)
+	q := clinical_models.WhereDateBetween(db.Model(&clinical_models.Appointment{}), date, date).
+		Where("status != 'cancelled' AND start_time < ? AND end_time > ?", end, start)
 	if doctorID != nil {
 		q = q.Where("doctor_id = ?", *doctorID)
 	}
@@ -186,18 +186,6 @@ func (h *AppointmentHandler) getValidToken(tenantID uint) (accessToken, calendar
 	return integration.GoogleAccessToken, integration.GoogleCalendarID, true
 }
 
-// whereDateBetween keeps the appointments whose DATE(date) is between start and
-// end, both included. On Postgres it compares the bare column, so an index on
-// date can be used: a date compared with a timestamptz is that day's midnight
-// in the session timezone, the same one DATE(date) uses, so the rows are the
-// same. SQLite (tests) stores dates as text and needs DATE() on both sides.
-func whereDateBetween(db *gorm.DB, start, end string) *gorm.DB {
-	if db.Dialector.Name() == "postgres" {
-		return db.Where("date >= DATE(?) AND date < DATE(?) + 1", start, end)
-	}
-	return db.Where("DATE(date) >= DATE(?) AND DATE(date) <= DATE(?)", start, end)
-}
-
 // GetAppointments returns all appointments for the tenant, optionally filtered by date range
 func (h *AppointmentHandler) GetAppointments(c *gin.Context) envelope.Response {
 	query := tenantdb.For(c, h.db).Preload("Patient").Preload("Doctor")
@@ -206,7 +194,7 @@ func (h *AppointmentHandler) GetAppointments(c *gin.Context) envelope.Response {
 	start := c.Query("start")
 	end := c.Query("end")
 	if start != "" && end != "" {
-		query = whereDateBetween(query, start, end)
+		query = clinical_models.WhereDateBetween(query, start, end)
 	}
 
 	var appointments []clinical_models.Appointment
@@ -223,7 +211,7 @@ func (h *AppointmentHandler) GetTodayAppointments(c *gin.Context) envelope.Respo
 	today := time.Now().Format("2006-01-02")
 
 	var appointments []clinical_models.Appointment
-	if err := whereDateBetween(tenantdb.For(c, h.db), today, today).
+	if err := clinical_models.WhereDateBetween(tenantdb.For(c, h.db), today, today).
 		Preload("Patient").Preload("Doctor").
 		// Only whether triage took the vital signs (the card shows a check): the
 		// measurements need RECORD_VITAL_SIGNS or READ_MEDICAL_RECORD, not just
