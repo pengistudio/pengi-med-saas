@@ -1,8 +1,11 @@
 package tenant_handlers
 
 import (
+	"bytes"
+	"crypto/sha256"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"net/http"
 	"net/url"
@@ -225,8 +228,16 @@ func (h *TenantHandler) DownloadLogo(c *gin.Context) {
 		return
 	}
 
-	contentType := http.DetectContentType(data)
-	c.Data(http.StatusOK, contentType, data)
+	// Every page load asks for the logo: with the ETag an unchanged one costs a
+	// 304 instead of the whole image. "no-cache" = the browser stores it but
+	// revalidates each time, so a new logo shows on the next load. The URL is the
+	// same for every clinic; the header tells them apart. Added, not set: CORS
+	// already put its own Vary.
+	c.Header("ETag", fmt.Sprintf(`"%x"`, sha256.Sum256(data)))
+	c.Header("Cache-Control", "private, no-cache")
+	c.Writer.Header().Add("Vary", "X-Tenant-Slug")
+	c.Header("Content-Type", http.DetectContentType(data))
+	http.ServeContent(c.Writer, c.Request, "", time.Time{}, bytes.NewReader(data))
 }
 
 // GetSriStatus retrieves the current status of the SRI signature configuration

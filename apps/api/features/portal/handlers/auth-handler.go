@@ -3,10 +3,14 @@
 package portal_handlers
 
 import (
+	"bytes"
+	"crypto/sha256"
 	"errors"
+	"fmt"
 	"net/http"
 	"path/filepath"
 	"strings"
+	"time"
 
 	"pengi-med-saas/core/auth"
 	"pengi-med-saas/core/envelope"
@@ -126,7 +130,10 @@ func (h *AuthHandler) GetLogo(c *gin.Context) {
 	}
 	c.Header("X-Content-Type-Options", "nosniff")
 	c.Header("Cache-Control", "public, max-age=300")
-	c.Data(http.StatusOK, contentType, data)
+	// After those 5 minutes an unchanged logo costs a 304, not the whole image.
+	c.Header("ETag", fmt.Sprintf(`"%x"`, sha256.Sum256(data)))
+	c.Header("Content-Type", contentType)
+	http.ServeContent(c.Writer, c.Request, "", time.Time{}, bytes.NewReader(data))
 }
 
 // Login is POST /portal/clinics/:slug/login. With a captcha configured, a
