@@ -1,5 +1,6 @@
 import { act, renderHook } from "@testing-library/react";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { useEffect } from "react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { useMessageStore } from "./message-store";
 import { useText } from "./use-text";
 
@@ -159,5 +160,43 @@ describe("useText · formats follow the interface language", () => {
 		expect(formatMoney(Number.NaN)).toBe("");
 		expect(formatFileSize(null)).toBe("");
 		expect(formatFileSize(Number.NaN)).toBe("");
+	});
+});
+
+describe("useText · one shared set of formatters", () => {
+	afterEach(() => vi.restoreAllMocks());
+
+	it("builds no formatter for a component that mounts later", () => {
+		const first = renderHook(() => useText());
+		const intl = [
+			vi.spyOn(Intl, "DateTimeFormat"),
+			vi.spyOn(Intl, "NumberFormat"),
+			vi.spyOn(Intl, "PluralRules"),
+		];
+		const second = renderHook(() => useText());
+		expect(second.result.current).toBe(first.result.current);
+		for (const build of intl) expect(build).not.toHaveBeenCalled();
+	});
+
+	it("re-runs effects on its functions when language or messages change, not per render", () => {
+		const effect = vi.fn();
+		const { rerender } = renderHook(() => {
+			const { textGet } = useText();
+			useEffect(() => {
+				effect(textGet("greeting", { name: "Ana" }));
+			}, [textGet]);
+		});
+		rerender();
+		loadLanguage("en");
+		rerender();
+		// Same language, refreshed in the background.
+		act(() => {
+			useMessageStore.setState({ messages: { greeting: "Hi {name}" } });
+		});
+		expect(effect.mock.calls).toEqual([
+			["Hola Ana"],
+			["Hello Ana"],
+			["Hi Ana"],
+		]);
 	});
 });

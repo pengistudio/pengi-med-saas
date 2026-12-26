@@ -1,8 +1,11 @@
 import react from "@vitejs/plugin-react";
 import { configDefaults, defineConfig } from "vitest/config";
 
-// Sets process.env.TZ, which a thread ignores.
-const needsProcess = ["src/i18n/date-only.test.ts"];
+// They set process.env.TZ, which a thread ignores.
+const needsProcess = [
+	"src/i18n/date-only.test.ts",
+	"src/i18n/use-text-time-zone.test.ts",
+];
 
 export default defineConfig({
 	plugins: [react()],
