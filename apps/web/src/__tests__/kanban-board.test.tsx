@@ -221,6 +221,21 @@ describe("KanbanPage", () => {
 			scrollToEnd("todo");
 			expect(cardsIn("todo")).toHaveLength(60);
 		});
+
+		it("shows every card when the browser's search opens", async () => {
+			await renderBoard(100, 70, 0);
+
+			fireEvent.keyDown(document.body, { key: "f" });
+			expect(cardsIn("todo")).toHaveLength(LANE_PAGE_SIZE);
+
+			// true: nothing called preventDefault, so the search still opens.
+			expect(
+				fireEvent.keyDown(document.body, { key: "f", ctrlKey: true }),
+			).toBe(true);
+			expect(cardsIn("todo")).toHaveLength(100);
+			expect(cardsIn("in_progress")).toHaveLength(70);
+			expect(moreButton("todo")).toBeNull();
+		});
 	});
 
 	describe("creating, editing and deleting", () => {

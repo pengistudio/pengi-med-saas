@@ -87,6 +87,20 @@ export default function KanbanColumn({
 		return () => observer.disconnect();
 	}, [hasMore, isMoreFocused, limit]);
 
+	// The browser only finds text that is on the page: show the whole lane before
+	// its search opens. The shortcut itself is left alone.
+	useEffect(() => {
+		if (!hasMore) return;
+		const handleKeyDown = (event: KeyboardEvent) => {
+			const isFind =
+				event.key === "F3" ||
+				((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "f");
+			if (isFind) setLimit(Number.POSITIVE_INFINITY);
+		};
+		window.addEventListener("keydown", handleKeyDown);
+		return () => window.removeEventListener("keydown", handleKeyDown);
+	}, [hasMore]);
+
 	return (
 		<section
 			ref={setNodeRef}
