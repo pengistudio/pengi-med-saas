@@ -46,6 +46,8 @@ export default function KanbanPage() {
 	>([]);
 	const [isFormOpen, setIsFormOpen] = useState(false);
 	const [selectedStatus, setSelectedStatus] = useState<TaskStatus>("todo");
+	// Dropped card whose move the API hasn't confirmed yet.
+	const [settlingId, setSettlingId] = useState<number>();
 
 	const sensors = useDragSensors();
 
@@ -121,14 +123,12 @@ export default function KanbanPage() {
 		const currentTask = tasks.find((t) => t.id === taskId);
 		if (!currentTask) return;
 
+		const overId = over.data.current?.standsInFor ?? over.id;
 		let newStatus: TaskStatus = currentTask.status;
 		let newPosition = 0;
 
-		if (
-			typeof over.id === "string" &&
-			STATUSES.includes(over.id as TaskStatus)
-		) {
-			newStatus = over.id as TaskStatus;
+		if (typeof overId === "string" && STATUSES.includes(overId as TaskStatus)) {
+			newStatus = overId as TaskStatus;
 			const statusTasks = tasks
 				.filter((t) => t.status === newStatus && t.id !== taskId)
 				.sort((a, b) => a.position - b.position);
@@ -136,8 +136,8 @@ export default function KanbanPage() {
 				statusTasks.length > 0
 					? statusTasks[statusTasks.length - 1].position + 1
 					: 1;
-		} else if (typeof over.id === "number") {
-			const overTask = tasks.find((t) => t.id === over.id);
+		} else if (typeof overId === "number") {
+			const overTask = tasks.find((t) => t.id === overId);
 			if (!overTask) {
 				setTasks(taskSnapshot);
 				return;
@@ -155,6 +155,7 @@ export default function KanbanPage() {
 		)
 			return;
 
+		setSettlingId(taskId);
 		const res = await moveTask(taskId, {
 			status: newStatus,
 			position: newPosition,
@@ -173,6 +174,7 @@ export default function KanbanPage() {
 		} else {
 			setTasks(taskSnapshot);
 		}
+		setSettlingId((current) => (current === taskId ? undefined : current));
 	};
 
 	// Where the dragged task sits right now (drag-over moves it between lanes).
@@ -228,6 +230,7 @@ export default function KanbanPage() {
 							key={status}
 							status={status}
 							tasks={getTasksByStatus(status)}
+							pinnedIds={[activeTask?.id, settlingId]}
 							isDropTarget={dropTargetStatus === status}
 							onAddTask={() => handleAddTaskInColumn(status)}
 						/>
