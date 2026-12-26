@@ -1,6 +1,7 @@
 import forge from "node-forge";
 import { CertificateError } from "./certificate-error";
 import "./native-kdf";
+import { openWithPassword } from "./p12-password";
 
 export interface CertificateData {
 	privateKeyPem: string;
@@ -157,14 +158,15 @@ type Bag = any;
 /** Opens the P12, telling a corrupt file from a wrong password. */
 // biome-ignore lint/suspicious/noExplicitAny: forge's PKCS12 bag types are unreliable across @types/node-forge versions
 function openP12(p12Buffer: Buffer, password: string): any {
-	let p12Asn1: forge.asn1.Asn1;
+	const parse = () =>
+		forge.asn1.fromDer(forge.util.createBuffer(p12Buffer.toString("binary")));
 	try {
-		p12Asn1 = forge.asn1.fromDer(forge.util.createBuffer(p12Buffer.toString("binary")));
+		parse();
 	} catch (err) {
 		throw new CertificateError("P12_CORRUPT", "The file is not a readable P12 (PKCS#12)", err);
 	}
 	try {
-		return forge.pkcs12.pkcs12FromAsn1(p12Asn1, password);
+		return openWithPassword(parse, password);
 	} catch (err) {
 		// forge: "PKCS#12 MAC could not be verified. Invalid password?"; a
 		// file without MAC fails decrypting its bags with the wrong password.

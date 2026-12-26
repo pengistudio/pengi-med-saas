@@ -20,6 +20,21 @@ func TestLoad_WrongPasswordIsWrongPassword(t *testing.T) {
 	}
 }
 
+func TestLoad_AccentedPasswordInEitherUnicodeForm(t *testing.T) {
+	composed, decomposed := "contrase\u00f1a", "contrasen\u0303a"
+	for _, written := range []string{composed, decomposed} {
+		p12 := pdfsigntest.P12(t, "DR TEST", written, time.Now().Add(24*time.Hour))
+		for _, typed := range []string{composed, decomposed} {
+			if _, err := pdfsign.Load(p12, typed); err != nil {
+				t.Errorf("file %+q, typed %+q: %v", written, typed, err)
+			}
+		}
+		if _, err := pdfsign.Load(p12, "ma\u00f1ana"); !errors.Is(err, pdfsign.ErrWrongPassword) {
+			t.Errorf("wrong password: err = %v, want ErrWrongPassword", err)
+		}
+	}
+}
+
 func TestLoad_CorruptedFileIsInvalidCertificate(t *testing.T) {
 	_, err := pdfsign.Load([]byte("not a p12 file"), "secret")
 	if !errors.Is(err, pdfsign.ErrInvalidCertificate) || errors.Is(err, pdfsign.ErrWrongPassword) {
