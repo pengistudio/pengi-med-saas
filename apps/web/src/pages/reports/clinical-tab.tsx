@@ -60,7 +60,12 @@ export function ClinicalTab({ filters }: { filters: ReportFilters }) {
 											/>
 										}
 									/>
-									<Bar dataKey="count" fill="var(--color-count)" radius={3} />
+									<Bar
+										dataKey="count"
+										fill="var(--color-count)"
+										radius={3}
+										isAnimationActive={false}
+									/>
 								</BarChart>
 							</ChartContainer>
 						)}

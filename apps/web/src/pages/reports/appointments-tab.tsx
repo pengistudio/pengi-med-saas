@@ -83,7 +83,12 @@ export function AppointmentsTab({ filters }: { filters: ReportFilters }) {
 										axisLine={false}
 									/>
 									<ChartTooltip content={<ChartTooltipContent />} />
-									<Bar dataKey="total" fill="var(--color-total)" radius={3} />
+									<Bar
+										dataKey="total"
+										fill="var(--color-total)"
+										radius={3}
+										isAnimationActive={false}
+									/>
 								</BarChart>
 							</ChartContainer>
 						)}
@@ -106,6 +111,7 @@ export function AppointmentsTab({ filters }: { filters: ReportFilters }) {
 												}
 											/>
 											<Pie
+												isAnimationActive={false}
 												data={data.by_status}
 												dataKey="count"
 												nameKey="status"
@@ -161,7 +167,12 @@ export function AppointmentsTab({ filters }: { filters: ReportFilters }) {
 										/>
 										<XAxis type="number" allowDecimals={false} hide />
 										<ChartTooltip content={<ChartTooltipContent hideLabel />} />
-										<Bar dataKey="count" fill="var(--color-count)" radius={3} />
+										<Bar
+											dataKey="count"
+											fill="var(--color-count)"
+											radius={3}
+											isAnimationActive={false}
+										/>
 									</BarChart>
 								</ChartContainer>
 							)}
