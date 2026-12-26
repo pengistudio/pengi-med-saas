@@ -188,22 +188,77 @@ func (h *AppointmentHandler) getValidToken(tenantID uint) (accessToken, calendar
 
 // GetAppointments returns all appointments for the tenant, optionally filtered by date range
 func (h *AppointmentHandler) GetAppointments(c *gin.Context) envelope.Response {
-	query := tenantdb.For(c, h.db).Preload("Patient").Preload("Doctor")
+	db := tenantdb.For(c, h.db)
+	query := db
 
 	// Optional date range filter
 	start := c.Query("start")
 	end := c.Query("end")
 	if start != "" && end != "" {
-		query = clinical_models.WhereDateBetween(query, start, end)
+		query = clinical_models.WhereDateBetween(query, start, end).Session(&gorm.Session{})
 	}
 
 	var appointments []clinical_models.Appointment
-	if err := query.Order("date ASC, start_time ASC").Find(&appointments).Error; err != nil {
+	err := query.Preload("Doctor").Order("date ASC, start_time ASC").Find(&appointments).Error
+	if err == nil {
+		err = loadAppointmentPatients(db, query, appointments)
+	}
+	if err != nil {
 		h.logger.Error("Failed to get appointments", zap.Error(err))
 		return envelope.ErrorResponse(http.StatusInternalServerError, "error.internal", core_errors.ErrClinicalInvalidRequest)
 	}
 
 	return envelope.SuccessResponse(appointments, "appointments.get.success")
+}
+
+// maxPatientIDs is the most patients loaded with one parameter per id.
+const maxPatientIDs = 100
+
+// loadAppointmentPatients sets Patient on appointments, the rows inRange (a
+// tenant-bound query) returned. It does what Preload("Patient") does, without
+// sending a long list of ids: with hundreds of them Postgres can end up
+// comparing each one with every patient of the clinic.
+func loadAppointmentPatients(db, inRange *gorm.DB, appointments []clinical_models.Appointment) error {
+	byID := make(map[uint]clinical_models.Patient)
+	load := func(condition string, arg any) error {
+		var patients []clinical_models.Patient
+		err := db.Where(condition, arg).Find(&patients).Error
+		for _, p := range patients {
+			byID[p.ID] = p
+		}
+		return err
+	}
+	// pending are the distinct patients not loaded yet.
+	pending := func() []uint {
+		var ids []uint
+		seen := make(map[uint]bool)
+		for _, a := range appointments {
+			if _, ok := byID[a.PatientID]; !ok && a.PatientID != 0 && !seen[a.PatientID] {
+				seen[a.PatientID] = true
+				ids = append(ids, a.PatientID)
+			}
+		}
+		return ids
+	}
+
+	ids := pending()
+	if len(ids) > maxPatientIDs {
+		if err := load("id IN (?)", inRange.Model(&clinical_models.Appointment{}).Select("patient_id")); err != nil {
+			return err
+		}
+		// Deleted, another clinic's, or the appointment left the range since it
+		// was read. Only the last kind has a patient to show.
+		ids = pending()
+	}
+	if len(ids) > 0 {
+		if err := load("id IN ?", ids); err != nil {
+			return err
+		}
+	}
+	for i := range appointments {
+		appointments[i].Patient = byID[appointments[i].PatientID]
+	}
+	return nil
 }
 
 // GetTodayAppointments returns all appointments for today grouped by status (for waiting room board)
