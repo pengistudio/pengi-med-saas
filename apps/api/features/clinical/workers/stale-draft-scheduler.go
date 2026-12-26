@@ -37,31 +37,63 @@ func (s *StaleDraftScheduler) Start() {
 	}
 }
 
+// staleDraftBatch is how many drafts are read, and at most notified, per
+// round of queries.
+const staleDraftBatch = 500
+
 // checkStaleDrafts finds drafts whose last save is older than
 // StaleDraftThreshold and notifies the owning doctor, deduped by
-// notifications_service.CreateIfNotExists so repeated ticks don't spam.
+// notifications_service.CreateMissing so repeated ticks don't spam.
 func (s *StaleDraftScheduler) checkStaleDrafts() {
 	var drafts []clinical_models.MedicalRecordDraft
-
-	// No TenantScope here — this runs outside any gin.Context, same
-	// precedent as kanban's ArchiveScheduler: query cross-tenant, then
-	// resolve tenant-specific data (or here, patient data) per row.
-	cutoff := time.Now().Add(-StaleDraftThreshold)
-	if err := s.db.Where("updated_at < ?", cutoff).Find(&drafts).Error; err != nil {
-		s.logger.Error("failed to fetch stale medical record drafts", zap.Error(err))
-		return
-	}
-
 	notifiedCount := 0
 
+	// s.db spans every tenant: this runs outside any gin.Context. A batch that
+	// fails is logged and retried on the next tick; the others still go out.
+	cutoff := time.Now().Add(-StaleDraftThreshold)
+	err := s.db.Select("id", "tenant_id", "user_id", "patient_id", "updated_at").
+		Where("updated_at < ?", cutoff).
+		FindInBatches(&drafts, staleDraftBatch, func(*gorm.DB, int) error {
+			created, err := s.notify(drafts)
+			if err != nil {
+				s.logger.Error("failed to notify stale medical record drafts", zap.Uint("first_draft_id", drafts[0].ID), zap.Int("drafts", len(drafts)), zap.Error(err))
+			}
+			notifiedCount += created
+			return nil
+		}).Error
+	if err != nil {
+		s.logger.Error("failed to fetch stale medical record drafts", zap.Error(err))
+	}
+
+	if notifiedCount > 0 {
+		s.logger.Info("notified stale medical record drafts", zap.Int("count", notifiedCount))
+	}
+}
+
+// notify creates the missing reminders of one batch of drafts and returns how
+// many it created.
+func (s *StaleDraftScheduler) notify(drafts []clinical_models.MedicalRecordDraft) (int, error) {
+	patientIDs := make([]uint, 0, len(drafts))
 	for _, draft := range drafts {
-		var patient clinical_models.Patient
-		if err := s.db.First(&patient, draft.PatientID).Error; err != nil {
-			s.logger.Warn("patient not found for stale draft", zap.Uint("draft_id", draft.ID), zap.Error(err))
+		patientIDs = append(patientIDs, draft.PatientID)
+	}
+	var patients []clinical_models.Patient
+	if err := s.db.Select("id", "first_name", "last_name").Where("id IN ?", patientIDs).Find(&patients).Error; err != nil {
+		return 0, err
+	}
+	patientByID := make(map[uint]clinical_models.Patient, len(patients))
+	for _, patient := range patients {
+		patientByID[patient.ID] = patient
+	}
+
+	inputs := make([]notifications_service.CreateNotificationInput, 0, len(drafts))
+	for _, draft := range drafts {
+		patient, ok := patientByID[draft.PatientID]
+		if !ok {
+			s.logger.Warn("patient not found for stale draft", zap.Uint("draft_id", draft.ID))
 			continue
 		}
-
-		input := notifications_service.CreateNotificationInput{
+		inputs = append(inputs, notifications_service.CreateNotificationInput{
 			TenantID:     draft.TenantID,
 			UserID:       draft.UserID,
 			Type:         "clinical.draft.stale",
@@ -73,16 +105,7 @@ func (s *StaleDraftScheduler) checkStaleDrafts() {
 				"draft_updated_at": draft.UpdatedAt.Format(time.RFC3339),
 			},
 			ActionURL: fmt.Sprintf("/clinical/medical-records/%d", draft.PatientID),
-		}
-
-		if err := notifications_service.CreateIfNotExists(s.db, s.logger, input); err != nil {
-			s.logger.Error("failed to create stale draft notification", zap.Uint("draft_id", draft.ID), zap.Error(err))
-			continue
-		}
-		notifiedCount++
+		})
 	}
-
-	if notifiedCount > 0 {
-		s.logger.Info("notified stale medical record drafts", zap.Int("count", notifiedCount))
-	}
+	return notifications_service.CreateMissing(s.db, inputs)
 }
