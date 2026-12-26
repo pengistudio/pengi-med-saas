@@ -21,7 +21,7 @@ type MedicalRecord struct {
 	Motive      string    `json:"motive"`
 	Observation string    `json:"observation"`
 	// idx_medical_records_patient_latest is (patient_id, date DESC, id DESC): the
-	// patient's latest record (latestRecordIDSQL). id is in gorm.Model and can't
+	// patient's latest record (latestRecord). id is in gorm.Model and can't
 	// be tagged, so it is added here as an expression.
 	PatientID             uint                  `json:"patient_id" gorm:"index:idx_medical_records_patient_latest,priority:1,where:deleted_at IS NULL;index:idx_medical_records_patient_latest,priority:3,expression:id,sort:desc"`
 	Patient               *Patient              `json:"patient,omitempty" gorm:"foreignKey:PatientID"`

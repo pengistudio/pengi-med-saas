@@ -37,12 +37,18 @@ const followUpTimeZone = "America/Guayaquil"
 // booked" (with a date from now on).
 var upcomingAppointmentStatuses = []string{"scheduled", "confirmed"}
 
-// latestRecordIDSQL is the one definition of a patient's latest medical record:
-// the id of the non-deleted record with the latest date (latest id on a tie),
-// for the patient id in patientIDCol.
-func latestRecordIDSQL(patientIDCol string) string {
-	return "(SELECT mr_latest.id FROM medical_records mr_latest WHERE mr_latest.patient_id = " + patientIDCol +
-		" AND mr_latest.deleted_at IS NULL ORDER BY mr_latest.date DESC, mr_latest.id DESC LIMIT 1)"
+// latestRecord is the one definition of a patient's latest medical record:
+// the non-deleted record with the latest date (latest id on a tie), for the
+// patient id in patientIDCol, reading its columns.
+//
+// It is a subquery to use as a (?) argument. db must be bound to a tenant
+// (tenantdb), which filters the subquery too: never another clinic's record.
+func latestRecord(db *gorm.DB, patientIDCol string, columns ...string) *gorm.DB {
+	return db.Model(&clinical_models.MedicalRecord{}).Table("medical_records AS mr_latest").
+		Select(columns).
+		Where("mr_latest.patient_id = " + patientIDCol).
+		Order("mr_latest.date DESC, mr_latest.id DESC").
+		Limit(1)
 }
 
 // followUpSQL holds the due date and state expressions for one request, over
@@ -54,12 +60,13 @@ func latestRecordIDSQL(patientIDCol string) string {
 //	state    = off | discharged | scheduled | overdue | due_soon | ok
 //	           (clinical_models.FollowUpState*, first match wins).
 type followUpSQL struct {
+	db        *gorm.DB // tenant-bound: its subqueries are filtered by tenant
 	now       time.Time
 	due       string // SQL date (no placeholders)
 	dueText   string // due as YYYY-MM-DD text
 	state     string // SQL with placeholders stateVars
 	stateVars []any
-	upcoming  string // EXISTS body, placeholders: statuses, now
+	upcoming  *gorm.DB // subquery: patient ids with an upcoming appointment
 }
 
 func newFollowUpSQL(db *gorm.DB, now time.Time) followUpSQL {
@@ -98,56 +105,85 @@ func newFollowUpSQL(db *gorm.DB, now time.Time) followUpSQL {
 		dueText = "to_char(" + due + ", 'YYYY-MM-DD')"
 	}
 
-	upcoming := "SELECT 1 FROM appointments a WHERE a.patient_id = patients.id AND a.deleted_at IS NULL AND a.status IN ? AND a.date >= ?"
+	// Built on the tenant-bound handle on purpose: without the tenant, Postgres
+	// may read every clinic's appointments.
+	upcoming := db.Model(&clinical_models.Appointment{}).Select("appointments.patient_id").
+		Where("appointments.status IN ? AND appointments.date >= ?", upcomingAppointmentStatuses, now).
+		Session(&gorm.Session{}) // reusable: each caller narrows its own copy
 	state := fmt.Sprintf(`CASE
 		WHEN patients.follow_up_enabled = ? OR (%[1]s) IS NULL THEN '%[2]s'
 		WHEN %[3]s.next_appointment_status = 'not_required' THEN '%[4]s'
-		WHEN EXISTS (%[5]s) THEN '%[6]s'
-		WHEN (%[1]s) < %[7]s THEN '%[8]s'
-		WHEN (%[1]s) <= %[9]s THEN '%[10]s'
-		ELSE '%[11]s' END`,
+		WHEN patients.id IN (?) THEN '%[5]s'
+		WHEN (%[1]s) < %[6]s THEN '%[7]s'
+		WHEN (%[1]s) <= %[8]s THEN '%[9]s'
+		ELSE '%[10]s' END`,
 		due, clinical_models.FollowUpStateOff,
 		lr, clinical_models.FollowUpStateDischarged,
-		upcoming, clinical_models.FollowUpStateScheduled,
+		clinical_models.FollowUpStateScheduled,
 		dateLit(today), clinical_models.FollowUpStateOverdue,
 		dateLit(soon), clinical_models.FollowUpStateDueSoon,
 		clinical_models.FollowUpStateOK)
 
 	return followUpSQL{
+		db:        db,
 		now:       now,
 		due:       due,
 		dueText:   dueText,
 		state:     state,
-		stateVars: []any{false, upcomingAppointmentStatuses, now},
+		stateVars: []any{false, upcoming},
 		upcoming:  upcoming,
 	}
 }
 
 // join adds the patient's latest record as lr (at most one row per patient).
+// LATERAL keeps Postgres on one index lookup per patient; joining by id lets it
+// hash every clinic's records. SQLite has no LATERAL.
 func (f followUpSQL) join(q *gorm.DB) *gorm.DB {
-	return q.Joins("LEFT JOIN medical_records " + latestRecordAlias + " ON " + latestRecordAlias + ".id = " + latestRecordIDSQL("patients.id"))
+	if f.db.Dialector.Name() == "sqlite" {
+		return q.Joins("LEFT JOIN medical_records "+latestRecordAlias+" ON "+latestRecordAlias+".id = (?)",
+			latestRecord(f.db, "patients.id", "mr_latest.id"))
+	}
+	return q.Joins("LEFT JOIN LATERAL (?) "+latestRecordAlias+" ON true",
+		latestRecord(f.db, "patients.id", "mr_latest.date", "mr_latest.next_appointment_date", "mr_latest.next_appointment_status"))
 }
 
 // notUpcoming: the patient has no upcoming scheduled/confirmed appointment.
 func (f followUpSQL) notUpcoming() clause.Expr {
-	return clause.Expr{SQL: "NOT EXISTS (" + f.upcoming + ")", Vars: []any{upcomingAppointmentStatuses, f.now}}
+	return clause.Expr{SQL: "NOT EXISTS (?)", Vars: []any{f.upcoming.Where("appointments.patient_id = patients.id")}}
 }
 
 // listOrder: critical first, then patients needing attention (overdue or due
-// soon, earliest due first), then then (a trusted "column dir" string).
+// soon, earliest due first), then then (a trusted "column dir" string). Only
+// patients needing attention have the second key, and theirs is never NULL.
 func (f followUpSQL) listOrder(then string) clause.Expr {
-	attention := "(" + f.state + ") IN ('" + clinical_models.FollowUpStateOverdue + "', '" + clinical_models.FollowUpStateDueSoon + "')"
-	sql := "patients.critical DESC, " +
-		"CASE WHEN " + attention + " THEN 1 ELSE 0 END DESC, " +
-		"CASE WHEN " + attention + " THEN " + f.due + " END ASC NULLS LAST, " +
-		then + ", patients.id DESC"
-	vars := append(append([]any{}, f.stateVars...), f.stateVars...)
-	return clause.Expr{SQL: sql, Vars: vars}
+	return clause.Expr{
+		SQL: "patients.critical DESC, " +
+			"CASE WHEN (" + f.state + ") IN ('" + clinical_models.FollowUpStateOverdue + "', '" + clinical_models.FollowUpStateDueSoon + "')" +
+			" THEN " + f.due + " END ASC NULLS LAST, " +
+			then + ", patients.id DESC",
+		Vars: f.stateVars,
+	}
 }
 
-// fill sets FollowUpDueDate and FollowUpState on patients (due date nil when
-// follow-up is off).
-func (f followUpSQL) fill(db *gorm.DB, patients []clinical_models.Patient) error {
+// followUpRow is a patient id with its computed follow-up.
+type followUpRow struct {
+	ID              uint
+	FollowUpDueDate *string // nil when follow-up is off
+	FollowUpState   string
+}
+
+// rows runs q (patients with f.join) reading only each patient's follow-up.
+func (f followUpSQL) rows(q *gorm.DB) ([]followUpRow, error) {
+	var rows []followUpRow
+	err := q.Select("patients.id AS id, "+
+		"CASE WHEN patients.follow_up_enabled THEN "+f.dueText+" END AS follow_up_due_date, "+
+		"("+f.state+") AS follow_up_state", f.stateVars...).
+		Scan(&rows).Error
+	return rows, err
+}
+
+// fill sets FollowUpDueDate and FollowUpState on patients.
+func (f followUpSQL) fill(patients []clinical_models.Patient) error {
 	if len(patients) == 0 {
 		return nil
 	}
@@ -155,32 +191,53 @@ func (f followUpSQL) fill(db *gorm.DB, patients []clinical_models.Patient) error
 	for i, p := range patients {
 		ids[i] = p.ID
 	}
-	var rows []struct {
-		ID              uint
-		FollowUpDueDate *string
-		FollowUpState   string
-	}
-	vars := append(append([]any{}, f.stateVars...), f.stateVars...) // state is used twice below
-	sel := "patients.id AS id, " +
-		"CASE WHEN (" + f.state + ") = '" + clinical_models.FollowUpStateOff + "' THEN NULL ELSE " + f.dueText + " END AS follow_up_due_date, " +
-		"(" + f.state + ") AS follow_up_state"
-	if err := f.join(db.Model(&clinical_models.Patient{})).
-		Select(sel, vars...).
-		Where("patients.id IN ?", ids).
-		Scan(&rows).Error; err != nil {
+	// A few patients: look up their appointments, not the whole clinic's.
+	f.stateVars = []any{false, f.upcoming.Where("appointments.patient_id IN ?", ids)}
+	rows, err := f.rows(f.join(f.db.Model(&clinical_models.Patient{})).Where("patients.id IN ?", ids))
+	if err != nil {
 		return err
 	}
-	byID := make(map[uint]int, len(rows))
-	for i, r := range rows {
-		byID[r.ID] = i
+	byID := make(map[uint]followUpRow, len(rows))
+	for _, r := range rows {
+		byID[r.ID] = r
 	}
 	for i := range patients {
-		if j, ok := byID[patients[i].ID]; ok {
-			patients[i].FollowUpDueDate = rows[j].FollowUpDueDate
-			patients[i].FollowUpState = rows[j].FollowUpState
+		if r, ok := byID[patients[i].ID]; ok {
+			patients[i].FollowUpDueDate = r.FollowUpDueDate
+			patients[i].FollowUpState = r.FollowUpState
 		}
 	}
 	return nil
+}
+
+// page is one page of q's patients (q has f.join) in that order, with their
+// follow-up and preloads. It sorts ids only, then loads the page's rows:
+// sorting whole patients spills to disk in a large clinic.
+func (f followUpSQL) page(q *gorm.DB, order clause.Expr, limit, offset int, preload func(*gorm.DB) *gorm.DB) ([]clinical_models.Patient, error) {
+	rows, err := f.rows(q.Order(clause.OrderBy{Expression: order}).Limit(limit).Offset(offset))
+	if err != nil || len(rows) == 0 {
+		return []clinical_models.Patient{}, err
+	}
+	ids := make([]uint, len(rows))
+	for i, r := range rows {
+		ids[i] = r.ID
+	}
+	var found []clinical_models.Patient
+	if err := preload(f.db).Where("patients.id IN ?", ids).Find(&found).Error; err != nil {
+		return nil, err
+	}
+	byID := make(map[uint]*clinical_models.Patient, len(found))
+	for i := range found {
+		byID[found[i].ID] = &found[i]
+	}
+	patients := make([]clinical_models.Patient, 0, len(rows))
+	for _, r := range rows {
+		if p, ok := byID[r.ID]; ok { // missing: deleted since the ids were read
+			p.FollowUpDueDate, p.FollowUpState = r.FollowUpDueDate, r.FollowUpState
+			patients = append(patients, *p)
+		}
+	}
+	return patients, nil
 }
 
 // normalizeFollowUpMonths validates a requested frequency: nil or 0 = none
@@ -200,7 +257,7 @@ func normalizeFollowUpMonths(m *int) (*int, bool) {
 // the shared definition the list uses.
 func (h *PatientHandler) fillPatientFollowUp(db *gorm.DB, patient *clinical_models.Patient) error {
 	list := []clinical_models.Patient{*patient}
-	if err := newFollowUpSQL(db, time.Now()).fill(db, list); err != nil {
+	if err := newFollowUpSQL(db, time.Now()).fill(list); err != nil {
 		return err
 	}
 	patient.FollowUpDueDate = list[0].FollowUpDueDate
