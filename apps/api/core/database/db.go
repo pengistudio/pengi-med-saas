@@ -2,6 +2,7 @@ package database
 
 import (
 	"fmt"
+	"slices"
 	"sort"
 	"strconv"
 	"strings"
@@ -46,20 +47,46 @@ func ParseFileName(s string) (int, int) {
 func GetDB(c *gin.Context) *gorm.DB {
 	return c.MustGet("db").(*gorm.DB)
 }
+
+// MigrateDB brings the schema to what dst declares (AutoMigrate) and runs the
+// pending code migrations. It does nothing when the last full pass already did
+// nothing with this same code on this same database: see SchemaPass.
 func MigrateDB(db *gorm.DB, dst ...any) error {
 	fmt.Println("Starting Database migration...")
+
+	// Standalone core models. Everything AutoMigrate has to see goes in dst, so
+	// that codeFingerprint sees it too.
+	dst = append(slices.Clone(dst), audit.AuditLog{}, SchemaPass{})
+
+	code, codeErr := codeFingerprint(db, dst)
+	before, beforeErr := liveSchema(db)
+	known := codeErr == nil && beforeErr == nil
+	if known {
+		last, err := lastSchemaPass(db)
+		if err == nil && last.Code == code && last.Catalog == before.Catalog && last.Executed == before.Executed {
+			fmt.Println("⏭️ Models, migrations and database unchanged since the last full pass, skipping AutoMigrate.")
+			return nil
+		}
+	}
 
 	if err := db.AutoMigrate(dst...); err != nil {
 		return fmt.Errorf("failed to auto-migrate Database: %w", err)
 	}
 
-	// Migrate standalone core models like AuditLog
-	if err := db.AutoMigrate(&audit.AuditLog{}); err != nil {
-		return fmt.Errorf("failed to auto-migrate AuditLog: %w", err)
-	}
-
 	if err := ExecuteAll(db); err != nil {
 		return fmt.Errorf("Database migration failed: %w", err)
+	}
+
+	// Record the pass only if it left the schema as it found it. After one that
+	// changed something (ours, another instance's or a person's change made
+	// meanwhile) the next boot runs in full again and confirms it.
+	if known {
+		if after, err := liveSchema(db); err == nil && after.Catalog == before.Catalog {
+			after.Code = code
+			if err := saveSchemaPass(db, after); err != nil {
+				fmt.Printf("⚠️ Could not record the schema pass, the next boot runs it again: %v\n", err)
+			}
+		}
 	}
 	fmt.Println("Database migration completed successfully.")
 	return nil
