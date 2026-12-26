@@ -105,11 +105,13 @@ export function RevenueTab({ filters }: { filters: ReportFilters }) {
 										}
 									/>
 									<Bar
+										isAnimationActive={false}
 										dataKey="invoiced"
 										fill="var(--color-invoiced)"
 										radius={3}
 									/>
 									<Bar
+										isAnimationActive={false}
 										dataKey="collected"
 										fill="var(--color-collected)"
 										radius={3}
@@ -149,6 +151,7 @@ export function RevenueTab({ filters }: { filters: ReportFilters }) {
 												}
 											/>
 											<Pie
+												isAnimationActive={false}
 												data={data.by_method}
 												dataKey="total"
 												nameKey="method"
