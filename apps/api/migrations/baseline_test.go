@@ -1,6 +1,7 @@
 package migrations
 
 import (
+	"errors"
 	"testing"
 
 	"pengi-med-saas/core/database"
@@ -10,17 +11,30 @@ import (
 	user_models "pengi-med-saas/features/users/models"
 	whatsapp_models "pengi-med-saas/features/whatsapp/models"
 	"pengi-med-saas/testutils"
+
+	"gorm.io/gorm"
 )
 
 // A fresh database migrates without replaying the code migrations: it gets
-// the baseline and every migration recorded as executed, and a second run
-// is a no-op.
+// the baseline and every migration recorded as executed. The second run finds
+// nothing to change, and from the third on the schema pass is skipped (it is
+// ~1,900 statements, seconds of downtime on every deploy).
 func TestRunMigrations_FreshDatabaseGetsBaseline(t *testing.T) {
 	db := testutils.SetupTestDB(t)
-	for i := 0; i < 2; i++ {
+	statements := 0
+	count := func(*gorm.DB) { statements++ }
+	if err := errors.Join(db.Callback().Raw().Register("test:count", count),
+		db.Callback().Row().Register("test:count", count), db.Callback().Query().Register("test:count", count)); err != nil {
+		t.Fatal(err)
+	}
+	for i := 0; i < 3; i++ {
+		statements = 0
 		if err := RunMigrations(db); err != nil {
 			t.Fatalf("run %d: %v", i+1, err)
 		}
+	}
+	if statements > 5 {
+		t.Errorf("a boot with nothing to change ran %d statements, want 5 at most", statements)
 	}
 
 	var executed int64
