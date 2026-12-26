@@ -3,8 +3,8 @@ import { Text } from "@pengi/ui";
 import { CalendarClock } from "lucide-react";
 import React from "react";
 import {
-	getAllPatientsWithLastFollowUp,
-	type Patient,
+	getPendingFollowUps,
+	type PendingFollowUp,
 } from "@/api/clinical-service";
 import { cn } from "@/lib/utils";
 
@@ -12,7 +12,7 @@ export interface PendingFollowUpsPanelProps {
 	refreshKey: number;
 	className?: string;
 	/** Absent when the user can't schedule: the list is then read-only. */
-	onSchedule?: (patient: Patient, suggestedDate: Date) => void;
+	onSchedule?: (patient: PendingFollowUp, suggestedDate: Date) => void;
 }
 
 function suggestedColorClass(date: Date): string {
@@ -37,15 +37,13 @@ export function PendingFollowUpsPanel({
 	className,
 }: PendingFollowUpsPanelProps) {
 	const { textGet, formatDate } = useText();
-	const [patients, setPatients] = React.useState<Patient[]>([]);
+	const [patients, setPatients] = React.useState<PendingFollowUp[]>([]);
 	const [loading, setLoading] = React.useState(false);
 
 	React.useEffect(() => {
 		async function loadPendingFollowUps() {
 			setLoading(true);
-			const res = await getAllPatientsWithLastFollowUp({
-				pending_follow_up: true,
-			});
+			const res = await getPendingFollowUps();
 			if (res.success && res.data) {
 				setPatients(res.data.items);
 			}

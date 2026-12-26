@@ -17,7 +17,6 @@ import (
 	"github.com/gin-gonic/gin"
 	"go.uber.org/zap"
 	"gorm.io/gorm"
-	"gorm.io/gorm/clause"
 )
 
 type PatientHandler struct {
@@ -237,14 +236,12 @@ func (h *PatientHandler) UpdatePatient(c *gin.Context) envelope.Response {
 // and its follow-up (follow_up_due_date, follow_up_state; see
 // patient-follow-up.go). Critical patients come first, then those needing
 // follow-up (overdue or due within 7 days, earliest first), then the requested
-// sort. pending_follow_up=true lists only patients whose latest record has a
-// doctor-suggested date and no upcoming appointment, by that date.
+// sort. pending_follow_up=true is another list: see pendingFollowUps.
 func (h *PatientHandler) GetAllPatientsWithLastFollowUp(c *gin.Context) envelope.Response {
 	// Pagination params
 	page, _ := strconv.Atoi(c.DefaultQuery("page", "1"))
 	limit, _ := strconv.Atoi(c.DefaultQuery("limit", "20"))
 	search := c.Query("search")
-	pendingFollowUp := c.Query("pending_follow_up") == "true"
 	if page < 1 {
 		page = 1
 	}
@@ -275,20 +272,13 @@ func (h *PatientHandler) GetAllPatientsWithLastFollowUp(c *gin.Context) envelope
 		)
 	}
 
-	var order clause.Expr
-	if pendingFollowUp {
-		// The latest record has a doctor-suggested date and no upcoming
-		// appointment hides it (same rule as the next appointment column).
-		baseQuery = fu.join(baseQuery).
-			Where("patients.follow_up_enabled = ?", true).
-			Where(latestRecordAlias+".next_appointment_date IS NOT NULL").
-			Where("COALESCE("+latestRecordAlias+".next_appointment_status, '') <> ?", "not_required").
-			Where(fu.notUpcoming())
-		order = clause.Expr{SQL: latestRecordAlias + ".next_appointment_date ASC, patients.id DESC"}
-		limit = 1000
-		offset = 0
-	} else {
-		order = fu.listOrder("patients." + sortBy + " " + sortOrder)
+	if c.Query("pending_follow_up") == "true" {
+		patients, total, err := fu.pendingFollowUps(baseQuery)
+		if err != nil {
+			h.logger.Error("Failed to fetch pending follow-ups", zap.Error(err))
+			return envelope.ErrorResponse(http.StatusInternalServerError, "error.internal", core_errors.ErrClinicalPatientNotFound)
+		}
+		return envelope.PagedSuccessResponse(patients, int(total), page, maxPendingFollowUps, "clinical.patient.followup.success")
 	}
 
 	var total int64
@@ -297,10 +287,8 @@ func (h *PatientHandler) GetAllPatientsWithLastFollowUp(c *gin.Context) envelope
 		return envelope.ErrorResponse(http.StatusInternalServerError, "error.internal", core_errors.ErrClinicalPatientNotFound)
 	}
 
-	if !pendingFollowUp { // the total doesn't need the latest record
-		baseQuery = fu.join(baseQuery)
-	}
-	patients, err := fu.page(baseQuery, order, limit, offset, func(q *gorm.DB) *gorm.DB {
+	order := fu.listOrder("patients." + sortBy + " " + sortOrder)
+	patients, err := fu.page(fu.join(baseQuery), order, limit, offset, func(q *gorm.DB) *gorm.DB {
 		return q.
 			Preload("MedicalRecords", func(tx *gorm.DB) *gorm.DB {
 				return tx.Where("medical_records.id = (?)", latestRecord(db, "medical_records.patient_id", "mr_latest.id"))

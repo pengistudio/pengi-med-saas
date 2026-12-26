@@ -19,6 +19,7 @@ import React from "react";
 import type { z } from "zod";
 import {
 	type Appointment,
+	type AppointmentPatient,
 	createAppointment,
 	getAllPatientsWithLastFollowUp,
 	type Patient,
@@ -43,7 +44,7 @@ export interface AppointmentFormDialogProps {
 	appointment?: Appointment | null;
 	defaultDate?: Date;
 	defaultTime?: string;
-	defaultPatient?: Patient | null;
+	defaultPatient?: AppointmentPatient | null;
 	/** Doctor of a new appointment (the agenda column it was created from). */
 	defaultDoctorId?: number | null;
 	onSuccess: () => void;
@@ -69,9 +70,8 @@ export function AppointmentFormDialog({
 		query: string;
 		patients: Patient[];
 	}>({ query: "", patients: [] });
-	const [selectedPatient, setSelectedPatient] = React.useState<Patient | null>(
-		null,
-	);
+	const [selectedPatient, setSelectedPatient] =
+		React.useState<AppointmentPatient | null>(null);
 	const [showPatientList, setShowPatientList] = React.useState(false);
 	const { errorToast } = useToast();
 	const { textGet } = useText();
@@ -111,7 +111,7 @@ export function AppointmentFormDialog({
 	const [prevInputs, setPrevInputs] = React.useState<{
 		open: boolean;
 		appointment: Appointment | null | undefined;
-		defaultPatient: Patient | null | undefined;
+		defaultPatient: AppointmentPatient | null | undefined;
 	} | null>(null);
 	if (
 		prevInputs === null ||
