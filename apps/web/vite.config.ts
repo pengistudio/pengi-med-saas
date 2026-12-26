@@ -34,6 +34,19 @@ export default defineConfig(({ command, mode }) => {
 				"@": path.resolve(import.meta.dirname, "./src"),
 			},
 		},
-		build: { rolldownOptions: { output: { codeSplitting } } },
+		build: {
+			rolldownOptions: {
+				output: {
+					codeSplitting,
+					// The pdf.js worker ships as .mjs, which nginx serves as
+					// application/octet-stream: the browser then refuses to run it and
+					// no PDF opens. As .js it also gets the long cache and compression.
+					assetFileNames: ({ names }) =>
+						names.some((name) => name.endsWith(".mjs"))
+							? "assets/[name]-[hash].js"
+							: "assets/[name]-[hash][extname]",
+				},
+			},
+		},
 	};
 });
