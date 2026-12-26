@@ -35,6 +35,11 @@ import (
 // Re-running is safe even if the SRI already received it (ADR 0001).
 const StuckThreshold = 15 * time.Minute
 
+// attemptLease is how long after its claim an attempt may still submit its
+// document or record a failure. Half of StuckThreshold, so even with the
+// signer's 30 s timeout it is over well before another attempt can claim it.
+const attemptLease = StuckThreshold / 2
+
 type Lifecycle struct {
 	db        *gorm.DB
 	logger    *zap.Logger
@@ -86,13 +91,26 @@ func (d document) ambiente() string {
 // has its authorization queried; one already being processed, authorized or
 // rejected is left alone. Errors for which IsRetryable is true should be retried.
 func (l *Lifecycle) Process(kind Kind, id uint64) error {
+	// Claimed before it is loaded: a document read earlier may be stale by the
+	// time it is claimed (another attempt already gave it its access key).
+	claimedAt := time.Now()
+	claimed, err := l.claim(kind, id)
+	if err != nil {
+		return err
+	}
 	doc, err := l.load(l.db.Unscoped(), kind, id)
 	if errors.Is(err, gorm.ErrRecordNotFound) {
 		l.logger.Warn("SRI document not found, skipping", zap.String("kind", kind.Name), zap.Uint64("id", id))
 		return nil
 	}
 	if err != nil {
+		if claimed {
+			l.unclaim(kind, id)
+		}
 		return fmt.Errorf("%w: %w", errTransient, err)
+	}
+	if claimed {
+		return l.attempt(kind, doc, claimedAt)
 	}
 
 	if doc.Status == billing_models.InvoiceStatusValidated {
@@ -101,7 +119,7 @@ func (l *Lifecycle) Process(kind Kind, id uint64) error {
 		// failed (a retry signs it from scratch) instead of dereferencing nil.
 		if doc.AccessKey == nil || *doc.AccessKey == "" {
 			l.logger.Error("received SRI document has no access key", zap.String("kind", kind.Name), zap.Uint("id", doc.ID))
-			l.fail(kind, doc, fmt.Errorf("received %s %d has no access key", kind.Name, doc.ID), ErrorCodeInternal)
+			l.fail(kind, doc, "", fmt.Errorf("received %s %d has no access key", kind.Name, doc.ID), ErrorCodeInternal)
 			return nil
 		}
 		tenant, err := l.tenant(doc.TenantID)
@@ -112,25 +130,25 @@ func (l *Lifecycle) Process(kind Kind, id uint64) error {
 		return nil
 	}
 
-	claimed, err := l.claim(kind, doc.ID)
-	if err != nil {
-		return err
-	}
-	if !claimed {
-		l.logger.Info("SRI document not claimable, skipping", zap.String("kind", kind.Name), zap.Uint("id", doc.ID), zap.String("status", doc.Status))
-		return nil
-	}
-	return l.attempt(kind, doc)
+	l.logger.Info("SRI document not claimable, skipping", zap.String("kind", kind.Name), zap.Uint("id", doc.ID), zap.String("status", doc.Status))
+	return nil
 }
 
-// attempt signs, submits and authorizes a claimed document.
-func (l *Lifecycle) attempt(kind Kind, doc document) (err error) {
+// attempt signs, submits and authorizes a document claimed at claimedAt and
+// loaded after that.
+func (l *Lifecycle) attempt(kind Kind, doc document, claimedAt time.Time) (err error) {
 	accessKey := ""
 	if doc.AccessKey != nil {
 		accessKey = *doc.AccessKey
 	}
+	leaseExpired := func() bool { return time.Since(claimedAt) >= attemptLease }
 	fail := func(err error, code string) error {
-		return l.fail(kind, doc, err, code)
+		if leaseExpired() {
+			// Another attempt may own the document by now: not ours to change.
+			l.logger.Error("SRI attempt failed after its lease expired", zap.String("kind", kind.Name), zap.Uint("id", doc.ID), zap.Error(err))
+			return err
+		}
+		return l.fail(kind, doc, "", err, code)
 	}
 	defer func() {
 		if r := recover(); r != nil {
@@ -168,12 +186,18 @@ func (l *Lifecycle) attempt(kind Kind, doc document) (err error) {
 	if accessKey, err = l.ensureAccessKey(kind, doc, tenant); err != nil {
 		return fail(err, ErrorCodeInternal)
 	}
+	// Checked before storing the XML (another attempt may have stored and sent
+	// its own under this name) and again before the SRI sees it: an attempt that
+	// may no longer own the document stops. Sweep retries it if it still needs to.
+	abandoned := fmt.Errorf("%w: attempt on %s %d lost its claim, not submitted", errTransient, kind.Name, doc.ID)
+
 	// A signed XML still stored is one an earlier attempt may have delivered:
 	// the SRI did not answer, or the worker died before recording its answer.
 	// If the SRI has it, that is the comprobante it will authorize, so exactly
 	// that one is sent again: rebuilding it could store and print a buyer the
 	// SRI never saw (ADR 0001). Once the SRI refuses it the file is removed and
 	// the next attempt builds a corrected one.
+	// Only this attempt touches the file while it holds the claim.
 	var signed string
 	if l.docs.Files.Exists(tenant.ID, signedXMLName(kind, accessKey)) {
 		stored, err := l.docs.Files.Read(tenant.ID, signedXMLName(kind, accessKey))
@@ -186,16 +210,25 @@ func (l *Lifecycle) attempt(kind Kind, doc document) (err error) {
 		if signed, code, err = l.sign(kind, doc, tenant, password, accessKey); err != nil {
 			return fail(err, code)
 		}
+		if leaseExpired() {
+			return abandoned
+		}
+		if err := l.docs.Files.Write(tenant.ID, signedXMLName(kind, accessKey), []byte(signed)); err != nil {
+			return fail(fmt.Errorf("store signed XML: %w", err), ErrorCodeInternal)
+		}
 	}
-	if err := l.update(kind, doc.ID, map[string]any{"status": billing_models.InvoiceStatusSigned}); err != nil {
+	ours, err := l.updateFrom(l.db, kind, doc.ID, stuckStatuses, map[string]any{"status": billing_models.InvoiceStatusSigned})
+	if err != nil {
 		return fail(err, ErrorCodeInternal)
 	}
-
+	if !ours || leaseExpired() {
+		return abandoned
+	}
 	if err := l.gateway.SubmitForReception(signed, doc.ambiente()); err != nil {
 		var rejection *Rejection
 		if errors.As(err, &rejection) {
-			l.removeSignedXML(kind, doc, accessKey)
-			return fail(fmt.Errorf("SRI returned the comprobante: %w", err), sriErrorCode(rejection.Identifiers, ErrorCodeReturned))
+			// Refused: the only failure that removes the signed XML.
+			return l.fail(kind, doc, accessKey, fmt.Errorf("SRI returned the comprobante: %w", err), sriErrorCode(rejection.Identifiers, ErrorCodeReturned))
 		}
 		return fail(fmt.Errorf("submit to SRI reception: %w", err), ErrorCodeInternal)
 	}
@@ -215,7 +248,7 @@ func (l *Lifecycle) attempt(kind Kind, doc document) (err error) {
 	return nil
 }
 
-// sign builds the document's XML from its current data, signs it and stores it.
+// sign builds the document's XML from its current data and signs it.
 // On failure it also returns the error_code to record.
 func (l *Lifecycle) sign(kind Kind, doc document, tenant tenant_models.Tenant, password, accessKey string) (signed, code string, err error) {
 	xml, err := kind.BuildXML(l.db, doc.ID, tenant, accessKey, doc.ambiente())
@@ -246,14 +279,14 @@ func (l *Lifecycle) sign(kind Kind, doc document, tenant tenant_models.Tenant, p
 		}
 		return "", code, fmt.Errorf("sign XML: %w", err)
 	}
-	if err := l.docs.Files.Write(tenant.ID, signedXMLName(kind, accessKey), []byte(signed)); err != nil {
-		return "", ErrorCodeInternal, fmt.Errorf("store signed XML: %w", err)
-	}
 	return signed, "", nil
 }
 
 // authorize queries the SRI's decision for a received document. Anything short
-// of a decision leaves it validated for the next sweep to query again.
+// of a decision leaves it validated for the next sweep to query again. Two
+// deliveries may query the same document at once: only the first to record the
+// decision acts on it. A late one must not reject a document that was already
+// corrected and is being sent again.
 func (l *Lifecycle) authorize(kind Kind, doc document, tenant tenant_models.Tenant, accessKey string) {
 	log := l.logger.With(zap.String("kind", kind.Name), zap.Uint("id", doc.ID), zap.String("access_key", accessKey))
 
@@ -270,24 +303,27 @@ func (l *Lifecycle) authorize(kind Kind, doc document, tenant tenant_models.Tena
 		log.Info("SRI authorization pending, document left as received")
 
 	case NotAuthorized:
-		if err := l.update(kind, doc.ID, map[string]any{
+		if err := l.discard(kind, doc, received, accessKey, map[string]any{
 			"status":        billing_models.InvoiceStatusRejected,
 			"error_code":    sriErrorCode(auth.Identifiers, ErrorCodeNotAuthorized),
 			"error_message": auth.Message,
 		}); err != nil {
 			log.Error("failed to persist SRI rejection", zap.Error(err))
-			return
 		}
-		l.removeSignedXML(kind, doc, accessKey)
 
 	case Authorized:
-		if err := l.update(kind, doc.ID, map[string]any{
+		first, err := l.updateFrom(l.db, kind, doc.ID, received, map[string]any{
 			"status":        billing_models.InvoiceStatusAuthorized,
 			"authorized_at": auth.AuthorizedAt,
 			"error_code":    nil,
 			"error_message": nil,
-		}); err != nil {
+		})
+		if err != nil {
 			log.Error("failed to persist SRI authorization", zap.Error(err))
+			return
+		}
+		if !first {
+			log.Info("SRI authorization already recorded by another task")
 			return
 		}
 		// Like OnAuthorized, never fails the authorized document: a missing
@@ -327,10 +363,13 @@ var stuckStatuses = []string{
 	billing_models.InvoiceStatusSigned,
 }
 
+// received is the only status an SRI authorization decision applies to.
+var received = []string{billing_models.InvoiceStatusValidated}
+
 // claim atomically moves a document to "processing" so two deliveries of the
 // same task never run concurrently.
-func (l *Lifecycle) claim(kind Kind, id uint) (bool, error) {
-	res := l.db.Unscoped().Model(kind.Model).
+func (l *Lifecycle) claim(kind Kind, id uint64) (bool, error) {
+	res := l.db.Unscoped().Model(kind.newModel()).
 		Where("id = ? AND (status IN ? OR (status IN ? AND updated_at < ?))",
 			id, claimableStatuses, stuckStatuses, time.Now().Add(-StuckThreshold)).
 		Update("status", billing_models.InvoiceStatusProcessing)
@@ -340,8 +379,18 @@ func (l *Lifecycle) claim(kind Kind, id uint) (bool, error) {
 	return res.RowsAffected == 1, nil
 }
 
+// unclaim puts back a claimed document its attempt could not even load, so the
+// task's retry (or Sweep) claims it again without waiting StuckThreshold.
+func (l *Lifecycle) unclaim(kind Kind, id uint64) {
+	if _, err := l.updateFrom(l.db, kind, uint(id), []string{billing_models.InvoiceStatusProcessing},
+		map[string]any{"status": billing_models.InvoiceStatusPending}); err != nil {
+		l.logger.Error("failed to release SRI document", zap.String("kind", kind.Name), zap.Uint64("id", id), zap.Error(err))
+	}
+}
+
 // ensureAccessKey returns the document's access key, generating and persisting it
-// on the first attempt only (ADR 0001).
+// on the first attempt only (ADR 0001). The write is conditional, so a key
+// already in the database is never replaced whatever doc says.
 func (l *Lifecycle) ensureAccessKey(kind Kind, doc document, tenant tenant_models.Tenant) (string, error) {
 	if doc.AccessKey != nil && *doc.AccessKey != "" {
 		return *doc.AccessKey, nil
@@ -351,21 +400,32 @@ func (l *Lifecycle) ensureAccessKey(kind Kind, doc document, tenant tenant_model
 	if err != nil {
 		return "", err
 	}
-	if err := l.update(kind, doc.ID, map[string]any{"access_key": accessKey}); err != nil {
-		return "", err
+	res := l.db.Unscoped().Model(kind.newModel()).Where("id = ? AND (access_key IS NULL OR access_key = '')", doc.ID).
+		Updates(map[string]any{"access_key": accessKey})
+	if res.Error != nil {
+		return "", res.Error
+	}
+	if res.RowsAffected == 0 {
+		return "", fmt.Errorf("%s %d already has an access key", kind.Name, doc.ID)
 	}
 	return accessKey, nil
 }
 
 // fail records a failed attempt before reception and returns err for the caller.
 // Unreachable errors become connection_error regardless of code. The access key
-// is kept, and so is a signed XML the SRI may have received (see attempt).
-func (l *Lifecycle) fail(kind Kind, doc document, err error, code string) error {
+// is kept, and so is a signed XML the SRI may have received (see attempt):
+// refusedKey is the access key of a comprobante the SRI refused, whose signed
+// XML is removed so the next attempt builds a corrected one, "" otherwise.
+func (l *Lifecycle) fail(kind Kind, doc document, refusedKey string, err error, code string) error {
 	status := billing_models.InvoiceStatusFailed
 	if errors.Is(err, ErrUnreachable) {
 		status, code = billing_models.InvoiceStatusConnectionError, ErrorCodeConnection
 	}
-	if updErr := l.update(kind, doc.ID, map[string]any{
+	from := stuckStatuses
+	if doc.Status == billing_models.InvoiceStatusValidated {
+		from = received
+	}
+	if updErr := l.discard(kind, doc, from, refusedKey, map[string]any{
 		"status":        status,
 		"error_code":    code,
 		"error_message": err.Error(),
@@ -373,14 +433,6 @@ func (l *Lifecycle) fail(kind Kind, doc document, err error, code string) error 
 		l.logger.Error("failed to persist SRI document failure", zap.String("kind", kind.Name), zap.Uint("id", doc.ID), zap.Error(updErr))
 	}
 	return err
-}
-
-// removeSignedXML discards a comprobante the SRI refused, so the next attempt
-// builds and signs a corrected one.
-func (l *Lifecycle) removeSignedXML(kind Kind, doc document, accessKey string) {
-	if err := l.docs.Files.Remove(doc.TenantID, signedXMLName(kind, accessKey)); err != nil {
-		l.logger.Error("failed to remove signed XML refused by the SRI", zap.String("kind", kind.Name), zap.Uint("id", doc.ID), zap.Error(err))
-	}
 }
 
 // signatureExpired reports whether the tenant's P12 certificate is past its
@@ -400,15 +452,40 @@ func (l *Lifecycle) tenant(id uint) (tenant_models.Tenant, error) {
 
 func (l *Lifecycle) load(db *gorm.DB, kind Kind, id uint64) (document, error) {
 	var doc document
-	err := db.Model(kind.Model).Where("id = ?", id).Take(&doc).Error
+	err := db.Model(kind.newModel()).Where("id = ?", id).Take(&doc).Error
 	if err != nil {
 		return document{}, fmt.Errorf("load %s %d: %w", kind.Name, id, err)
 	}
 	return doc, nil
 }
 
+// discard ends an attempt without an authorization: it records fields if the
+// document is still in one of the from statuses and, if the SRI refused it
+// (refusedKey), removes its signed XML. Both in one transaction, so a new
+// attempt cannot start before the refused file is gone: it would send it again,
+// or lose its own, stored under the same name.
+func (l *Lifecycle) discard(kind Kind, doc document, from []string, refusedKey string, fields map[string]any) error {
+	return l.db.Transaction(func(tx *gorm.DB) error {
+		ours, err := l.updateFrom(tx, kind, doc.ID, from, fields)
+		if err != nil || !ours || refusedKey == "" {
+			return err
+		}
+		if err := l.docs.Files.Remove(doc.TenantID, signedXMLName(kind, refusedKey)); err != nil {
+			l.logger.Error("failed to remove signed XML refused by the SRI", zap.String("kind", kind.Name), zap.Uint("id", doc.ID), zap.Error(err))
+		}
+		return nil
+	})
+}
+
+// updateFrom updates a document only while its status is one of from, and
+// reports whether it did.
+func (l *Lifecycle) updateFrom(db *gorm.DB, kind Kind, id uint, from []string, fields map[string]any) (bool, error) {
+	res := db.Unscoped().Model(kind.newModel()).Where("id = ? AND status IN ?", id, from).Updates(fields)
+	return res.RowsAffected == 1, res.Error
+}
+
 func (l *Lifecycle) update(kind Kind, id uint, fields map[string]any) error {
-	return l.db.Unscoped().Model(kind.Model).Where("id = ?", id).Updates(fields).Error
+	return l.db.Unscoped().Model(kind.newModel()).Where("id = ?", id).Updates(fields).Error
 }
 
 // certificateName is the tenant file holding their P12 signature certificate.

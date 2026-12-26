@@ -122,7 +122,7 @@ type emailState struct {
 func (l *Lifecycle) deliver(kind Kind, tenantID, id uint, to string, manual bool) (billing_models.EmailDelivery, error) {
 	db := tenantdb.ForTenant(l.db, tenantID)
 	var st emailState
-	if err := db.Model(kind.Model).Where("id = ?", id).Take(&st).Error; err != nil {
+	if err := db.Model(kind.newModel()).Where("id = ?", id).Take(&st).Error; err != nil {
 		if errors.Is(err, gorm.ErrRecordNotFound) {
 			return billing_models.EmailDelivery{}, ErrNotFound
 		}
@@ -176,7 +176,7 @@ func (l *Lifecycle) deliver(kind Kind, tenantID, id uint, to string, manual bool
 
 	// Claimed atomically before sending, so two concurrent runs (a duplicate
 	// task, a double click) never both send: the loser sees RowsAffected 0.
-	claim := db.Model(kind.Model).Where("id = ?", id)
+	claim := db.Model(kind.newModel()).Where("id = ?", id)
 	if manual {
 		claim = claim.Where("(emailed_at IS NULL OR emailed_at < ?)", now.Add(-EmailCooldown))
 	} else {
@@ -211,7 +211,7 @@ func (l *Lifecycle) deliver(kind Kind, tenantID, id uint, to string, manual bool
 	}
 
 	sent := billing_models.EmailDelivery{EmailedAt: &now, EmailedTo: &recipient}
-	if err := db.Model(kind.Model).Where("id = ?", id).Update("email_error", nil).Error; err != nil {
+	if err := db.Model(kind.newModel()).Where("id = ?", id).Update("email_error", nil).Error; err != nil {
 		log.Error("failed to clear email error", zap.Error(err))
 		sent.EmailError = prev.EmailError
 	}
@@ -228,7 +228,7 @@ func (l *Lifecycle) recordEmailFailure(kind Kind, db *gorm.DB, id uint, prev bil
 	if prev.EmailedTo != nil {
 		fields["emailed_to"] = *prev.EmailedTo
 	}
-	if err := db.Model(kind.Model).Where("id = ?", id).Updates(fields).Error; err != nil {
+	if err := db.Model(kind.newModel()).Where("id = ?", id).Updates(fields).Error; err != nil {
 		l.logger.Error("failed to record SRI document email failure", zap.String("kind", kind.Name), zap.Uint("id", id), zap.Error(err))
 		return prev, errSent
 	}

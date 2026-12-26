@@ -53,7 +53,10 @@ func (l *Lifecycle) Enqueue(tenantDB *gorm.DB, kind Kind, id uint64) error {
 	switch doc.Status {
 	case billing_models.InvoiceStatusDraft, billing_models.InvoiceStatusFailed,
 		billing_models.InvoiceStatusConnectionError, billing_models.InvoiceStatusRejected:
-		if err := tenantDB.Session(&gorm.Session{}).Model(kind.Model).Where("id = ?", doc.ID).Updates(map[string]any{
+		// Only from the status just read: on a double click, the first request's
+		// attempt may already be sending the document, and going back to pending
+		// would start a second one. That task is then a duplicate (claim).
+		if err := tenantDB.Session(&gorm.Session{}).Model(kind.newModel()).Where("id = ? AND status = ?", doc.ID, doc.Status).Updates(map[string]any{
 			"status":           billing_models.InvoiceStatusPending,
 			"sri_auto_retries": 0, // a user's retry restarts the automatic ones
 			"error_code":       nil,

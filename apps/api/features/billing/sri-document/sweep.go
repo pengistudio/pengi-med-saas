@@ -59,7 +59,7 @@ func (l *Lifecycle) Sweep(kinds ...Kind) {
 		log := l.logger.With(zap.String("kind", kind.Name))
 		var ids []uint64
 		// No TenantScope: runs outside any request, across every tenant.
-		if err := l.db.Model(kind.Model).
+		if err := l.db.Model(kind.newModel()).
 			Where(`(status IN ? AND updated_at < ?)
 				OR (status = ? AND updated_at < ?)
 				OR (status = ? AND updated_at < ? AND (received_at IS NULL OR received_at >= ?))`,
@@ -88,7 +88,7 @@ func (l *Lifecycle) dueConnectionRetries(kind Kind, now time.Time) []uint64 {
 		ID             uint64
 		SriAutoRetries int
 	}
-	if err := l.db.Model(kind.Model).
+	if err := l.db.Model(kind.newModel()).
 		Where("status = ? AND sri_auto_retries < ? AND updated_at < ?",
 			billing_models.InvoiceStatusConnectionError, MaxConnectionRetries, now.Add(-ConnectionRetryBase)).
 		Order("id").Select("id", "sri_auto_retries").Find(&docs).Error; err != nil {
@@ -97,7 +97,7 @@ func (l *Lifecycle) dueConnectionRetries(kind Kind, now time.Time) []uint64 {
 	}
 	var due []uint64
 	for _, d := range docs {
-		res := l.db.Model(kind.Model).
+		res := l.db.Model(kind.newModel()).
 			Where("id = ? AND status = ? AND sri_auto_retries = ? AND updated_at < ?",
 				d.ID, billing_models.InvoiceStatusConnectionError, d.SriAutoRetries, now.Add(-connectionRetryDelay(d.SriAutoRetries+1))).
 			Updates(map[string]any{"sri_auto_retries": gorm.Expr("sri_auto_retries + 1"), "updated_at": now})
@@ -118,7 +118,7 @@ func (l *Lifecycle) dueConnectionRetries(kind Kind, now time.Time) []uint64 {
 // updated_at marks the last one, since a pending answer writes nothing.
 func (l *Lifecycle) overdueAuthorizations(kind Kind, now time.Time) []uint64 {
 	var ids []uint64
-	if err := l.db.Model(kind.Model).
+	if err := l.db.Model(kind.newModel()).
 		Where("status = ? AND received_at < ? AND updated_at < ?",
 			billing_models.InvoiceStatusValidated, now.Add(-AuthorizationOverdueAfter), now.Add(-OverdueRecheckEvery)).
 		Order("id").Pluck("id", &ids).Error; err != nil {
@@ -128,7 +128,7 @@ func (l *Lifecycle) overdueAuthorizations(kind Kind, now time.Time) []uint64 {
 	if len(ids) == 0 {
 		return nil
 	}
-	if err := l.db.Model(kind.Model).Where("id IN ? AND status = ?", ids, billing_models.InvoiceStatusValidated).
+	if err := l.db.Model(kind.newModel()).Where("id IN ? AND status = ?", ids, billing_models.InvoiceStatusValidated).
 		Updates(map[string]any{"error_code": ErrorCodeAuthorizationOverdue, "updated_at": now}).Error; err != nil {
 		l.logger.Error("failed to flag overdue SRI authorizations", zap.String("kind", kind.Name), zap.Error(err))
 		return nil
