@@ -8172,6 +8172,14 @@
         "value": "El archivo está dañado y pueden faltar páginas en la vista previa. Descárguelo para revisarlo completo."
     },
     {
+        "key": "clinical.attachment.viewer.missing_image",
+        "value": "No se pudieron mostrar una o más imágenes de este archivo. Descárguelo para verlo completo."
+    },
+    {
+        "key": "clinical.attachment.viewer.page_missing_image",
+        "value": "No se pudo mostrar una imagen de la página {page}. Descargue el archivo para verla."
+    },
+    {
         "key": "clinical.attachment.delete.reason.required",
         "value": "Indique el motivo de la eliminación."
     },

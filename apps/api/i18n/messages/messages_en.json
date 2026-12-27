@@ -8172,6 +8172,14 @@
         "value": "The file is damaged and pages may be missing from the preview. Download it to check it in full."
     },
     {
+        "key": "clinical.attachment.viewer.missing_image",
+        "value": "One or more images in this file could not be shown. Download it to see it in full."
+    },
+    {
+        "key": "clinical.attachment.viewer.page_missing_image",
+        "value": "An image on page {page} could not be shown. Download the file to see it."
+    },
+    {
         "key": "clinical.attachment.delete.reason.required",
         "value": "Enter the reason for deleting."
     },

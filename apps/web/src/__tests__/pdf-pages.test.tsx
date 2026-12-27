@@ -2,15 +2,28 @@ import { useMessageStore } from "@pengi/shared";
 import { act, render, screen } from "@testing-library/react";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 
-const mocks = vi.hoisted(() => ({ getDocument: vi.fn() }));
+const mocks = vi.hoisted(() => ({
+	getDocument: vi.fn(),
+	workers: [] as { port: EventTarget; destroy: () => void }[],
+}));
 vi.mock("pdfjs-dist", () => ({
 	GlobalWorkerOptions: {},
 	getDocument: mocks.getDocument,
+	PDFWorker: class {
+		promise = Promise.resolve();
+		port = new EventTarget();
+		destroy = vi.fn();
+		constructor() {
+			mocks.workers.push(this);
+		}
+	},
 }));
-vi.mock("pdfjs-dist/build/pdf.worker.min.mjs?url", () => ({
-	default: "worker.js",
-}));
+vi.mock(
+	"@/components/features/patient-attachments/pdf-worker?worker&url",
+	() => ({ default: "worker.js" }),
+);
 
+import { MISSING_IMAGE } from "@/components/features/patient-attachments/pdf-missing-image";
 import PdfPages from "@/components/features/patient-attachments/pdf-pages";
 
 /** A page whose render stays pending until the test settles it. */
@@ -22,6 +35,7 @@ function fakePage(width: number, height: number) {
 	}[] = [];
 	return {
 		renders,
+		objs: new Map<string, unknown>(),
 		cleanup: vi.fn(),
 		getViewport: ({ scale }: { scale: number }) => ({
 			width: width * scale,
@@ -109,6 +123,7 @@ const open = async (firstPage?: FakePage) => {
 describe("PdfPages", () => {
 	beforeEach(() => {
 		mocks.getDocument.mockReset();
+		mocks.workers.length = 0;
 		observers.clear();
 		vi.stubGlobal("IntersectionObserver", FakeIntersectionObserver);
 		useMessageStore.setState({
@@ -116,6 +131,9 @@ describe("PdfPages", () => {
 				"clinical.attachment.viewer.page_error": "Falló la página {page}",
 				"clinical.attachment.viewer.error": "Falló el archivo",
 				"clinical.attachment.viewer.incomplete": "Faltan páginas",
+				"clinical.attachment.viewer.missing_image": "Faltan imágenes",
+				"clinical.attachment.viewer.page_missing_image":
+					"Falta una imagen en la página {page}",
 			},
 		} as never);
 	});
@@ -235,5 +253,59 @@ describe("PdfPages", () => {
 
 		unmount();
 		expect(destroySecond).toHaveBeenCalled();
+		// pdf.js doesn't stop a worker it didn't create.
+		await act(async () => {});
+		for (const worker of mocks.workers)
+			expect(worker.destroy).toHaveBeenCalled();
+	});
+
+	it("warns on the page whose image can't be read and keeps what was drawn", async () => {
+		const good = fakePage(595, 842);
+		good.objs.set("img_p0_1", { width: 1 });
+		const broken = fakePage(595, 842);
+		broken.objs.set("img_p1_1", null);
+		openDocument([good, broken]);
+		await open(good);
+		expect(screen.queryByRole("alert")).toBeNull();
+		await setNear(1, true);
+		await act(async () => broken.renders[0].finish());
+		expect(screen.getByRole("alert")).toHaveTextContent(
+			"Falta una imagen en la página 2",
+		);
+		expect(canvases()).toBe(2);
+	});
+
+	it("warns about the file when the worker reports an image it can't read", async () => {
+		const page = fakePage(595, 842);
+		openDocument([page]);
+		await open(page);
+		const { port } = mocks.workers[0];
+		await act(async () => {
+			port.dispatchEvent(new MessageEvent("message", { data: { any: 1 } }));
+		});
+		expect(screen.queryByRole("alert")).toBeNull();
+		await act(async () => {
+			port.dispatchEvent(new MessageEvent("message", { data: MISSING_IMAGE }));
+		});
+		expect(screen.getByRole("alert")).toHaveTextContent("Faltan imágenes");
+	});
+
+	it("gives pdf.js only our own decoders, and fails when one doesn't load", async () => {
+		const page = fakePage(595, 842);
+		openDocument([page]);
+		await open(page);
+		const { BinaryDataFactory } = mocks.getDocument.mock.calls[0][0];
+		const factory = new BinaryDataFactory();
+		const fetchMock = vi.fn(async (_url: string) => new Response("wasm"));
+		vi.stubGlobal("fetch", fetchMock);
+		await expect(
+			factory.fetch({ filename: "openjpeg.wasm" }),
+		).resolves.toHaveLength(4);
+		expect(fetchMock.mock.calls[0][0]).toMatch(/^\/.*openjpeg.*\.wasm/);
+		await expect(factory.fetch({ filename: "other.wasm" })).rejects.toThrow();
+		expect(fetchMock).toHaveBeenCalledTimes(1);
+		fetchMock.mockResolvedValueOnce(new Response("", { status: 404 }));
+		await expect(factory.fetch({ filename: "jbig2.wasm" })).rejects.toThrow();
+		vi.unstubAllGlobals();
 	});
 });

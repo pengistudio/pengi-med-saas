@@ -1,8 +1,15 @@
 import { useText } from "@pengi/shared";
 import { Loader2 } from "lucide-react";
-import type { PDFDocumentLoadingTask, PDFPageProxy } from "pdfjs-dist";
-import workerUrl from "pdfjs-dist/build/pdf.worker.min.mjs?url";
+import type {
+	PDFDocumentLoadingTask,
+	PDFPageProxy,
+	PDFWorker,
+} from "pdfjs-dist";
+import jbig2Url from "pdfjs-dist/wasm/jbig2.wasm?url";
+import openjpegUrl from "pdfjs-dist/wasm/openjpeg.wasm?url";
 import React from "react";
+import { hasMissingImage, MISSING_IMAGE } from "./pdf-missing-image";
+import workerUrl from "./pdf-worker?worker&url";
 
 interface PdfPagesProps {
 	blob: Blob;
@@ -18,6 +25,22 @@ interface PageSlot {
 }
 
 const A4 = { width: 595, height: 842 };
+
+/** Scanned images pdf.js decodes with WebAssembly: JBIG2 and fax, JPEG 2000. */
+const DECODERS: Record<string, string> = {
+	"jbig2.wasm": jbig2Url,
+	"openjpeg.wasm": openjpegUrl,
+};
+
+/** Hands pdf.js a decoder from our own origin, only when a PDF needs it. */
+class DecoderFactory {
+	async fetch({ filename }: { filename: string }) {
+		const url = DECODERS[filename];
+		const res = url ? await fetch(url) : null;
+		if (!res?.ok) throw new Error(`No decoder: ${filename}`);
+		return new Uint8Array(await res.arrayBuffer());
+	}
+}
 
 /** Pages this far from the visible area (in viewer heights) stay drawn. */
 const NEARBY_MARGIN = "100% 0px";
@@ -36,11 +59,14 @@ export default function PdfPages({ blob }: PdfPagesProps) {
 	const [status, setStatus] = React.useState<"loading" | "ready" | "error">(
 		"loading",
 	);
+	const [missingImage, setMissingImage] = React.useState(false);
 
 	React.useEffect(() => {
 		let cancelled = false;
 		let task: PDFDocumentLoadingTask | null = null;
+		let worker: PDFWorker | null = null;
 		setSlots([]);
+		setMissingImage(false);
 		setStatus("loading");
 
 		(async () => {
@@ -49,7 +75,17 @@ export default function PdfPages({ blob }: PdfPagesProps) {
 				pdfjs.GlobalWorkerOptions.workerSrc = workerUrl;
 				const data = await blob.arrayBuffer();
 				if (cancelled) return;
-				task = pdfjs.getDocument({ data });
+				worker = new pdfjs.PDFWorker();
+				await worker.promise;
+				if (cancelled) return;
+				worker.port.addEventListener("message", (event: MessageEvent) => {
+					if (!cancelled && event.data === MISSING_IMAGE) setMissingImage(true);
+				});
+				task = pdfjs.getDocument({
+					data,
+					worker,
+					BinaryDataFactory: DecoderFactory,
+				});
 				const doc = await task.promise;
 				const openPage = async (n: number): Promise<PageSlot> => {
 					try {
@@ -83,7 +119,9 @@ export default function PdfPages({ blob }: PdfPagesProps) {
 
 		return () => {
 			cancelled = true;
-			void task?.destroy();
+			// pdf.js only stops the workers it creates itself. It needs this one to
+			// free the document first.
+			void Promise.resolve(task?.destroy()).finally(() => worker?.destroy());
 		};
 	}, [blob]);
 
@@ -93,6 +131,11 @@ export default function PdfPages({ blob }: PdfPagesProps) {
 			{slots.some((slot) => !slot.proxy) && (
 				<p role="alert" className="border-b p-2 text-center text-sm">
 					{textGet("clinical.attachment.viewer.incomplete")}
+				</p>
+			)}
+			{missingImage && (
+				<p role="alert" className="border-b p-2 text-center text-sm">
+					{textGet("clinical.attachment.viewer.missing_image")}
 				</p>
 			)}
 			<div ref={scrollerRef} className="min-h-0 flex-1 overflow-auto p-2">
@@ -147,6 +190,7 @@ const PdfPage = React.memo(function PdfPage({
 	const [status, setStatus] = React.useState<"loading" | "ready" | "error">(
 		proxy ? "loading" : "error",
 	);
+	const [missingImage, setMissingImage] = React.useState(false);
 
 	React.useEffect(() => {
 		const element = slotRef.current;
@@ -177,7 +221,9 @@ const PdfPage = React.memo(function PdfPage({
 		task.promise
 			.then(
 				() => {
-					if (!cancelled) setStatus("ready");
+					if (cancelled) return;
+					setMissingImage(hasMissingImage(proxy));
+					setStatus("ready");
 				},
 				() => {
 					if (cancelled) return;
@@ -201,27 +247,37 @@ const PdfPage = React.memo(function PdfPage({
 	}, [near, proxy, width, onSettled]);
 
 	return (
-		<div
-			ref={slotRef}
-			className="relative mb-3 w-full bg-white shadow"
-			style={{ aspectRatio: `${width} / ${height}` }}
-		>
-			{near && status === "loading" && (
-				<div className="absolute inset-0 flex items-center justify-center">
-					<Loader2
-						className="h-6 w-6 animate-spin text-muted-foreground"
-						aria-label={textGet("clinical.attachment.viewer.loading")}
-					/>
-				</div>
-			)}
-			{status === "error" && (
-				<p
-					role="alert"
-					className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-muted-foreground"
-				>
-					{textGet("clinical.attachment.viewer.page_error", { page: number })}
+		<>
+			{/* Above the page, so it doesn't cover what could be drawn. */}
+			{missingImage && (
+				<p role="alert" className="p-2 text-center text-sm">
+					{textGet("clinical.attachment.viewer.page_missing_image", {
+						page: number,
+					})}
 				</p>
 			)}
-		</div>
+			<div
+				ref={slotRef}
+				className="relative mb-3 w-full bg-white shadow"
+				style={{ aspectRatio: `${width} / ${height}` }}
+			>
+				{near && status === "loading" && (
+					<div className="absolute inset-0 flex items-center justify-center">
+						<Loader2
+							className="h-6 w-6 animate-spin text-muted-foreground"
+							aria-label={textGet("clinical.attachment.viewer.loading")}
+						/>
+					</div>
+				)}
+				{status === "error" && (
+					<p
+						role="alert"
+						className="absolute inset-0 flex items-center justify-center p-4 text-center text-sm text-muted-foreground"
+					>
+						{textGet("clinical.attachment.viewer.page_error", { page: number })}
+					</p>
+				)}
+			</div>
+		</>
 	);
 });
