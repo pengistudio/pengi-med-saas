@@ -1,6 +1,7 @@
 package sri_document
 
 import (
+	"context"
 	"fmt"
 	"runtime/debug"
 	"time"
@@ -65,8 +66,8 @@ func (l *Lifecycle) finish(kind Kind, id uint, tenant tenant_models.Tenant, acce
 // left pending, one at a time and FinishPace apart. Documents authorized before
 // finishing_since existed don't have it and are never picked up. The SRI is
 // only asked again for the authorization of a document whose authorized XML was
-// not stored.
-func (l *Lifecycle) FinishAuthorized(kinds ...Kind) {
+// not stored. Once ctx is done it takes no other document.
+func (l *Lifecycle) FinishAuthorized(ctx context.Context, kinds ...Kind) {
 	first := true
 	for _, kind := range kinds {
 		var ids []uint
@@ -79,9 +80,15 @@ func (l *Lifecycle) FinishAuthorized(kinds ...Kind) {
 		}
 		for _, id := range ids {
 			if !first {
-				time.Sleep(l.finishPace)
+				select {
+				case <-ctx.Done():
+				case <-time.After(l.finishPace):
+				}
 			}
 			first = false
+			if ctx.Err() != nil {
+				return
+			}
 			if err := l.finishPending(kind, id); err != nil {
 				l.logger.Error("failed to finish SRI document", zap.String("kind", kind.Name), zap.Uint("id", id), zap.Error(err))
 			}

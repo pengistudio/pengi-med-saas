@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"pengi-med-saas/core/config"
 	"runtime/debug"
+	"sync"
 	"sync/atomic"
 	"time"
 
@@ -24,6 +25,76 @@ const retryCountHeader = "x-retry-count"
 var errPanic = errors.New("queue handler panicked")
 
 var publishChannel atomic.Pointer[amqp.Channel]
+
+// closeTimeout bounds Close when the broker does not answer.
+const closeTimeout = 2 * time.Second
+
+var (
+	connection atomic.Pointer[amqp.Connection]
+	consuming  inProgress
+)
+
+// inProgress counts the messages being handled, until it is stopped.
+type inProgress struct {
+	mu      sync.Mutex
+	stopped bool
+	wg      sync.WaitGroup
+}
+
+// begin reports whether another message may be handled; end must follow.
+func (p *inProgress) begin() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	if p.stopped {
+		return false
+	}
+	p.wg.Add(1)
+	return true
+}
+
+func (p *inProgress) end() { p.wg.Done() }
+
+func (p *inProgress) stop() {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	p.stopped = true
+}
+
+func (p *inProgress) isStopped() bool {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+	return p.stopped
+}
+
+// consume handles msgs one by one until it is stopped. A message received
+// after that is left unacknowledged: it goes back to its queue with Close.
+func (p *inProgress) consume(msgs <-chan amqp.Delivery, handle func(amqp.Delivery)) {
+	for msg := range msgs {
+		if !p.begin() {
+			return
+		}
+		handle(msg)
+		p.end()
+	}
+}
+
+// Drain stops every consumer from handling more messages, for the rest of the
+// process, and returns once the ones being handled are settled. Publishing
+// still works until Close.
+func Drain() {
+	consuming.stop()
+	consuming.wg.Wait()
+}
+
+// Close closes the connection after Drain. What was published or settled before
+// it reaches the broker, and every unsettled message goes back to its queue.
+func Close() {
+	if conn := connection.Load(); conn != nil {
+		if err := conn.CloseDeadline(time.Now().Add(closeTimeout)); err != nil {
+			logger.Log.Warn("failed to close the RabbitMQ connection", zap.Error(err))
+		}
+	}
+}
 
 func getRabbitMQConnectionString() string {
 	cfg := config.Get()
@@ -60,10 +131,10 @@ func PublishChannel() *amqp.Channel {
 // backoff, opens the shared publish channel, then gives each init its own channel
 // (a consumer must not share its channel — see the note in cmd/main.go). When the
 // connection or any of those channels closes, everything is torn down and rebuilt.
-// Blocks forever; run it in a goroutine.
+// Blocks until the connection closes after Drain; run it in a goroutine.
 func Run(inits ...func(ch *amqp.Channel) error) {
 	backoff := time.Second
-	for {
+	for !consuming.isStopped() {
 		if err := runConnection(inits); err != nil {
 			logger.Log.Warn("RabbitMQ unavailable, retrying", zap.Duration("in", backoff), zap.Error(err))
 			time.Sleep(backoff)
@@ -82,6 +153,7 @@ func runConnection(inits []func(ch *amqp.Channel) error) error {
 		return err
 	}
 	defer conn.Close()
+	connection.Store(conn)
 
 	lost := make(chan error, len(inits)+2)
 	watch := func(closed chan *amqp.Error) {
@@ -209,9 +281,9 @@ func StartConsumer(channel *amqp.Channel, queueName string, handler func([]byte)
 			return
 		}
 
-		for msg := range msgs {
+		consuming.consume(msgs, func(msg amqp.Delivery) {
 			settle(channel, queueName, msg, handler, isRetryable)
-		}
+		})
 	}()
 }
 

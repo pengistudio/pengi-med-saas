@@ -22,7 +22,7 @@ import (
 type Config struct {
 	// Server
 	GinMode      string `env:"GIN_MODE"`
-	Port         string `env:"PORT" envDefault:"8080"` // read by gin itself (r.Run)
+	Port         string `env:"PORT" envDefault:"8080"`
 	HTTPSEnabled bool   `env:"HTTPS_ENABLED"`
 	// Comma-separated IPs or CIDRs; empty means the defaults, "none" trusts no proxy.
 	TrustedProxies string `env:"TRUSTED_PROXIES"`

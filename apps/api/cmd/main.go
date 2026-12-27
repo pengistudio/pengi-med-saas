@@ -1,8 +1,13 @@
 package main
 
 import (
+	"context"
+	"net/http"
+	"os/signal"
 	"slices"
 	"strings"
+	"sync"
+	"syscall"
 	"time"
 
 	"pengi-med-saas/core/brokers/rabbitmq"
@@ -14,6 +19,7 @@ import (
 	"pengi-med-saas/core/metrics"
 	core_middleware "pengi-med-saas/core/middleware"
 	"pengi-med-saas/core/secretbox"
+	"pengi-med-saas/core/server"
 	"pengi-med-saas/core/whatsapp"
 	sri_document "pengi-med-saas/features/billing/sri-document"
 	clinical_handlers "pengi-med-saas/features/clinical/handlers"
@@ -80,6 +86,12 @@ func main() {
 	messages.WithLogger(logger.Log)
 	logger.Log.Info("message catalog loaded", zap.Strings("languages", messages.Languages()))
 
+	// Done when the process is told to stop (a deploy, Ctrl+C): from here on it
+	// finishes its work in progress before exiting (see the end of main). Until
+	// here a signal still ends it at once. Repeated signals change nothing.
+	stopping, stopNotify := signal.NotifyContext(context.Background(), syscall.SIGTERM, syscall.SIGINT)
+	defer stopNotify()
+
 	// Initialize RabbitMQ (reconnects on its own). HTTP handlers publish on a shared
 	// channel (rabbitmq.PublishChannel); each background consumer gets its own
 	// dedicated channel — amqp.Channel is not safe for concurrent use, and declaring
@@ -93,7 +105,8 @@ func main() {
 	consumers := append(sriConsumers, whatsappSender.StartConsumer)
 	go rabbitmq.Run(consumers...)
 
-	go sriDocuments.RunSweeper(5*time.Minute, sri_document.Kinds...)
+	var sweeper sync.WaitGroup
+	sweeper.Go(func() { sriDocuments.RunSweeper(stopping, 5*time.Minute, sri_document.Kinds...) })
 	logger.Log.Info("SRI document sweeper started")
 
 	// Initialize archive scheduler
@@ -193,5 +206,10 @@ func main() {
 
 	routes.RegisterRoutes(r.Group("/api/v1"), DB_CONNECTION, messages)
 
-	r.Run() // listen and serve on 0.0.0.0:8080
+	srv := &http.Server{Addr: ":" + cfg.Port, Handler: r.Handler()}
+	if err := server.Run(stopping, srv, server.ShutdownLimit, logger.Log, rabbitmq.Drain, sweeper.Wait); err != nil {
+		logger.Log.Fatal("HTTP server failed", zap.Error(err))
+	}
+	// Last: the requests being finished may still publish.
+	rabbitmq.Close()
 }

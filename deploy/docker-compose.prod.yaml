@@ -18,6 +18,8 @@ services:
     image: ghcr.io/pengistudio/pengi-api:latest
     container_name: pengi-api
     restart: unless-stopped
+    # Más que server.ShutdownLimit (10 s): al parar, la API termina lo que tiene en curso
+    stop_grace_period: 15s
     env_file: .env.prod
     volumes:
       - api_storage:/app/storage

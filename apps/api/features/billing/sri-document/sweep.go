@@ -1,6 +1,8 @@
 package sri_document
 
 import (
+	"context"
+	"sync"
 	"time"
 
 	billing_models "pengi-med-saas/features/billing/models"
@@ -136,18 +138,25 @@ func (l *Lifecycle) overdueAuthorizations(kind Kind, now time.Time) []uint64 {
 	return ids
 }
 
-// RunSweeper sweeps every interval, forever. Run it in a goroutine.
+// RunSweeper sweeps every interval until ctx is done, and returns once the
+// sweep in progress has ended. Run it in a goroutine.
 // Finishing authorized documents has its own loop: it renders and emails, so a
 // slow Gotenberg or email provider must not delay the SRI's documents.
-func (l *Lifecycle) RunSweeper(interval time.Duration, kinds ...Kind) {
-	go func() {
-		for range time.Tick(interval) {
-			l.FinishAuthorized(kinds...)
+func (l *Lifecycle) RunSweeper(ctx context.Context, interval time.Duration, kinds ...Kind) {
+	every := func(sweep func()) {
+		ticker := time.NewTicker(interval)
+		defer ticker.Stop()
+		for {
+			select {
+			case <-ctx.Done():
+				return
+			case <-ticker.C:
+				sweep()
+			}
 		}
-	}()
-	ticker := time.NewTicker(interval)
-	defer ticker.Stop()
-	for range ticker.C {
-		l.Sweep(kinds...)
 	}
+	var loops sync.WaitGroup
+	loops.Go(func() { every(func() { l.FinishAuthorized(ctx, kinds...) }) })
+	loops.Go(func() { every(func() { l.Sweep(kinds...) }) })
+	loops.Wait()
 }
