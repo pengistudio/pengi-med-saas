@@ -51,13 +51,10 @@ func TestGetAppointments_SamePatientsAsPreload(t *testing.T) {
 	}
 	h := NewAppointmentHandler(s.db, zap.NewNop())
 	for _, tc := range []struct {
-		day  string
-		rows int
-	}{{"2026-03-10", many + 5}, {"", many + 7}, {"2026-03-13", 2}} { // the last one is a short list
-		query, rows := "", tc.rows
-		if tc.day != "" {
-			query = "?start=" + tc.day + "&end=" + tc.day
-		}
+		start, end string
+		rows       int
+	}{{"2026-03-10", "2026-03-10", many + 5}, {"2026-03-10", "2026-03-13", many + 7}, {"2026-03-13", "2026-03-13", 2}} { // the last one is a short list
+		query, rows := "?start="+tc.start+"&end="+tc.end, tc.rows
 		c, _ := testutils.NewGinContext(s.own.ID, 1)
 		c.Request = httptest.NewRequest("GET", "/appointments"+query, nil)
 		params = 0
@@ -67,10 +64,7 @@ func TestGetAppointments_SamePatientsAsPreload(t *testing.T) {
 		}
 		got, _ := json.Marshal(resp.Data)
 
-		db := tenantdb.ForTenant(s.db, s.own.ID)
-		if query != "" {
-			db = clinical_models.WhereDateBetween(db, tc.day, tc.day)
-		}
+		db := clinical_models.WhereDateBetween(tenantdb.ForTenant(s.db, s.own.ID), tc.start, tc.end)
 		var preloaded []clinical_models.Appointment
 		if err := db.Preload("Patient").Preload("Doctor").Order("date ASC, start_time ASC").Find(&preloaded).Error; err != nil {
 			t.Fatal(err)
