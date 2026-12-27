@@ -257,7 +257,7 @@ func TestValidEmail(t *testing.T) {
 func TestEmail_TextsAreInTheCatalog(t *testing.T) {
 	keys := []string{"billing.document.email.subject", "billing.document.email.heading", "billing.document.email.intro",
 		"billing.document.email.summary", "billing.document.email.attachments", "billing.document.email.footer",
-		EmailErrorSendFailed, EmailErrorInvalidRecipient, EmailErrorAttachments}
+		EmailErrorSendFailed, EmailErrorInvalidRecipient, EmailErrorAttachments, EmailErrorUnconfirmed}
 	for _, kind := range Kinds {
 		if kind.Email == nil || kind.EmailTitle == "" {
 			t.Errorf("%s is not emailed", kind.Name)

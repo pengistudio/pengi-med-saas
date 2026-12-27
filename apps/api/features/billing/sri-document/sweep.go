@@ -137,7 +137,14 @@ func (l *Lifecycle) overdueAuthorizations(kind Kind, now time.Time) []uint64 {
 }
 
 // RunSweeper sweeps every interval, forever. Run it in a goroutine.
+// Finishing authorized documents has its own loop: it renders and emails, so a
+// slow Gotenberg or email provider must not delay the SRI's documents.
 func (l *Lifecycle) RunSweeper(interval time.Duration, kinds ...Kind) {
+	go func() {
+		for range time.Tick(interval) {
+			l.FinishAuthorized(kinds...)
+		}
+	}()
 	ticker := time.NewTicker(interval)
 	defer ticker.Stop()
 	for range ticker.C {

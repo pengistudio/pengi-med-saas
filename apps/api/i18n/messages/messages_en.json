@@ -3984,6 +3984,10 @@
         "value": "The email wasn't sent because we couldn't get the RIDE or the authorized XML. Try again later."
     },
     {
+        "key": "billing.document.email.error.unconfirmed",
+        "value": "We couldn't confirm whether the document was sent by email. Check with the buyer before sending it again."
+    },
+    {
         "key": "billing.document.email.title.invoice",
         "value": "Invoice"
     },
