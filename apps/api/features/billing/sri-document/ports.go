@@ -16,7 +16,8 @@ type Gateway interface {
 	Sign(p12 []byte, password string, xml string) (string, error)
 	// SubmitForReception sends a signed comprobante to the SRI. nil means the SRI
 	// has it, including when it was already registered from an earlier attempt.
-	// A *Rejection means the SRI returned it (DEVUELTA).
+	// A *Rejection means the SRI returned it (DEVUELTA). ErrNotSent means it
+	// never left; any other error leaves unknown whether the SRI has it.
 	SubmitForReception(signedXML string, sriEnv string) error
 	// QueryAuthorization asks the SRI for the authorization of a received
 	// comprobante without resending it.
@@ -52,6 +53,10 @@ type Authorization struct {
 	// identificadores, in order; set only when NotAuthorized.
 	Message     string
 	Identifiers []string
+	// InProcess is set only when AuthorizationPending: the SRI said it is
+	// processing the comprobante, so it has it. False: it knows nothing of the
+	// key (yet), which does not prove it was not received.
+	InProcess bool
 
 	// The rest is set only when Authorized: what the SRI's <autorizacion>
 	// carries, to rebuild the authorized XML (see buildAuthorizedXML).

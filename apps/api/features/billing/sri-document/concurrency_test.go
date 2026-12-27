@@ -38,6 +38,7 @@ func (f *fixture) beforeNextUpdate(fn func()) {
 func TestInterleaved_SecondTaskKeepsTheFirstOnesAccessKey(t *testing.T) {
 	f := newFixture(t)
 	f.gateway.receptionErr = fmt.Errorf("timeout: %w", ErrUnreachable)
+	f.gateway.unknownKey = true
 	inv := f.invoice(billing_models.InvoiceStatusPending)
 
 	// Every build differs, as when the customer is edited between attempts.
@@ -53,6 +54,7 @@ func TestInterleaved_SecondTaskKeepsTheFirstOnesAccessKey(t *testing.T) {
 	f.beforeNextUpdate(func() {
 		_ = f.process(inv.ID)
 		first = *f.reload(inv.ID).AccessKey
+		f.submittedAgo(inv.ID, ResendAfter)
 	})
 	_ = f.process(inv.ID)
 

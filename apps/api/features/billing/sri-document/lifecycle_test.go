@@ -24,6 +24,8 @@ type fakeGateway struct {
 	receptionErr error
 	auth         Authorization
 	authErr      error
+	// unknownKey: the SRI knows nothing of a key until a submission returns nil.
+	unknownKey bool
 
 	signCalls      int
 	receptionCalls int
@@ -47,12 +49,18 @@ func (g *fakeGateway) SubmitForReception(signedXML string, sriEnv string) error 
 	g.receptionCalls++
 	g.receptionEnvs = append(g.receptionEnvs, sriEnv)
 	g.submitted = append(g.submitted, signedXML)
+	if g.receptionErr == nil {
+		g.unknownKey = false
+	}
 	return g.receptionErr
 }
 
 func (g *fakeGateway) QueryAuthorization(accessKey string, sriEnv string) (Authorization, error) {
 	g.authCalls++
 	g.authEnvs = append(g.authEnvs, sriEnv)
+	if g.unknownKey {
+		return Authorization{Status: AuthorizationPending}, nil
+	}
 	return g.auth, g.authErr
 }
 
@@ -272,6 +280,7 @@ func TestProcess_ReceptionUnreachable_RetryResendsSameXml(t *testing.T) {
 	f := newFixture(t)
 	inv := f.invoice(billing_models.InvoiceStatusPending)
 	f.gateway.receptionErr = fmt.Errorf("submit: %w", ErrUnreachable)
+	f.gateway.unknownKey = true
 
 	if err := f.process(inv.ID); !IsRetryable(err) {
 		t.Fatalf("err = %v, want retryable", err)
@@ -281,6 +290,7 @@ func TestProcess_ReceptionUnreachable_RetryResendsSameXml(t *testing.T) {
 	}
 
 	f.gateway.receptionErr = nil
+	f.submittedAgo(inv.ID, ResendAfter)
 	if err := f.process(inv.ID); err != nil {
 		t.Fatalf("retry: %v", err)
 	}

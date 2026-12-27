@@ -159,6 +159,9 @@ func TestHTTPGateway_QueryAuthorization(t *testing.T) {
 			if auth.Status != tc.want {
 				t.Fatalf("status = %v, want %v", auth.Status, tc.want)
 			}
+			if auth.InProcess != (name == "en procesamiento") {
+				t.Fatalf("in process = %v", auth.InProcess)
+			}
 			if tc.want == NotAuthorized && auth.Message == "" {
 				t.Fatalf("missing SRI reason")
 			}

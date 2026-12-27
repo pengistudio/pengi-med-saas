@@ -1,10 +1,17 @@
 package sri_document
 
-import "errors"
+import (
+	"errors"
+	"fmt"
+)
 
 // ErrUnreachable marks a failure to reach the signer or the SRI (timeout,
 // connection refused, SOAP fault) as opposed to a verdict on the document.
 var ErrUnreachable = errors.New("sri gateway unreachable")
+
+// ErrNotSent is an ErrUnreachable where the connection was never opened, so the
+// SRI cannot have received the document.
+var ErrNotSent = fmt.Errorf("%w: not sent", ErrUnreachable)
 
 // errTransient marks infrastructure failures on our side (e.g. the database)
 // worth retrying.
@@ -12,7 +19,8 @@ var errTransient = errors.New("transient lifecycle error")
 
 // IsRetryable reports whether a Process error should be retried automatically.
 // Retrying is always safe: the access key never changes (ADR 0001) and the SRI
-// answers "already registered" for a comprobante it already received.
+// answers "already registered" for a comprobante it already received. Process
+// itself holds back a resend while an earlier one may be in process (ResendAfter).
 func IsRetryable(err error) bool {
 	return errors.Is(err, ErrUnreachable) || errors.Is(err, errTransient)
 }
