@@ -135,7 +135,7 @@ func TestAppointmentRoutes_RecepcionistaReadsAndManages(t *testing.T) {
 	f := newClinicalPermsFixture(t)
 	router := f.router(f.tenant, role_data.RolePermissionMatrix[role_data.RoleRecepcionista])
 
-	for _, path := range []string{"/clinical/appointments", "/clinical/appointments/today", fmt.Sprintf("/clinical/appointments/%d", f.appointment.ID)} {
+	for _, path := range []string{"/clinical/appointments?start=2026-03-02&end=2026-03-08", "/clinical/appointments/today", fmt.Sprintf("/clinical/appointments/%d", f.appointment.ID)} {
 		if w := serve(router, http.MethodGet, path, ""); w.Code != http.StatusOK {
 			t.Errorf("recepcionista GET %s = %d, want 200: %s", path, w.Code, w.Body.String())
 		}
@@ -150,7 +150,7 @@ func TestAppointmentRoutes_ReadOnlyRoleCannotChangeAppointments(t *testing.T) {
 	f := newClinicalPermsFixture(t)
 	router := f.router(f.tenant, []string{"READ_APPOINTMENT"})
 
-	if w := serve(router, http.MethodGet, "/clinical/appointments", ""); w.Code != http.StatusOK {
+	if w := serve(router, http.MethodGet, "/clinical/appointments?start=2026-03-02&end=2026-03-08", ""); w.Code != http.StatusOK {
 		t.Fatalf("GET with READ_APPOINTMENT = %d, want 200", w.Code)
 	}
 	status := fmt.Sprintf("/clinical/appointments/%d/status", f.appointment.ID)

@@ -9,7 +9,9 @@ import (
 	"testing"
 	"time"
 
+	"pengi-med-saas/core/envelope"
 	"pengi-med-saas/core/tenantdb"
+	agenda_services "pengi-med-saas/features/agenda/services"
 	clinical_models "pengi-med-saas/features/clinical/models"
 	doctor_models "pengi-med-saas/features/doctors/models"
 
@@ -112,17 +114,48 @@ func TestGetAppointments_DateRangeAndToday(t *testing.T) {
 	if code != http.StatusOK || fmt.Sprint(ids(data)) != fmt.Sprint([]uint{today.ID, tomorrow.ID}) {
 		t.Errorf("range = %d %v, want today and tomorrow", code, data)
 	}
-	if code, data = get(""); code != http.StatusOK || len(ids(data)) != 4 {
-		t.Errorf("no range = %d %v, want all four", code, data)
-	}
 	resp := h.GetTodayAppointments(s.ctx(0, nil))
 	if resp.Code != http.StatusOK || fmt.Sprint(ids(resp.Data)) != fmt.Sprint([]uint{today.ID}) {
 		t.Errorf("today = %d %+v", resp.Code, resp.Data)
 	}
-	if s.db.Dialector.Name() == "postgres" {
-		if code, _ := get("?start=nope&end=2026-12-21"); code != http.StatusInternalServerError {
-			t.Errorf("invalid date = %d, want 500 as before", code)
+}
+
+// The range is required and limited, and a refused request reads nothing.
+func TestGetAppointments_RequiresBoundedRange(t *testing.T) {
+	s := newIsolation(t)
+	first := time.Date(2026, time.March, 2, 12, 0, 0, 0, time.UTC)
+	last := first.AddDate(0, 0, agenda_services.MaxRangeDays-1)
+	s.appointmentOn(s.own.ID, s.ownPatient.ID, first, "scheduled")
+	s.appointmentOn(s.own.ID, s.ownPatient.ID, last, "scheduled")
+	queries := 0
+	if err := s.db.Callback().Query().After("gorm:query").Register("test:queries", func(*gorm.DB) { queries++ }); err != nil {
+		t.Fatal(err)
+	}
+	h := NewAppointmentHandler(s.db, zap.NewNop())
+	get := func(query string) envelope.Response {
+		c := s.ctx(0, nil)
+		c.Request = httptest.NewRequest("GET", "/clinical/appointments"+query, nil)
+		queries = 0
+		return h.GetAppointments(c)
+	}
+	day := func(d time.Time) string { return d.Format("2006-01-02") }
+
+	const invalid, tooLong = "agenda.error.invalid_date_range", "agenda.error.range_too_long"
+	for query, message := range map[string]string{
+		"":                                 invalid,
+		"?start=2026-03-02":                invalid,
+		"?end=2026-03-02":                  invalid,
+		"?start=nope&end=2026-03-02":       invalid,
+		"?start=2026-03-03&end=2026-03-02": invalid, // reversed
+		"?start=" + day(first) + "&end=" + day(last.AddDate(0, 0, 1)): tooLong,
+	} {
+		if resp := get(query); resp.Code != http.StatusBadRequest || resp.Message != message || queries != 0 {
+			t.Errorf("%q = %d %q with %d queries, want 400 %q with none", query, resp.Code, resp.Message, queries, message)
 		}
+	}
+	resp := get("?start=" + day(first) + "&end=" + day(last))
+	if rows, _ := resp.Data.([]clinical_models.Appointment); resp.Code != http.StatusOK || len(rows) != 2 {
+		t.Errorf("longest range = %d with %d rows, want 200 with the first and last day", resp.Code, len(rows))
 	}
 }
 

@@ -186,17 +186,23 @@ func (h *AppointmentHandler) getValidToken(tenantID uint) (accessToken, calendar
 	return integration.GoogleAccessToken, integration.GoogleCalendarID, true
 }
 
-// GetAppointments returns all appointments for the tenant, optionally filtered by date range
+// GetAppointments is GET /clinical/appointments?start=YYYY-MM-DD&end=YYYY-MM-DD:
+// the tenant's appointments of those days, both included. The range is required
+// and limited like the agenda's (agenda_services.MaxRangeDays), so a response
+// never holds a clinic's whole history; ask for consecutive ranges to read more.
 func (h *AppointmentHandler) GetAppointments(c *gin.Context) envelope.Response {
-	db := tenantdb.For(c, h.db)
-	query := db
-
-	// Optional date range filter
-	start := c.Query("start")
-	end := c.Query("end")
-	if start != "" && end != "" {
-		query = clinical_models.WhereDateBetween(query, start, end).Session(&gorm.Session{})
+	start, end := c.Query("start"), c.Query("end")
+	from, ok1 := agenda_services.ParseDate(start)
+	to, ok2 := agenda_services.ParseDate(end)
+	if !ok1 || !ok2 || to.Before(from) {
+		return envelope.ErrorResponse(http.StatusBadRequest, "agenda.error.invalid_date_range", core_errors.ErrAgendaInvalidDateRange)
 	}
+	if to.Sub(from).Hours()/24 >= agenda_services.MaxRangeDays {
+		return envelope.ErrorResponse(http.StatusBadRequest, "agenda.error.range_too_long", core_errors.ErrAgendaRangeTooLong)
+	}
+
+	db := tenantdb.For(c, h.db)
+	query := clinical_models.WhereDateBetween(db, start, end).Session(&gorm.Session{})
 
 	var appointments []clinical_models.Appointment
 	err := query.Preload("Doctor").Order("date ASC, start_time ASC").Find(&appointments).Error
