@@ -46,16 +46,30 @@ func (e *SendError) Error() string {
 }
 
 // IsTransient reports whether a send failed because the provider could not be
-// reached, did not answer or failed itself: the same email may go through
-// later. After a missing answer it may even have gone out, so only an email
-// with an IdempotencyKey should be sent again.
+// reached, did not answer, failed itself or was over a limit (IsLimited): the
+// same email may go through later. After a missing answer it may even have gone
+// out, so only an email with an IdempotencyKey should be sent again.
 func IsTransient(err error) bool {
 	var sendErr *SendError
 	if errors.As(err, &sendErr) {
-		return sendErr.Status >= 500 || sendErr.Name == "concurrent_idempotent_requests"
+		return sendErr.Status >= 500 || IsLimited(err) || sendErr.Name == "concurrent_idempotent_requests"
 	}
 	var urlErr *url.Error
 	return errors.As(err, &urlErr)
+}
+
+// IsLimited reports whether the provider refused an email for exceeding a limit:
+// the requests per second or a quota. That email did not go out.
+func IsLimited(err error) bool {
+	var sendErr *SendError
+	return errors.As(err, &sendErr) && (sendErr.Status == http.StatusTooManyRequests || IsQuotaExceeded(err))
+}
+
+// IsQuotaExceeded reports whether the limit is the account's daily or monthly
+// quota, which waiting a few minutes does not bring back.
+func IsQuotaExceeded(err error) bool {
+	var sendErr *SendError
+	return errors.As(err, &sendErr) && (sendErr.Name == "daily_quota_exceeded" || sendErr.Name == "monthly_quota_exceeded")
 }
 
 // IsKeyReused reports whether the provider refused an email because it already

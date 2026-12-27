@@ -22,12 +22,17 @@ func TestSendSriDocument_KeyAndErrors(t *testing.T) {
 		body              string
 		err               error
 		transient, reused bool
+		limited, quota    bool
 	}{
 		"unreachable":    {err: errors.New("connection refused"), transient: true},
 		"provider error": {status: 500, body: "not json", transient: true},
 		"in progress":    {status: 409, body: `{"name":"concurrent_idempotent_requests"}`, transient: true},
 		"key reused":     {status: 409, body: `{"name":"invalid_idempotent_request"}`, reused: true},
-		"rate limit":     {status: 429, body: `{"name":"rate_limit_exceeded"}`},
+		"rate limit":     {status: 429, body: `{"name":"rate_limit_exceeded"}`, transient: true, limited: true},
+		"unnamed limit":  {status: 429, body: "slow down", transient: true, limited: true},
+		"daily quota":    {status: 429, body: `{"name":"daily_quota_exceeded"}`, transient: true, limited: true, quota: true},
+		"monthly quota":  {status: 429, body: `{"name":"monthly_quota_exceeded"}`, transient: true, limited: true, quota: true},
+		"refused":        {status: 422, body: `{"name":"validation_error"}`},
 	} {
 		t.Run(name, func(t *testing.T) {
 			var key string
@@ -44,6 +49,9 @@ func TestSendSriDocument_KeyAndErrors(t *testing.T) {
 			}
 			if IsTransient(err) != tc.transient || IsKeyReused(err) != tc.reused {
 				t.Errorf("transient = %v reused = %v for %v", IsTransient(err), IsKeyReused(err), err)
+			}
+			if IsLimited(err) != tc.limited || IsQuotaExceeded(err) != tc.quota {
+				t.Errorf("limited = %v quota = %v for %v", IsLimited(err), IsQuotaExceeded(err), err)
 			}
 		})
 	}

@@ -3988,6 +3988,10 @@
         "value": "No pudimos confirmar si el comprobante llegó a enviarse por correo. Consulte con el comprador antes de reenviarlo."
     },
     {
+        "key": "billing.document.email.error.delayed",
+        "value": "El correo todavía no se ha enviado porque el servicio de correo alcanzó su límite de envíos. Lo reintentaremos automáticamente."
+    },
+    {
         "key": "billing.document.email.title.invoice",
         "value": "Factura"
     },

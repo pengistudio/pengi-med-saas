@@ -56,6 +56,9 @@ const (
 	EmailErrorInvalidRecipient = "billing.document.email.error.invalid_recipient"
 	EmailErrorAttachments      = "billing.document.email.error.attachments"
 	EmailErrorUnconfirmed      = "billing.document.email.error.unconfirmed"
+	// EmailErrorDelayed: the provider was over its limit, so the email did not
+	// go out and is tried again automatically.
+	EmailErrorDelayed = "billing.document.email.error.delayed"
 )
 
 var (
@@ -164,6 +167,7 @@ func (l *Lifecycle) deliver(kind Kind, tenantID, id uint, to string, manual bool
 	}
 	now := time.Now()
 	maybeSent := false // an earlier automatic attempt may have gone out
+	lastTry := false   // FinishWindow is over: no automatic attempt after this one
 	if !manual {
 		// emailed_at is written before sending and a send settles
 		// finishing_since, so both set mean the process died while emailing.
@@ -174,8 +178,9 @@ func (l *Lifecycle) deliver(kind Kind, tenantID, id uint, to string, manual bool
 			return prev, errAlreadyEmailed
 		}
 		maybeSent = st.EmailedAt != nil || (st.EmailError != nil && *st.EmailError == EmailErrorSendFailed)
+		lastTry = st.FinishingSince != nil && now.Sub(*st.FinishingSince) >= FinishWindow
 		prev = billing_models.EmailDelivery{EmailError: st.EmailError}
-		if maybeSent && st.FinishingSince != nil && now.Sub(*st.FinishingSince) >= FinishWindow {
+		if maybeSent && lastTry {
 			return l.recordEmailFailure(kind, db, id, prev, EmailErrorUnconfirmed, errEmailUnconfirmed)
 		}
 	}
@@ -266,7 +271,16 @@ func (l *Lifecycle) deliver(kind Kind, tenantID, id uint, to string, manual bool
 	if err := l.mailer.SendSriDocument(recipient, email); err != nil {
 		// The provider's error, never the address.
 		log.Error("failed to send SRI document email", zap.Error(err))
+		if mailer.IsQuotaExceeded(err) {
+			l.quotaPaused.Store(time.Now().Add(QuotaRetryEvery).UnixNano())
+		}
 		switch {
+		case !manual && mailer.IsLimited(err) && !maybeSent:
+			// Not send_failed: this email surely did not go out.
+			if lastTry {
+				break
+			}
+			return l.recordEmailFailure(kind, db, id, prev, EmailErrorDelayed, fmt.Errorf("%w: %w", ErrEmailSendFailed, errEmailRetryable))
 		case !manual && mailer.IsTransient(err):
 			return l.recordEmailFailure(kind, db, id, prev, EmailErrorSendFailed, fmt.Errorf("%w: %w", ErrEmailSendFailed, errEmailRetryable))
 		case maybeSent || (!manual && mailer.IsKeyReused(err)):

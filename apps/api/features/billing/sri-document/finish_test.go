@@ -215,7 +215,8 @@ func TestFinish_EmailFailures(t *testing.T) {
 	}{
 		"unanswered":            {timeout, true, EmailErrorSendFailed},
 		"provider down":         {&mailer.SendError{Status: 503}, true, EmailErrorSendFailed},
-		"rate limit":            {&mailer.SendError{Status: 429, Name: "rate_limit_exceeded"}, false, EmailErrorSendFailed},
+		"rate limit":            {errRateLimit, true, EmailErrorDelayed},
+		"quota":                 {errQuota, true, EmailErrorDelayed},
 		"refused":               {&mailer.SendError{Status: 422}, false, EmailErrorSendFailed},
 		"same key, other email": {&mailer.SendError{Status: 409, Name: "invalid_idempotent_request"}, false, EmailErrorUnconfirmed},
 	} {
@@ -227,6 +228,119 @@ func TestFinish_EmailFailures(t *testing.T) {
 			f.check(inv.ID, 1, tc.code, tc.pending)
 		})
 	}
+}
+
+var (
+	errRateLimit = &mailer.SendError{Status: 429, Name: "rate_limit_exceeded"}
+	errQuota     = &mailer.SendError{Status: 429, Name: "daily_quota_exceeded"}
+)
+
+func TestFinish_RateLimitIsRetriedUntilAccepted(t *testing.T) {
+	f := newFinishFixture(t)
+	f.mail.err = errRateLimit
+	inv := f.emailInvoice(ptr("ana@example.com"))
+	if err := f.process(inv.ID); err != nil {
+		t.Fatalf("process: %v", err)
+	}
+	submitted := len(f.gateway.submitted)
+	for range 3 {
+		f.age(inv.ID)
+		f.sweep()
+	}
+	if got := f.reload(inv.ID); deref(got.EmailError) != EmailErrorDelayed || got.EmailedAt != nil || got.FinishingSince == nil {
+		t.Fatalf("email_error = %q emailed_at = %v, want it delayed", deref(got.EmailError), got.EmailedAt)
+	}
+	f.mail.err = nil
+	f.age(inv.ID)
+	f.sweep()
+	if got := f.reload(inv.ID); got.EmailError != nil || got.EmailedAt == nil || got.FinishingSince != nil {
+		t.Errorf("email_error = %q emailed_at = %v, want it sent and settled", deref(got.EmailError), got.EmailedAt)
+	}
+	if len(f.mail.sent) != 5 || len(f.gateway.submitted) != submitted {
+		t.Errorf("emails = %d submitted = %d, want 5 attempts and nothing resent to the SRI", len(f.mail.sent), len(f.gateway.submitted))
+	}
+}
+
+func TestFinish_LimitAfterTheWindow(t *testing.T) {
+	t.Run("surely not sent", func(t *testing.T) {
+		f := newFinishFixture(t)
+		f.mail.err = errRateLimit
+		inv := f.interrupted(FinishWindow+time.Minute, map[string]any{"email_error": EmailErrorDelayed})
+		f.sweep()
+		f.check(inv.ID, 1, EmailErrorSendFailed, false)
+	})
+	t.Run("an unanswered attempt before it stays unconfirmed", func(t *testing.T) {
+		f := newFinishFixture(t)
+		f.mail.err = timeout
+		inv := f.interrupted(time.Hour, nil)
+		f.sweep()
+		f.mail.err = errRateLimit
+		f.age(inv.ID)
+		f.sweep()
+		f.check(inv.ID, 2, EmailErrorSendFailed, true)
+
+		f.db.Model(&billing_models.Invoice{}).Where("id = ?", inv.ID).Update("finishing_since", time.Now().Add(-FinishWindow))
+		f.age(inv.ID)
+		f.sweep()
+		f.check(inv.ID, 2, EmailErrorUnconfirmed, false)
+	})
+}
+
+func TestFinish_QuotaIsAskedOncePerHour(t *testing.T) {
+	f := newFinishFixture(t)
+	f.mail.err = errQuota
+	inv := f.interrupted(time.Hour, nil)
+	for range 3 {
+		f.age(inv.ID)
+		f.sweep()
+	}
+	f.check(inv.ID, 1, EmailErrorDelayed, true)
+
+	f.mail.err = nil
+	f.docs.quotaPaused.Store(time.Now().UnixNano()) // an hour later
+	f.age(inv.ID)
+	f.sweep()
+	f.check(inv.ID, 2, "", false)
+}
+
+func TestFinish_QuotaDoesNotHoldTheRideNorTheLastAttempt(t *testing.T) {
+	f := newFinishFixture(t)
+	f.docs.quotaPaused.Store(time.Now().Add(QuotaRetryEvery).UnixNano())
+	inv := f.interrupted(time.Hour, nil)
+	f.sweep()
+	f.check(inv.ID, 0, "", true)
+	if !f.files.Exists(f.tenant.ID, RideName(finishKey)) {
+		t.Error("RIDE not stored")
+	}
+	f.db.Model(&billing_models.Invoice{}).Where("id = ?", inv.ID).Update("finishing_since", time.Now().Add(-FinishWindow))
+	f.age(inv.ID)
+	f.sweep()
+	f.check(inv.ID, 1, "", false)
+}
+
+func TestFinish_SweepIsPaced(t *testing.T) {
+	f := newFinishFixture(t)
+	f.docs.finishPace = 30 * time.Millisecond
+	for i := range 4 {
+		inv := f.interrupted(time.Hour, nil)
+		f.db.Model(&inv).UpdateColumn("access_key", finishKey[:48]+string(rune('0'+i)))
+	}
+	start := time.Now()
+	f.sweep()
+	if took := time.Since(start); took < 3*f.docs.finishPace {
+		t.Errorf("4 documents finished in %v, want them %v apart", took, f.docs.finishPace)
+	}
+}
+
+func TestFinish_ManualSendOverTheLimitFailsAtOnce(t *testing.T) {
+	f := newFinishFixture(t)
+	f.mail.err = errRateLimit
+	inv := f.interrupted(time.Hour, nil)
+	_ = f.files.Write(f.tenant.ID, RideName(finishKey), []byte("%PDF-ride"))
+	if _, err := f.docs.SendEmail(f.kind, f.tenant.ID, inv.ID, ""); !errors.Is(err, ErrEmailSendFailed) {
+		t.Fatalf("err = %v, want ErrEmailSendFailed", err)
+	}
+	f.check(inv.ID, 1, EmailErrorSendFailed, false)
 }
 
 func TestFinish_NothingToEmail(t *testing.T) {
