@@ -21,12 +21,23 @@ const FinishAfter = 10 * time.Minute
 // provider remembers an idempotency key, so no email is repeated without it.
 const FinishWindow = 23 * time.Hour
 
+// FinishPace is the wait between two documents FinishAuthorized finishes, so
+// that catching up on many never exceeds the email provider's requests per
+// second by itself, whatever else is being emailed.
+const FinishPace = time.Second
+
+// QuotaRetryEvery is how long FinishAuthorized emails nothing after the
+// provider answered that the account's quota is used up: then one email finds
+// out whether it is back.
+const QuotaRetryEvery = time.Hour
+
 // finish stores an authorized document's RIDE and emails it to its buyer, and
 // settles finishing_since when nothing is left to do, or this was the last
 // attempt. It never touches the document's status, access key or XML, and
 // never fails the authorization: a RIDE still missing is rendered on download
-// and an email failure stays in email_error for a manual resend.
-func (l *Lifecycle) finish(kind Kind, id uint, tenant tenant_models.Tenant, accessKey string, last bool) {
+// and an email failure stays in email_error for a manual resend. holdEmail
+// leaves the email for a later attempt.
+func (l *Lifecycle) finish(kind Kind, id uint, tenant tenant_models.Tenant, accessKey string, last, holdEmail bool) {
 	log := l.logger.With(zap.String("kind", kind.Name), zap.Uint("id", id))
 	rideStored := func() bool {
 		return kind.OnAuthorized == nil || l.docs.Files.Exists(tenant.ID, RideFileName(kind, accessKey))
@@ -38,7 +49,7 @@ func (l *Lifecycle) finish(kind Kind, id uint, tenant tenant_models.Tenant, acce
 		}
 	}
 	// After OnAuthorized so the RIDE is stored.
-	settled := l.emailOnAuthorized(kind, id, tenant) && rideStored()
+	settled := !holdEmail && l.emailOnAuthorized(kind, id, tenant) && rideStored()
 	if !settled && !last {
 		return
 	}
@@ -51,10 +62,12 @@ func (l *Lifecycle) finish(kind Kind, id uint, tenant tenant_models.Tenant, acce
 }
 
 // FinishAuthorized finishes the authorized documents whose RIDE or email was
-// left pending, one at a time. Documents authorized before finishing_since
-// existed don't have it and are never picked up. The SRI is only asked again
-// for the authorization of a document whose authorized XML was not stored.
+// left pending, one at a time and FinishPace apart. Documents authorized before
+// finishing_since existed don't have it and are never picked up. The SRI is
+// only asked again for the authorization of a document whose authorized XML was
+// not stored.
 func (l *Lifecycle) FinishAuthorized(kinds ...Kind) {
+	first := true
 	for _, kind := range kinds {
 		var ids []uint
 		if err := l.db.Model(kind.newModel()).
@@ -65,6 +78,10 @@ func (l *Lifecycle) FinishAuthorized(kinds ...Kind) {
 			continue
 		}
 		for _, id := range ids {
+			if !first {
+				time.Sleep(l.finishPace)
+			}
+			first = false
 			if err := l.finishPending(kind, id); err != nil {
 				l.logger.Error("failed to finish SRI document", zap.String("kind", kind.Name), zap.Uint("id", id), zap.Error(err))
 			}
@@ -100,6 +117,8 @@ func (l *Lifecycle) finishPending(kind Kind, id uint) (err error) {
 	if err != nil {
 		return err
 	}
-	l.finish(kind, id, tenant, doc.AccessKey, now.Sub(doc.FinishingSince) >= FinishWindow)
+	last := now.Sub(doc.FinishingSince) >= FinishWindow
+	quotaUsedUp := now.UnixNano() < l.quotaPaused.Load()
+	l.finish(kind, id, tenant, doc.AccessKey, last, quotaUsedUp && !last)
 	return nil
 }

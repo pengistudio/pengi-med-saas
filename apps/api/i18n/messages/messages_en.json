@@ -3988,6 +3988,10 @@
         "value": "We couldn't confirm whether the document was sent by email. Check with the buyer before sending it again."
     },
     {
+        "key": "billing.document.email.error.delayed",
+        "value": "The email hasn't been sent yet because the email service reached its sending limit. We'll try again automatically."
+    },
+    {
         "key": "billing.document.email.title.invoice",
         "value": "Invoice"
     },

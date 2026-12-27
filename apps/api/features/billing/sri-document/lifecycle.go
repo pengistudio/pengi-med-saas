@@ -24,6 +24,7 @@ import (
 	"fmt"
 	"pengi-med-saas/core/secretbox"
 	"pengi-med-saas/core/tenantdb"
+	"sync/atomic"
 	"time"
 
 	billing_models "pengi-med-saas/features/billing/models"
@@ -61,12 +62,15 @@ type Lifecycle struct {
 	// nothing is emailed automatically and SendEmail fails.
 	mailer    Mailer
 	translate Translator
+
+	finishPace  time.Duration // FinishPace; shorter in tests
+	quotaPaused atomic.Int64  // unix nanoseconds until which FinishAuthorized emails nothing (QuotaRetryEvery)
 }
 
 func New(db *gorm.DB, logger *zap.Logger, gateway Gateway, publisher Publisher, docs Documents) *Lifecycle {
 	// Processing and sweeping span every tenant (docs/adr/0002); Enqueue gets a
 	// tenant-bound handle from its caller instead.
-	return &Lifecycle{db: tenantdb.System(db), logger: logger, gateway: gateway, publisher: publisher, docs: docs}
+	return &Lifecycle{db: tenantdb.System(db), logger: logger, gateway: gateway, publisher: publisher, docs: docs, finishPace: FinishPace}
 }
 
 // document is the slice of a comprobante the lifecycle reads, common to every kind.
@@ -378,7 +382,7 @@ func (l *Lifecycle) authorize(kind Kind, doc document, tenant tenant_models.Tena
 		if err := l.storeAuthorizedXML(kind, doc.TenantID, accessKey, auth, sriEnv); err != nil {
 			log.Error("failed to store authorized XML", zap.Error(err))
 		}
-		l.finish(kind, doc.ID, tenant, accessKey, false)
+		l.finish(kind, doc.ID, tenant, accessKey, false, false)
 	}
 }
 
