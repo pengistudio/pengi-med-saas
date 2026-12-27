@@ -92,6 +92,10 @@ type Config struct {
 	// Proveedor") and on its RIDE. Empty: not sent. When set it must be a RUC
 	// (13 digits ending in 001) or the API refuses to start.
 	SRIProviderRUC string `env:"SRI_PROVIDER_RUC"`
+	// How many comprobantes of each kind (factura, nota de crédito, nota de
+	// débito) one API instance processes at once, 1 to MaxSRIConcurrency. Each
+	// one in flight may hold a connection of the pool (DBMaxOpenConns).
+	SRIConcurrency int `env:"SRI_CONCURRENCY" envDefault:"1"`
 
 	// Public URL of the web app (links in emails, redirects, TV display).
 	// Required in release; in dev it defaults to the compose web port.
@@ -165,6 +169,10 @@ func (c Config) IsRelease() bool { return c.GinMode == "release" }
 // tests keep short keys.
 const MinReleaseAuthKeyLen = 32
 
+// MaxSRIConcurrency is the highest SRI_CONCURRENCY Load accepts. There are three
+// kinds, so it means up to 30 documents in flight: past the default pool (25).
+const MaxSRIConcurrency = 10
+
 // devAppURL is the web app in docker-compose.dev.yaml (host port 3000).
 const devAppURL = "http://localhost:3000"
 
@@ -218,6 +226,9 @@ func Load() (Config, error) {
 	}
 	if cfg.SRIProviderRUC != "" && !rucPattern.MatchString(cfg.SRIProviderRUC) {
 		errs = append(errs, errors.New(`env: "SRI_PROVIDER_RUC" must be a RUC: 13 digits ending in 001 (or empty)`))
+	}
+	if (cfg.SRIConcurrency < 1 || cfg.SRIConcurrency > MaxSRIConcurrency) && !reported["SRI_CONCURRENCY"] {
+		errs = append(errs, fmt.Errorf(`env: "SRI_CONCURRENCY" must be between 1 and %d`, MaxSRIConcurrency))
 	}
 	return cfg, errors.Join(errs...)
 }
