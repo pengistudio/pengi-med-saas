@@ -8164,6 +8164,14 @@
         "value": "No se pudo cargar el archivo. Cierre la vista previa y ábrala de nuevo."
     },
     {
+        "key": "clinical.attachment.viewer.page_error",
+        "value": "No se pudo mostrar la página {page}. Descargue el archivo para verla."
+    },
+    {
+        "key": "clinical.attachment.viewer.incomplete",
+        "value": "El archivo está dañado y pueden faltar páginas en la vista previa. Descárguelo para revisarlo completo."
+    },
+    {
         "key": "clinical.attachment.delete.reason.required",
         "value": "Indique el motivo de la eliminación."
     },

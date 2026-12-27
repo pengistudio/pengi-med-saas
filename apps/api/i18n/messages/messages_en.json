@@ -8164,6 +8164,14 @@
         "value": "The file could not be loaded. Close the preview and open it again."
     },
     {
+        "key": "clinical.attachment.viewer.page_error",
+        "value": "Page {page} could not be shown. Download the file to see it."
+    },
+    {
+        "key": "clinical.attachment.viewer.incomplete",
+        "value": "The file is damaged and pages may be missing from the preview. Download it to check it in full."
+    },
+    {
         "key": "clinical.attachment.delete.reason.required",
         "value": "Enter the reason for deleting."
     },
