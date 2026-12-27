@@ -1,10 +1,14 @@
 import axios, { AxiosError, type InternalAxiosRequestConfig } from "axios";
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
 import type { AuthGateway } from "./session";
 import { createSession } from "./session";
 
-/** Fake auth API: refresh succeeds while `cookie` is valid. */
-function fakeGateway(opts: { cookie: boolean }) {
+/** An access token of admin `userId`; `n` makes each one different. */
+const tokenOf = (userId: number, n: number) =>
+	`h.${btoa(JSON.stringify({ userId, n }))}.s`;
+
+/** Fake auth API: refresh succeeds while `cookie` is valid and it is up. */
+function fakeGateway(opts: { cookie: boolean; down?: boolean }) {
 	const calls = { refresh: 0, login: 0, logout: 0 };
 	let issued = 0;
 	const gateway: AuthGateway = {
@@ -17,7 +21,10 @@ function fakeGateway(opts: { cookie: boolean }) {
 		refresh: async () => {
 			calls.refresh++;
 			await new Promise((r) => setTimeout(r, 5));
-			return opts.cookie ? `access-${++issued}` : null;
+			if (opts.down) return { kind: "unverified" };
+			return opts.cookie
+				? { kind: "renewed", token: `access-${++issued}` }
+				: { kind: "refused" };
 		},
 		logout: async () => {
 			calls.logout++;
@@ -103,7 +110,7 @@ describe("session", () => {
 		expect(session.store.getState().status).toBe("authenticated");
 	});
 
-	it("when the refresh fails, the session expires and requests are rejected", async () => {
+	it("when the API refuses the refresh, the session expires and requests are rejected", async () => {
 		const opts = { cookie: true };
 		const { gateway } = fakeGateway(opts);
 		const session = createSession(gateway);
@@ -124,6 +131,85 @@ describe("session", () => {
 			status: "anonymous",
 			expired: true,
 			token: undefined,
+		});
+	});
+
+	it("without a verdict, keeps the session and the request can be sent again", async () => {
+		const opts = { cookie: true, down: false };
+		const { gateway } = fakeGateway(opts);
+		const session = createSession(gateway);
+		const valid = { token: "access-1" };
+		const api = fakeApi(valid);
+		session.attach(api.client);
+		await session.restore();
+		valid.token = "access-2";
+		opts.down = true;
+
+		await expect(api.client.post("/plans")).rejects.toBeInstanceOf(AxiosError);
+		expect(session.store.getState().status).toBe("authenticated");
+
+		opts.down = false;
+		await expect(api.client.post("/plans")).resolves.toMatchObject({
+			status: 200,
+		});
+	});
+
+	it("never continues with another admin's token", async () => {
+		const { gateway } = fakeGateway({ cookie: true });
+		const tokens = [tokenOf(1, 1), tokenOf(2, 1)];
+		gateway.refresh = async () => ({
+			kind: "renewed",
+			token: tokens.shift() ?? "",
+		});
+		const session = createSession(gateway);
+		const api = fakeApi({ token: tokenOf(2, 1) });
+		session.attach(api.client);
+		await session.restore();
+
+		await expect(api.client.post("/plans")).rejects.toBeInstanceOf(AxiosError);
+
+		expect(api.seen).toEqual([`Bearer ${tokenOf(1, 1)}`]);
+		expect(session.store.getState()).toMatchObject({
+			status: "anonymous",
+			token: undefined,
+		});
+	});
+
+	describe("restoring while the API can't be reached", () => {
+		afterEach(() => vi.useRealTimers());
+
+		it("keeps trying, and at once when the browser is back online", async () => {
+			vi.useFakeTimers();
+			const opts = { cookie: true, down: true };
+			const { gateway, calls } = fakeGateway(opts);
+			const session = createSession(gateway);
+			const restored = session.restore();
+
+			await vi.advanceTimersByTimeAsync(3_100);
+			expect(calls.refresh).toBe(2);
+			expect(session.store.getState().status).toBe("restoring");
+
+			opts.down = false;
+			window.dispatchEvent(new Event("online"));
+			await vi.advanceTimersByTimeAsync(10);
+			await restored;
+			expect(session.store.getState().status).toBe("authenticated");
+		});
+
+		it("stops once the admin signs in", async () => {
+			vi.useFakeTimers();
+			const opts = { cookie: true, down: true };
+			const { gateway, calls } = fakeGateway(opts);
+			const session = createSession(gateway);
+			session.restore();
+			await vi.advanceTimersByTimeAsync(10);
+
+			session.establish("signed-in");
+			opts.down = false;
+			await vi.advanceTimersByTimeAsync(60_000);
+
+			expect(calls.refresh).toBe(1);
+			expect(session.store.getState().token).toBe("signed-in");
 		});
 	});
 

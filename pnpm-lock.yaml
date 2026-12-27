@@ -266,6 +266,9 @@ importers:
       date-fns:
         specifier: 'catalog:'
         version: 4.4.0
+      jwt-decode:
+        specifier: 'catalog:'
+        version: 4.0.0
       lucide-react:
         specifier: 'catalog:'
         version: 1.61.0(@types/react@19.3.0)(react@19.3.1)

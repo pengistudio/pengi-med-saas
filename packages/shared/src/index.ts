@@ -49,3 +49,4 @@ export {
 	isValidPassport,
 	isValidRuc,
 } from "./identification";
+export { waitToRetry } from "./retry";

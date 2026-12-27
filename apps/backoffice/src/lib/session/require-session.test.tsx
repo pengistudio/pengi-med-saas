@@ -6,8 +6,8 @@ import { RequireSession } from "./require-session";
 import { createSession, type SessionState } from "./session";
 
 const noGateway = {
-	login: async () => null,
-	refresh: async () => null,
+	login: async () => ({ kind: "failed" as const }),
+	refresh: async () => ({ kind: "refused" as const }),
 	logout: async () => {},
 };
 

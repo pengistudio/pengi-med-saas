@@ -56,7 +56,12 @@ const httpGateway: AuthGateway = {
 			{},
 			withCookie,
 		);
-		return res.success ? res.data.token : null;
+		if (res.success) return { kind: "renewed", token: res.data.token };
+		// A refusal carries one of the API's error codes. The same status from a
+		// proxy doesn't, and says nothing about the session.
+		return res.code === 401 && res.data.error_code !== "UNKNOWN"
+			? { kind: "refused" }
+			: { kind: "unverified" };
 	},
 	async logout() {
 		await authService.post<null>("/backoffice/auth/logout", {}, withCookie);

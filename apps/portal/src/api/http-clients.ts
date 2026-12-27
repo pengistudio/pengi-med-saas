@@ -1,10 +1,15 @@
-import type { CustomAxiosRequestConfig } from "@pengi/shared";
-import { useMessageStore } from "@pengi/shared";
+import {
+	type CustomAxiosRequestConfig,
+	createHttpService,
+	type ErrorResponse,
+	useMessageStore,
+} from "@pengi/shared";
 import axios, {
 	type AxiosError,
 	type AxiosInstance,
 	type InternalAxiosRequestConfig,
 } from "axios";
+import { jwtDecode } from "jwt-decode";
 import { env } from "@/lib/env";
 import { useSessionStore } from "@/store/session-store";
 
@@ -44,24 +49,57 @@ const isNoRefresh = (url: string | undefined) => {
 	return NO_REFRESH.some((suffix) => path.endsWith(suffix));
 };
 
-let refreshing: Promise<string | undefined> | undefined;
+/**
+ * Whether the API itself refused the session: 401, or 404 when the clinic's
+ * portal is closed. A refusal carries one of the API's error codes; the same
+ * status from a proxy doesn't, and says nothing about the session.
+ */
+export const isRefusal = (res: ErrorResponse) =>
+	[401, 404].includes(res.code) && res.data.error_code !== "UNKNOWN";
+
+const isSamePatient = (a: string, b: string) => {
+	const [x, y] = [a, b].map((token) =>
+		jwtDecode<{ tenant_id?: number; patient_id?: number }>(token),
+	);
+	return x.tenant_id === y.tenant_id && x.patient_id === y.patient_id;
+};
+
+/**
+ * - `renewed`: the store holds a new token of the same patient.
+ * - `ended`: the API refused, or the refresh cookie is another patient's now
+ *   (they signed in from another tab). The store is cleared.
+ * - `unverified`: no verdict (offline, timeout, 5xx, 429). The session may
+ *   still be good: keep the patient where they are.
+ */
+export type Renewal =
+	| { status: "renewed"; token: string }
+	| { status: "ended" }
+	| { status: "unverified" };
+
+async function renew(): Promise<Renewal> {
+	const { accessToken, setAccessToken, clear } = useSessionStore.getState();
+	const res = await createHttpService(portalApi).post<{ access_token: string }>(
+		"/refresh",
+	);
+	if (!res.success && !isRefusal(res)) return { status: "unverified" };
+	if (
+		!res.success ||
+		(accessToken && !isSamePatient(res.data.access_token, accessToken))
+	) {
+		clear();
+		return { status: "ended" };
+	}
+	setAccessToken(res.data.access_token);
+	return { status: "renewed", token: res.data.access_token };
+}
+
+let refreshing: Promise<Renewal> | undefined;
 
 /** Trades the refresh cookie for a new access token (one call at a time). */
-export function refreshAccessToken(): Promise<string | undefined> {
-	refreshing ??= portalApi
-		.post<{ data: { access_token: string } }>("/refresh")
-		.then((res) => {
-			const token = res.data.data.access_token;
-			useSessionStore.getState().setAccessToken(token);
-			return token;
-		})
-		.catch(() => {
-			useSessionStore.getState().clear();
-			return undefined;
-		})
-		.finally(() => {
-			refreshing = undefined;
-		});
+export function refreshAccessToken(): Promise<Renewal> {
+	refreshing ??= renew().finally(() => {
+		refreshing = undefined;
+	});
 	return refreshing;
 }
 
@@ -90,8 +128,8 @@ portalApi.interceptors.request.use((config) => {
 type Retriable = InternalAxiosRequestConfig &
 	GuestFlag & { _retried?: boolean };
 
-// On a 401 try the refresh cookie once; if that fails the session is over
-// (the store clears and the home page sends the patient back to sign in).
+// On a 401 try the refresh cookie once; if the API refuses it the session is
+// over (the store clears and the page sends the patient back to sign in).
 portalApi.interceptors.response.use(undefined, async (error: AxiosError) => {
 	const config = error.config as Retriable | undefined;
 	if (
@@ -104,8 +142,13 @@ portalApi.interceptors.response.use(undefined, async (error: AxiosError) => {
 		return Promise.reject(error);
 	}
 	config._retried = true;
-	const token = await refreshAccessToken();
-	if (!token) return Promise.reject(error);
-	config.headers.Authorization = `Bearer ${token}`;
+	const renewal = await refreshAccessToken();
+	if (renewal.status === "unverified") {
+		// Not "unauthorized", and no error code: the patient can try again.
+		const { messages } = useMessageStore.getState();
+		error.response.data = { message: messages["portal.error.internal"] };
+	}
+	if (renewal.status !== "renewed") return Promise.reject(error);
+	config.headers.Authorization = `Bearer ${renewal.token}`;
 	return portalApi(config);
 });

@@ -25,6 +25,7 @@
 		"class-variance-authority": "catalog:",
 		"clsx": "catalog:",
 		"date-fns": "catalog:",
+		"jwt-decode": "catalog:",
 		"lucide-react": "catalog:",
 		"next-themes": "catalog:",
 		"react": "catalog:",
