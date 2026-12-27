@@ -123,7 +123,7 @@ func TestConcurrency_ManyTenantsDuplicatesAndSweep(t *testing.T) {
 	for _, n := range []int{1, 5} {
 		for name, failFirst := range map[string]error{
 			"SRI answers":              nil,
-			"SRI unreachable at first": fmt.Errorf("timeout: %w", ErrUnreachable),
+			"SRI unreachable at first": fmt.Errorf("refused: %w", ErrNotSent),
 		} {
 			t.Run(fmt.Sprintf("%d at once, %s", n, name), func(t *testing.T) {
 				const tenants, perTenant = 3, 6
