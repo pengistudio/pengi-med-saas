@@ -40,6 +40,12 @@ const StuckThreshold = 15 * time.Minute
 // signer's 30 s timeout it is over well before another attempt can claim it.
 const attemptLease = StuckThreshold / 2
 
+// ResendAfter is how long after an unanswered submission the same XML is sent
+// again when the SRI, asked first, does not say it has it: it may still be
+// processing it (ADR 0001). Below StuckThreshold and the broker's retry ladder,
+// so the last of a task's retries already resends a document that was lost.
+const ResendAfter = 5 * time.Minute
+
 type Lifecycle struct {
 	db        *gorm.DB
 	logger    *zap.Logger
@@ -74,6 +80,8 @@ type document struct {
 	// SriEnvironment is the ambiente the document was created in: its XML,
 	// access key and SRI endpoint all follow it, never the tenant's current one.
 	SriEnvironment string
+	ReceivedAt     *time.Time
+	SubmittedAt    *time.Time
 }
 
 // ambiente is the document's SRI ambiente code ("1" pruebas, "2" producción).
@@ -199,12 +207,20 @@ func (l *Lifecycle) attempt(kind Kind, doc document, claimedAt time.Time) (err e
 	// the next attempt builds a corrected one.
 	// Only this attempt touches the file while it holds the claim.
 	var signed string
+	alreadyReceived := false
 	if l.docs.Files.Exists(tenant.ID, signedXMLName(kind, accessKey)) {
 		stored, err := l.docs.Files.Read(tenant.ID, signedXMLName(kind, accessKey))
 		if err != nil {
 			return fail(fmt.Errorf("read signed XML of an unanswered attempt: %w", err), ErrorCodeInternal)
 		}
 		signed = string(stored)
+		if doc.SubmittedAt != nil {
+			alreadyReceived = l.receivedUnanswered(kind, doc, accessKey)
+			if !alreadyReceived && time.Since(*doc.SubmittedAt) < ResendAfter {
+				return fail(fmt.Errorf("%w: no answer to the submission of %s, not resent before %s", ErrUnreachable,
+					doc.SubmittedAt.Format(time.RFC3339), doc.SubmittedAt.Add(ResendAfter).Format(time.RFC3339)), ErrorCodeConnection)
+			}
+		}
 	} else {
 		var code string
 		if signed, code, err = l.sign(kind, doc, tenant, password, accessKey); err != nil {
@@ -217,20 +233,25 @@ func (l *Lifecycle) attempt(kind Kind, doc document, claimedAt time.Time) (err e
 			return fail(fmt.Errorf("store signed XML: %w", err), ErrorCodeInternal)
 		}
 	}
-	ours, err := l.updateFrom(l.db, kind, doc.ID, stuckStatuses, map[string]any{"status": billing_models.InvoiceStatusSigned})
-	if err != nil {
-		return fail(err, ErrorCodeInternal)
-	}
-	if !ours || leaseExpired() {
-		return abandoned
-	}
-	if err := l.gateway.SubmitForReception(signed, doc.ambiente()); err != nil {
-		var rejection *Rejection
-		if errors.As(err, &rejection) {
-			// Refused: the only failure that removes the signed XML.
-			return l.fail(kind, doc, accessKey, fmt.Errorf("SRI returned the comprobante: %w", err), sriErrorCode(rejection.Identifiers, ErrorCodeReturned))
+	if !alreadyReceived {
+		ours, err := l.updateFrom(l.db, kind, doc.ID, stuckStatuses, map[string]any{
+			"status":       billing_models.InvoiceStatusSigned,
+			"submitted_at": time.Now(), // before sending: this process may die mid-send
+		})
+		if err != nil {
+			return fail(err, ErrorCodeInternal)
 		}
-		return fail(fmt.Errorf("submit to SRI reception: %w", err), ErrorCodeInternal)
+		if !ours || leaseExpired() {
+			return abandoned
+		}
+		if err := l.gateway.SubmitForReception(signed, doc.ambiente()); err != nil {
+			var rejection *Rejection
+			if errors.As(err, &rejection) {
+				// Refused: the only failure that removes the signed XML.
+				return l.fail(kind, doc, accessKey, fmt.Errorf("SRI returned the comprobante: %w", err), sriErrorCode(rejection.Identifiers, ErrorCodeReturned))
+			}
+			return fail(fmt.Errorf("submit to SRI reception: %w", err), ErrorCodeInternal)
+		}
 	}
 	if err := l.update(kind, doc.ID, map[string]any{
 		"status":           billing_models.InvoiceStatusValidated,
@@ -246,6 +267,27 @@ func (l *Lifecycle) attempt(kind Kind, doc document, claimedAt time.Time) (err e
 
 	l.authorize(kind, doc, tenant, accessKey)
 	return nil
+}
+
+// receivedUnanswered asks the SRI whether it has a document whose submission it
+// did not answer. false is not proof that it does not: it may still be
+// processing it, or could not be asked.
+func (l *Lifecycle) receivedUnanswered(kind Kind, doc document, accessKey string) bool {
+	auth, err := l.gateway.QueryAuthorization(accessKey, doc.ambiente())
+	if err != nil {
+		l.logger.Warn("SRI query of an unanswered submission failed", zap.String("kind", kind.Name), zap.Uint("id", doc.ID), zap.Error(err))
+		return false
+	}
+	switch auth.Status {
+	case Authorized:
+		return true
+	case NotAuthorized:
+		// On a document received before (rejected, corrected and resent) it may
+		// be the decision on the earlier XML.
+		return doc.ReceivedAt == nil
+	default:
+		return auth.InProcess
+	}
 }
 
 // sign builds the document's XML from its current data and signs it.
@@ -425,11 +467,15 @@ func (l *Lifecycle) fail(kind Kind, doc document, refusedKey string, err error, 
 	if doc.Status == billing_models.InvoiceStatusValidated {
 		from = received
 	}
-	if updErr := l.discard(kind, doc, from, refusedKey, map[string]any{
+	fields := map[string]any{
 		"status":        status,
 		"error_code":    code,
 		"error_message": err.Error(),
-	}); updErr != nil {
+	}
+	if errors.Is(err, ErrNotSent) {
+		fields["submitted_at"] = doc.SubmittedAt // this attempt sent nothing
+	}
+	if updErr := l.discard(kind, doc, from, refusedKey, fields); updErr != nil {
 		l.logger.Error("failed to persist SRI document failure", zap.String("kind", kind.Name), zap.Uint("id", doc.ID), zap.Error(updErr))
 	}
 	return err

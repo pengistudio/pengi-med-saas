@@ -5,6 +5,7 @@ import (
 	"encoding/xml"
 	"errors"
 	"fmt"
+	"net"
 	"net/url"
 	"regexp"
 	"slices"
@@ -52,6 +53,8 @@ func (g *HTTPGateway) SubmitForReception(signedXML string, sriEnv string) error 
 	msg := err.Error()
 	ids := sriIdentifiers(err)
 	switch {
+	case neverConnected(err):
+		return fmt.Errorf("%w: %w", ErrNotSent, err)
 	case isTransport(err):
 		return fmt.Errorf("%w: %w", ErrUnreachable, err)
 	// The SRI already has this comprobante from an earlier attempt: same access
@@ -81,7 +84,9 @@ func (g *HTTPGateway) QueryAuthorization(accessKey string, sriEnv string) (Autho
 	case isSriVerdict(msg), strings.Contains(upper, "NO AUTORIZADO"), strings.Contains(upper, "RECHAZADA"):
 		return Authorization{Status: NotAuthorized, Message: msg, Identifiers: sriIdentifiers(err)}, nil
 	// "EN PROCESAMIENTO", or no <autorizacion> yet for this key.
-	case strings.Contains(upper, "EN PROCESAMIENTO"), strings.Contains(upper, "AUTORIZACION"), strings.Contains(upper, "AUTORIZACIÓN"):
+	case strings.Contains(upper, "EN PROCESAMIENTO"):
+		return Authorization{Status: AuthorizationPending, InProcess: true}, nil
+	case strings.Contains(upper, "AUTORIZACION"), strings.Contains(upper, "AUTORIZACIÓN"):
 		return Authorization{Status: AuthorizationPending}, nil
 	default:
 		return Authorization{}, fmt.Errorf("%w: %w", ErrUnreachable, err)
@@ -150,6 +155,21 @@ func parseMensajes(raw json.RawMessage) []AuthorizationMessage {
 func isTransport(err error) bool {
 	var urlErr *url.Error
 	return errors.As(err, &urlErr)
+}
+
+// connectFailure matches Node's errors for a connection that was never opened,
+// in the signer's text ("connect ECONNREFUSED …", "getaddrinfo ENOTFOUND …").
+var connectFailure = regexp.MustCompile(`\b(connect|getaddrinfo) E[A-Z_]+`)
+
+// neverConnected reports whether the connection to the signer, or the signer's
+// to the SRI, was never opened. Anything else (timeout, connection cut) may
+// have delivered the request.
+func neverConnected(err error) bool {
+	if isTransport(err) {
+		var opErr *net.OpError
+		return errors.As(err, &opErr) && opErr.Op == "dial"
+	}
+	return !isSriVerdict(err.Error()) && connectFailure.MatchString(err.Error())
 }
 
 // sriIDPattern finds the identificador of each mensaje in the signer's text,

@@ -160,6 +160,7 @@ func TestBuyerSnapshot_KeptWhileTheReceptionIsUnanswered(t *testing.T) {
 	f := newBuyerFixture(t)
 	inv, customer := f.customerInvoice()
 	f.gateway.receptionErr = fmt.Errorf("timeout: %w", ErrUnreachable)
+	f.gateway.unknownKey = true
 	if err := f.process(inv.ID); !IsRetryable(err) {
 		t.Fatalf("err = %v, want retryable", err)
 	}
@@ -175,6 +176,7 @@ func TestBuyerSnapshot_KeptWhileTheReceptionIsUnanswered(t *testing.T) {
 
 	// The SRI answers "already registered" (a nil error from the gateway).
 	f.gateway.receptionErr = nil
+	f.submittedAgo(inv.ID, ResendAfter)
 	if err := f.process(inv.ID); err != nil {
 		t.Fatalf("retry: %v", err)
 	}
@@ -196,7 +198,9 @@ func TestBuyerSnapshot_RefreshedOnceTheSriRefusesTheUnansweredXml(t *testing.T) 
 	f := newBuyerFixture(t)
 	inv, customer := f.customerInvoice()
 	f.gateway.receptionErr = fmt.Errorf("timeout: %w", ErrUnreachable)
+	f.gateway.unknownKey = true
 	_ = f.process(inv.ID)
+	f.submittedAgo(inv.ID, ResendAfter)
 	f.renameCustomer(customer, "ASEGURADORA V2", "v2@aseguradora.ec")
 	f.gateway.receptionErr = &Rejection{Message: "[SRI-ERROR] FIRMA INVALIDA (ID 39)", Identifiers: []string{"39"}}
 	_ = f.process(inv.ID)

@@ -150,6 +150,11 @@ type SriIssue struct {
 	// can flag one still unanswered after 24 h. nil: not received yet, or
 	// received before it was recorded.
 	ReceivedAt *time.Time `json:"received_at"`
+	// SubmittedAt is when its signed XML was last sent to the SRI's reception,
+	// recorded before sending: a retry of a submission left unanswered asks
+	// the SRI about it before sending it again. nil: never sent, or sent
+	// before it was recorded.
+	SubmittedAt *time.Time `json:"-"`
 	// SriAutoRetries counts the sweep's automatic retries of a
 	// connection_error, for its backoff and cap; reset by a user's retry and
 	// on reception.
