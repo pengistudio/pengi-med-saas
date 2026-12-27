@@ -1,6 +1,7 @@
 package sri_document
 
 import (
+	"context"
 	"errors"
 	"net/url"
 	"sync"
@@ -79,7 +80,7 @@ func (f *finishFixture) age(id uint) {
 	}
 }
 
-func (f *finishFixture) sweep() { f.docs.FinishAuthorized(f.kind) }
+func (f *finishFixture) sweep() { f.docs.FinishAuthorized(context.Background(), f.kind) }
 
 // check asserts what every case shares: the authorization is untouched and
 // nothing was signed or sent to the SRI.
