@@ -181,3 +181,19 @@ func TestSRIProviderRUC(t *testing.T) {
 		})
 	}
 }
+
+func TestLoadSRIConcurrency(t *testing.T) {
+	setRequired(t)
+	for value, want := range map[string]int{"": 1, "1": 1, "5": 5, "10": 10} {
+		t.Setenv("SRI_CONCURRENCY", value)
+		if cfg, err := Load(); err != nil || cfg.SRIConcurrency != want {
+			t.Errorf("SRI_CONCURRENCY=%q: %d, %v, want %d", value, cfg.SRIConcurrency, err, want)
+		}
+	}
+	for _, value := range []string{"0", "-1", "11", "many"} {
+		t.Setenv("SRI_CONCURRENCY", value)
+		if _, err := Load(); err == nil || strings.Count(err.Error(), "SRI_CONCURRENCY") != 1 {
+			t.Errorf("SRI_CONCURRENCY=%q: error = %v, want one SRI_CONCURRENCY error", value, err)
+		}
+	}
+}

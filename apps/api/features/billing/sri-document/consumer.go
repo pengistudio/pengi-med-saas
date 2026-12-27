@@ -9,6 +9,20 @@ import (
 	amqp "github.com/rabbitmq/amqp091-go"
 )
 
+// Consumers returns the consumers rabbitmq.Run starts: n per kind, so n
+// documents of each kind are processed at once. Every consumer gets its own
+// channel and takes one task at a time; claim keeps two of them off the same
+// document.
+func (l *Lifecycle) Consumers(n int, kinds ...Kind) []func(ch *amqp.Channel) error {
+	var consumers []func(ch *amqp.Channel) error
+	for _, kind := range kinds {
+		for range n {
+			consumers = append(consumers, func(ch *amqp.Channel) error { return l.StartConsumer(ch, kind) })
+		}
+	}
+	return consumers
+}
+
 // StartConsumer declares kind's queue (with its retry ladder and dead-letter
 // queue) and consumes its tasks on ch.
 func (l *Lifecycle) StartConsumer(ch *amqp.Channel, kind Kind) error {

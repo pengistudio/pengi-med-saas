@@ -34,7 +34,6 @@ import (
 
 	"github.com/gin-contrib/cors"
 	"github.com/gin-gonic/gin"
-	amqp "github.com/rabbitmq/amqp091-go"
 	"go.uber.org/zap"
 	"gorm.io/gorm"
 )
@@ -88,10 +87,7 @@ func main() {
 	// still finishing its Consume() handshake races and closes the channel with a 503
 	// "unexpected command received".
 	sriDocuments := sri_document.NewDefault(DB_CONNECTION, logger.Log)
-	var sriConsumers []func(ch *amqp.Channel) error
-	for _, kind := range sri_document.Kinds {
-		sriConsumers = append(sriConsumers, func(ch *amqp.Channel) error { return sriDocuments.StartConsumer(ch, kind) })
-	}
+	sriConsumers := sriDocuments.Consumers(cfg.SRIConcurrency, sri_document.Kinds...)
 	// WhatsApp appointment reminders: one consumer for whatsapp.send.
 	whatsappSender := whatsapp_services.NewSender(DB_CONNECTION, logger.Log, whatsapp.NewFromEnv())
 	consumers := append(sriConsumers, whatsappSender.StartConsumer)
