@@ -20,6 +20,13 @@ function fakeApi(answer: (config: InternalAxiosRequestConfig) => Answer) {
 	return calls;
 }
 
+/** An access token of patient `patientId`; `n` makes each one different. */
+const tokenOf = (patientId: number, n: number) =>
+	`h.${btoa(JSON.stringify({ tenant_id: 1, patient_id: patientId, n }))}.s`;
+const STALE = tokenOf(1, 1);
+const FRESH = tokenOf(1, 2);
+const REFUSED = { code: 401, data: { error_code: "E-PORTAL-003" } };
+
 const auth = (config: InternalAxiosRequestConfig) =>
 	config.headers.Authorization as string | undefined;
 
@@ -49,12 +56,12 @@ describe("portalApi", () => {
 	});
 
 	it("refreshes once on a 401 and retries with the new token", async () => {
-		useSessionStore.getState().setAccessToken("stale");
+		useSessionStore.getState().setAccessToken(STALE);
 		const calls = fakeApi((config) => {
 			if (config.url === "/refresh") {
-				return { status: 200, data: { data: { access_token: "fresh" } } };
+				return { status: 200, data: { data: { access_token: FRESH } } };
 			}
-			return auth(config) === "Bearer fresh"
+			return auth(config) === `Bearer ${FRESH}`
 				? { status: 200, data: { ok: true } }
 				: { status: 401 };
 		});
@@ -65,14 +72,72 @@ describe("portalApi", () => {
 			"/refresh",
 			"/documents",
 		]);
-		expect(useSessionStore.getState().accessToken).toBe("fresh");
+		expect(useSessionStore.getState().accessToken).toBe(FRESH);
 	});
 
-	it("ends the session when the refresh fails", async () => {
-		useSessionStore.getState().setAccessToken("stale");
-		const calls = fakeApi(() => ({ status: 401 }));
+	it("ends the session when the API refuses the refresh", async () => {
+		useSessionStore.getState().setAccessToken(STALE);
+		const calls = fakeApi(() => ({ status: 401, data: REFUSED }));
 		await expect(portalApi.get("/invoices")).rejects.toBeInstanceOf(AxiosError);
 		expect(calls.map((c) => c.url)).toEqual(["/invoices", "/refresh"]);
+		expect(useSessionStore.getState().accessToken).toBeUndefined();
+	});
+
+	it("ends the session when the clinic's portal is closed", async () => {
+		useSessionStore.getState().setAccessToken(STALE);
+		fakeApi((config) =>
+			config.url === "/refresh"
+				? {
+						status: 404,
+						data: { code: 404, data: { error_code: "E-PORTAL-001" } },
+					}
+				: { status: 401, data: REFUSED },
+		);
+		await expect(portalApi.get("/invoices")).rejects.toBeInstanceOf(AxiosError);
+		expect(useSessionStore.getState().accessToken).toBeUndefined();
+	});
+
+	it.each([
+		["a 502", 502, undefined],
+		["a rate limit", 429, { code: 429, data: { error_code: "E-GEN-429" } }],
+		["a 404 that isn't the API's", 404, "<html>"],
+	])(
+		"keeps the session on %s at the refresh, and the request can be sent again",
+		async (_, status, data) => {
+			useSessionStore.getState().setAccessToken(STALE);
+			let down = true;
+			fakeApi((config) => {
+				if (config.url === "/refresh") {
+					return down
+						? { status, data }
+						: { status: 200, data: { data: { access_token: FRESH } } };
+				}
+				return auth(config) === `Bearer ${FRESH}`
+					? { status: 200, data: { ok: true } }
+					: { status: 401, data: REFUSED };
+			});
+			await expect(portalApi.post("/booking/requests")).rejects.toBeInstanceOf(
+				AxiosError,
+			);
+			expect(useSessionStore.getState().accessToken).toBe(STALE);
+
+			down = false;
+			const res = await portalApi.post("/booking/requests");
+			expect(res.data).toEqual({ ok: true });
+		},
+	);
+
+	it("never continues with another patient's token", async () => {
+		useSessionStore.getState().setAccessToken(STALE);
+		const calls = fakeApi((config) =>
+			config.url === "/refresh"
+				? { status: 200, data: { data: { access_token: tokenOf(2, 1) } } }
+				: { status: 401, data: REFUSED },
+		);
+		await expect(portalApi.post("/booking/requests")).rejects.toBeInstanceOf(
+			AxiosError,
+		);
+		expect(calls.map((c) => c.url)).toEqual(["/booking/requests", "/refresh"]);
 		expect(useSessionStore.getState().accessToken).toBeUndefined();
 	});
 
@@ -89,14 +154,14 @@ describe("portalApi", () => {
 	it("shares one refresh between parallel callers", async () => {
 		const calls = fakeApi(() => ({
 			status: 200,
-			data: { data: { access_token: "fresh" } },
+			data: { data: { access_token: FRESH } },
 		}));
 		const [a, b] = await Promise.all([
 			refreshAccessToken(),
 			refreshAccessToken(),
 		]);
-		expect(a).toBe("fresh");
-		expect(b).toBe("fresh");
+		expect(a).toEqual({ status: "renewed", token: FRESH });
+		expect(b).toEqual(a);
 		expect(calls).toHaveLength(1);
 	});
 });

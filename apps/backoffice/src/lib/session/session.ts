@@ -1,9 +1,11 @@
+import { useMessageStore, waitToRetry } from "@pengi/shared";
 import type {
 	AxiosError,
 	AxiosInstance,
 	InternalAxiosRequestConfig,
 } from "axios";
 import { createStore } from "zustand/vanilla";
+import { userIdOf } from "./user-id";
 
 export type Credentials = { user_name: string; password: string };
 
@@ -18,11 +20,22 @@ export type LoginOutcome =
 	| { kind: "two_factor"; mfaToken: string; totp: boolean; passkey: boolean }
 	| { kind: "enrollment"; enrollmentToken: string; passkeysAvailable: boolean };
 
-/** The backoffice auth API. Tokens are returned, null means "no". */
+/**
+ * - `renewed`: a new access token.
+ * - `refused`: the API said no; the session is over.
+ * - `unverified`: no verdict (offline, timeout, 5xx, 429). The session may
+ *   still be good.
+ */
+export type RefreshOutcome =
+	| { kind: "renewed"; token: string }
+	| { kind: "refused" }
+	| { kind: "unverified" };
+
+/** The backoffice auth API. */
 export interface AuthGateway {
 	login(credentials: Credentials): Promise<LoginOutcome>;
-	/** A new access token from the refresh cookie, or null if there is none. */
-	refresh(): Promise<string | null>;
+	/** Trades the refresh cookie for a new access token. */
+	refresh(): Promise<RefreshOutcome>;
 	logout(): Promise<void>;
 }
 
@@ -38,8 +51,9 @@ type RetriableConfig = InternalAxiosRequestConfig & { _sessionRetry?: boolean };
 /**
  * The backoffice session: the access token lives only in memory; on page load
  * it is restored from the refresh cookie, and a 401 triggers one shared
- * refresh after which the failed requests are retried. If the refresh fails
- * the session expires.
+ * refresh after which the failed requests are retried. Only a refusal by the
+ * API ends the session: without a verdict the admin stays on the page, the
+ * request fails and can be sent again.
  */
 export function createSession(gateway: AuthGateway) {
 	const store = createStore<SessionState>(() => ({
@@ -52,7 +66,7 @@ export function createSession(gateway: AuthGateway) {
 	const clear = (expired: boolean) =>
 		store.setState({ status: "anonymous", expired, token: undefined });
 
-	let refreshing: Promise<string | null> | null = null;
+	let refreshing: Promise<RefreshOutcome> | null = null;
 	const refreshOnce = () => {
 		refreshing ??= gateway.refresh().finally(() => {
 			refreshing = null;
@@ -64,9 +78,15 @@ export function createSession(gateway: AuthGateway) {
 		store,
 
 		async restore() {
-			const token = await refreshOnce();
-			if (token) authenticate(token);
-			else clear(false);
+			for (let failures = 0; ; failures++) {
+				const outcome = await refreshOnce();
+				// Signed in from the login page meanwhile.
+				if (store.getState().status !== "restoring") return;
+				if (outcome.kind === "renewed") return authenticate(outcome.token);
+				if (outcome.kind === "refused") return clear(false);
+				await waitToRetry(failures);
+				if (store.getState().status !== "restoring") return;
+			}
 		},
 
 		/** The password step; it signs in only when the API answers a session. */
@@ -110,11 +130,25 @@ export function createSession(gateway: AuthGateway) {
 				let token =
 					current && sentWith !== `Bearer ${current}` ? current : undefined;
 				if (!token) {
-					token = (await refreshOnce()) ?? undefined;
-					if (!token) {
+					const outcome = await refreshOnce();
+					if (outcome.kind === "unverified") {
+						// Not "unauthorized": the admin stays and can try again.
+						const { messages } = useMessageStore.getState();
+						error.response.data = {
+							message: messages["login.connection_error"],
+						};
+						throw error;
+					}
+					// Another admin signed in from another tab: the refresh cookie is
+					// theirs now, and this tab must not act as them.
+					if (
+						outcome.kind === "refused" ||
+						(current && userIdOf(outcome.token) !== userIdOf(current))
+					) {
 						if (store.getState().status !== "anonymous") clear(true);
 						throw error;
 					}
+					token = outcome.token;
 					authenticate(token);
 				}
 				config.headers.Authorization = `Bearer ${token}`;
