@@ -159,6 +159,11 @@ type SriIssue struct {
 	// connection_error, for its backoff and cap; reset by a user's retry and
 	// on reception.
 	SriAutoRetries int `gorm:"not null;default:0" json:"-"`
+	// FinishingSince is set with the SRI's authorization and cleared once the
+	// RIDE is stored and the buyer's automatic email settled, so a sweep can
+	// finish a document whose process died in between. nil: nothing pending,
+	// or authorized before it was recorded, which is never emailed late.
+	FinishingSince *time.Time `json:"-"`
 }
 
 // IsTest reports whether the document was issued in the SRI test ambiente.

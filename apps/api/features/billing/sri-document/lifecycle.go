@@ -13,6 +13,10 @@
 // authorization) it is never signed or sent again — only its authorization is
 // queried. After a NO AUTORIZADO it is corrected and resent with the same key
 // (ficha técnica SRI offline v2.26 §5.10, §5.12).
+//
+// An authorized document still needs its RIDE stored and its buyer emailed.
+// finishing_since marks it until both are settled, and FinishAuthorized takes
+// over when the process died in between or a service was down (finish.go).
 package sri_document
 
 import (
@@ -355,10 +359,11 @@ func (l *Lifecycle) authorize(kind Kind, doc document, tenant tenant_models.Tena
 
 	case Authorized:
 		first, err := l.updateFrom(l.db, kind, doc.ID, received, map[string]any{
-			"status":        billing_models.InvoiceStatusAuthorized,
-			"authorized_at": auth.AuthorizedAt,
-			"error_code":    nil,
-			"error_message": nil,
+			"status":          billing_models.InvoiceStatusAuthorized,
+			"authorized_at":   auth.AuthorizedAt,
+			"error_code":      nil,
+			"error_message":   nil,
+			"finishing_since": time.Now(), // same write: this process may die right after it
 		})
 		if err != nil {
 			log.Error("failed to persist SRI authorization", zap.Error(err))
@@ -368,19 +373,12 @@ func (l *Lifecycle) authorize(kind Kind, doc document, tenant tenant_models.Tena
 			log.Info("SRI authorization already recorded by another task")
 			return
 		}
-		// Like OnAuthorized, never fails the authorized document: a missing
+		// Like finish, never fails the authorized document: a missing
 		// file is rebuilt on download (AuthorizedXML).
 		if err := l.storeAuthorizedXML(kind, doc.TenantID, accessKey, auth, sriEnv); err != nil {
 			log.Error("failed to store authorized XML", zap.Error(err))
 		}
-		if kind.OnAuthorized != nil {
-			if err := kind.OnAuthorized(l.db, l.docs, doc.ID, tenant); err != nil {
-				log.Error("post-authorization step failed", zap.Error(err))
-			}
-		}
-		// After OnAuthorized so the RIDE is stored. Never fails or reverts the
-		// authorization; a failure is recorded in email_error for a manual resend.
-		l.emailOnAuthorized(kind, doc.ID, tenant)
+		l.finish(kind, doc.ID, tenant, accessKey, false)
 	}
 }
 

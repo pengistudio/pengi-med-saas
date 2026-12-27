@@ -4,9 +4,12 @@ import (
 	"bytes"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
 	"html"
+	"io"
 	"net/http"
+	"net/url"
 	"pengi-med-saas/core/config"
 	"time"
 )
@@ -32,6 +35,36 @@ func NewMailer() *Mailer {
 	}
 }
 
+// SendError is the provider's answer to an email it did not accept.
+type SendError struct {
+	Status int
+	Name   string // Resend's error name, e.g. "rate_limit_exceeded"; may be empty
+}
+
+func (e *SendError) Error() string {
+	return fmt.Sprintf("resend API error: status %d %s", e.Status, e.Name)
+}
+
+// IsTransient reports whether a send failed because the provider could not be
+// reached, did not answer or failed itself: the same email may go through
+// later. After a missing answer it may even have gone out, so only an email
+// with an IdempotencyKey should be sent again.
+func IsTransient(err error) bool {
+	var sendErr *SendError
+	if errors.As(err, &sendErr) {
+		return sendErr.Status >= 500 || sendErr.Name == "concurrent_idempotent_requests"
+	}
+	var urlErr *url.Error
+	return errors.As(err, &urlErr)
+}
+
+// IsKeyReused reports whether the provider refused an email because it already
+// got a different one with the same IdempotencyKey.
+func IsKeyReused(err error) bool {
+	var sendErr *SendError
+	return errors.As(err, &sendErr) && sendErr.Name == "invalid_idempotent_request"
+}
+
 type resendAttachment struct {
 	Filename string `json:"filename"`
 	Content  string `json:"content"` // base64-encoded
@@ -46,10 +79,10 @@ type resendPayload struct {
 }
 
 func (m *Mailer) send(to, subject, html string) error {
-	return m.sendWithAttachments(to, subject, html, nil)
+	return m.sendWithAttachments(to, subject, html, nil, "")
 }
 
-func (m *Mailer) sendWithAttachments(to, subject, html string, attachments []resendAttachment) error {
+func (m *Mailer) sendWithAttachments(to, subject, html string, attachments []resendAttachment, idempotencyKey string) error {
 	if m.apiKey == "" {
 		return fmt.Errorf("Resend not configured: RESEND_API_KEY is empty")
 	}
@@ -73,6 +106,9 @@ func (m *Mailer) sendWithAttachments(to, subject, html string, attachments []res
 	}
 	req.Header.Set("Authorization", "Bearer "+m.apiKey)
 	req.Header.Set("Content-Type", "application/json")
+	if idempotencyKey != "" {
+		req.Header.Set("Idempotency-Key", idempotencyKey)
+	}
 
 	resp, err := httpClient.Do(req)
 	if err != nil {
@@ -81,7 +117,11 @@ func (m *Mailer) sendWithAttachments(to, subject, html string, attachments []res
 	defer resp.Body.Close()
 
 	if resp.StatusCode >= 400 {
-		return fmt.Errorf("resend API error: status %d", resp.StatusCode)
+		var answer struct {
+			Name string `json:"name"`
+		}
+		_ = json.NewDecoder(io.LimitReader(resp.Body, 4096)).Decode(&answer) // the status is enough without it
+		return &SendError{Status: resp.StatusCode, Name: answer.Name}
 	}
 	return nil
 }
@@ -196,7 +236,7 @@ func (m *Mailer) SendMedicalDocumentEmail(toEmail, subject, documentTitle, pdfFi
 		Content:  base64.StdEncoding.EncodeToString(pdfBytes),
 	}
 
-	return m.sendWithAttachments(toEmail, subject, html, []resendAttachment{attachment})
+	return m.sendWithAttachments(toEmail, subject, html, []resendAttachment{attachment}, "")
 }
 
 // PortalCodeEmail is the already-translated text of a patient portal sign-in
@@ -275,6 +315,9 @@ type SriDocumentEmail struct {
 	Lines       []string // paragraphs
 	Footer      string   // small print
 	Attachments []Attachment
+	// IdempotencyKey makes sending the same email again within 24 h safe: the
+	// provider answers as the first time without delivering it twice. Optional.
+	IdempotencyKey string
 }
 
 // SendSriDocument emails an authorized comprobante to its buyer. Every text is
@@ -301,5 +344,5 @@ func (m *Mailer) SendSriDocument(toEmail string, e SriDocumentEmail) error {
 	for _, a := range e.Attachments {
 		attachments = append(attachments, resendAttachment{Filename: a.Filename, Content: base64.StdEncoding.EncodeToString(a.Content)})
 	}
-	return m.sendWithAttachments(toEmail, e.Subject, page, attachments)
+	return m.sendWithAttachments(toEmail, e.Subject, page, attachments, e.IdempotencyKey)
 }

@@ -1,6 +1,7 @@
 package sri_document
 
 import (
+	"crypto/sha256"
 	"errors"
 	"fmt"
 	"net/mail"
@@ -54,6 +55,7 @@ const (
 	EmailErrorSendFailed       = "billing.document.email.error.send_failed"
 	EmailErrorInvalidRecipient = "billing.document.email.error.invalid_recipient"
 	EmailErrorAttachments      = "billing.document.email.error.attachments"
+	EmailErrorUnconfirmed      = "billing.document.email.error.unconfirmed"
 )
 
 var (
@@ -76,6 +78,11 @@ var (
 	ErrEmailSendFailed = errors.New("sri document email not sent")
 
 	errAlreadyEmailed = errors.New("sri document already emailed")
+	// errEmailUnconfirmed: an automatic email may or may not have gone out and
+	// can no longer be repeated safely; left to the user.
+	errEmailUnconfirmed = errors.New("sri document email unconfirmed")
+	// errEmailRetryable marks an automatic email worth trying again later.
+	errEmailRetryable = errors.New("sri document email can be retried")
 )
 
 // WithMailer enables emailing authorized documents. tr translates the email's
@@ -95,18 +102,37 @@ func (l *Lifecycle) SendEmail(kind Kind, tenantID, id uint, to string) (billing_
 	return l.deliver(kind, tenantID, id, to, true)
 }
 
-// emailOnAuthorized emails a just-authorized document to its buyer unless it
-// was already emailed, so a re-run never sends it twice. Failures are only
-// logged (and recorded in email_error by deliver).
-func (l *Lifecycle) emailOnAuthorized(kind Kind, id uint, tenant tenant_models.Tenant) {
+// emailOnAuthorized emails an authorized document to its buyer unless it was
+// already emailed, so a re-run never sends it twice. It reports whether the
+// email is settled: sent, not due, or failed in a way only the user can fix.
+// Failures are only logged (and recorded in email_error by deliver).
+func (l *Lifecycle) emailOnAuthorized(kind Kind, id uint, tenant tenant_models.Tenant) (settled bool) {
 	if l.mailer == nil || kind.Email == nil {
-		return
+		return true
 	}
 	_, err := l.deliver(kind, tenant.ID, id, "", false)
-	if err == nil || errors.Is(err, ErrNoRecipient) || errors.Is(err, errAlreadyEmailed) || errors.Is(err, ErrTestEnvironment) {
-		return
+	if err == nil || errors.Is(err, ErrNoRecipient) || errors.Is(err, ErrTestEnvironment) {
+		return true
+	}
+	if errors.Is(err, errAlreadyEmailed) {
+		return false // whoever is sending it settles it
 	}
 	l.logger.Warn("failed to email authorized SRI document", zap.String("kind", kind.Name), zap.Uint("id", id), zap.Error(err))
+	switch {
+	case errors.Is(err, errEmailRetryable):
+		return false
+	case errors.Is(err, ErrEmailSendFailed), errors.Is(err, errEmailUnconfirmed), errors.Is(err, ErrInvalidRecipient),
+		errors.Is(err, ErrNotAuthorized), errors.Is(err, ErrNotFound):
+		return true
+	default: // attachments, database
+		return false
+	}
+}
+
+// emailIdempotencyKey is the automatic email's idempotency key: one per document and
+// address, so a buyer whose address was corrected still gets it.
+func emailIdempotencyKey(accessKey, recipient string) string {
+	return fmt.Sprintf("sri-document/%s/%x", accessKey, sha256.Sum256([]byte(recipient)))
 }
 
 // emailState is the slice of a document delivery reads.
@@ -117,6 +143,7 @@ type emailState struct {
 	EmailedAt      *time.Time
 	EmailedTo      *string
 	EmailError     *string
+	FinishingSince *time.Time
 }
 
 func (l *Lifecycle) deliver(kind Kind, tenantID, id uint, to string, manual bool) (billing_models.EmailDelivery, error) {
@@ -136,8 +163,21 @@ func (l *Lifecycle) deliver(kind Kind, tenantID, id uint, to string, manual bool
 		return prev, ErrTestEnvironment
 	}
 	now := time.Now()
-	if !manual && st.EmailedAt != nil {
-		return prev, errAlreadyEmailed
+	maybeSent := false // an earlier automatic attempt may have gone out
+	if !manual {
+		// emailed_at is written before sending and a send settles
+		// finishing_since, so both set mean the process died while emailing.
+		// After send_failed the provider may just not have answered. The
+		// idempotency key makes repeating either safe, but only within
+		// FinishWindow; later it is left to the user.
+		if st.EmailedAt != nil && (st.FinishingSince == nil || now.Sub(*st.EmailedAt) < FinishAfter) {
+			return prev, errAlreadyEmailed
+		}
+		maybeSent = st.EmailedAt != nil || (st.EmailError != nil && *st.EmailError == EmailErrorSendFailed)
+		prev = billing_models.EmailDelivery{EmailError: st.EmailError}
+		if maybeSent && st.FinishingSince != nil && now.Sub(*st.FinishingSince) >= FinishWindow {
+			return l.recordEmailFailure(kind, db, id, prev, EmailErrorUnconfirmed, errEmailUnconfirmed)
+		}
 	}
 	if manual && st.EmailedAt != nil && now.Sub(*st.EmailedAt) < EmailCooldown {
 		return prev, ErrEmailTooSoon
@@ -180,7 +220,7 @@ func (l *Lifecycle) deliver(kind Kind, tenantID, id uint, to string, manual bool
 	if manual {
 		claim = claim.Where("(emailed_at IS NULL OR emailed_at < ?)", now.Add(-EmailCooldown))
 	} else {
-		claim = claim.Where("emailed_at IS NULL")
+		claim = claim.Where("(emailed_at IS NULL OR emailed_at < ?)", now.Add(-FinishAfter))
 	}
 	res := claim.Updates(map[string]any{"emailed_at": now, "emailed_to": recipient})
 	if res.Error != nil {
@@ -193,25 +233,50 @@ func (l *Lifecycle) deliver(kind Kind, tenantID, id uint, to string, manual bool
 		return prev, errAlreadyEmailed
 	}
 
+	attachmentsError := EmailErrorAttachments
+	if maybeSent {
+		attachmentsError = EmailErrorSendFailed // keeps it known for the next attempt
+	}
 	log := l.logger.With(zap.String("kind", kind.Name), zap.Uint("id", id), zap.Uint("tenant_id", tenantID))
 	pdf, err := content.Ride()
 	if err != nil {
 		log.Error("failed to get RIDE for email", zap.Error(err))
-		return l.recordEmailFailure(kind, db, id, prev, EmailErrorAttachments, ErrEmailAttachments)
+		return l.recordEmailFailure(kind, db, id, prev, attachmentsError, ErrEmailAttachments)
 	}
 	xml, err := l.AuthorizedXML(kind, tenantID, content.AccessKey)
 	if err != nil {
 		log.Error("failed to get authorized XML for email", zap.Error(err))
-		return l.recordEmailFailure(kind, db, id, prev, EmailErrorAttachments, ErrEmailAttachments)
+		return l.recordEmailFailure(kind, db, id, prev, attachmentsError, ErrEmailAttachments)
 	}
-	if err := l.mailer.SendSriDocument(recipient, l.composeEmail(kind, tenant, content, pdf, xml)); err != nil {
+	email := l.composeEmail(kind, tenant, content, pdf, xml)
+	if manual {
+		// The user took the email over: from here the automatic one is off.
+		if err := db.Model(kind.newModel()).Where("id = ?", id).Update("finishing_since", nil).Error; err != nil {
+			log.Error("failed to settle automatic email", zap.Error(err))
+			return l.recordEmailFailure(kind, db, id, prev, EmailErrorSendFailed, ErrEmailSendFailed)
+		}
+	} else {
+		// A repeated email must be identical, and a RIDE rendered again is not.
+		if !l.docs.Files.Exists(tenantID, RideFileName(kind, content.AccessKey)) {
+			log.Error("RIDE not stored, automatic email postponed")
+			return l.recordEmailFailure(kind, db, id, prev, attachmentsError, ErrEmailAttachments)
+		}
+		email.IdempotencyKey = emailIdempotencyKey(content.AccessKey, recipient)
+	}
+	if err := l.mailer.SendSriDocument(recipient, email); err != nil {
 		// The provider's error, never the address.
 		log.Error("failed to send SRI document email", zap.Error(err))
+		switch {
+		case !manual && mailer.IsTransient(err):
+			return l.recordEmailFailure(kind, db, id, prev, EmailErrorSendFailed, fmt.Errorf("%w: %w", ErrEmailSendFailed, errEmailRetryable))
+		case maybeSent || (!manual && mailer.IsKeyReused(err)):
+			return l.recordEmailFailure(kind, db, id, prev, EmailErrorUnconfirmed, errEmailUnconfirmed)
+		}
 		return l.recordEmailFailure(kind, db, id, prev, EmailErrorSendFailed, ErrEmailSendFailed)
 	}
 
 	sent := billing_models.EmailDelivery{EmailedAt: &now, EmailedTo: &recipient}
-	if err := db.Model(kind.newModel()).Where("id = ?", id).Update("email_error", nil).Error; err != nil {
+	if err := db.Model(kind.newModel()).Where("id = ?", id).Updates(map[string]any{"email_error": nil, "finishing_since": nil}).Error; err != nil {
 		log.Error("failed to clear email error", zap.Error(err))
 		sent.EmailError = prev.EmailError
 	}

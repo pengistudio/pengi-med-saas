@@ -3984,6 +3984,10 @@
         "value": "El correo no se envió porque no pudimos obtener el RIDE o el XML autorizado. Inténtelo más tarde."
     },
     {
+        "key": "billing.document.email.error.unconfirmed",
+        "value": "No pudimos confirmar si el comprobante llegó a enviarse por correo. Consulte con el comprador antes de reenviarlo."
+    },
+    {
         "key": "billing.document.email.title.invoice",
         "value": "Factura"
     },
